@@ -29,7 +29,6 @@ bun run dev
 | `src/components/ui` | Vendored shadcn/ui primitives, plus the segmented control |
 | `src/analytics.ts` | Umami loader and the fixed event list |
 | `src/theme.ts` | Light, dark and system theme handling |
-| `docs/` | [`ADR-001`](docs/ADR-001-cold-dm-builder.md) (the spec) and [`copy.md`](docs/copy.md) (the source of truth for the lines) |
 
 ## Project scripts
 
@@ -47,7 +46,7 @@ bun run dev
 
 ## Changing the lines
 
-The value of this app is in the lines. `docs/copy.md` is the source of truth and `src/content.ts` is its port: change both together.
+The value of this app is in the lines. They are all in [`src/content.ts`](src/content.ts), which is the source of truth.
 
 - One sentence per line, written like something you would type in a chat. Read it out loud first.
 - No "I hope this message finds you well", no "I'm reaching out because", no exclamation marks, emoji or arrows.

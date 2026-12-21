@@ -1,4 +1,4 @@
-// The lines the builder picks from. Ported by hand from docs/copy.md: keep the two in step.
+// The lines the builder picks from. This file is the source of truth for them.
 // Every line is one sentence that a person could type in a chat. Read new ones out loud first.
 
 export type Relationship = 'new' | 'known'
