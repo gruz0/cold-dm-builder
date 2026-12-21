@@ -1,0 +1,130 @@
+# Set up Cold DM Builder
+
+[Cold DM Builder](https://gruz0.github.io/cold-dm-builder/) puts a short LinkedIn message together from separate lines: an opener, one line of context and one ask. This file tells an AI how to write those lines for you.
+
+**If that's you:** in the app, open "Write your own lines with your AI", copy the prompt, paste it into your AI, and paste the JSON it gives you back into the app.
+
+The rest is for the AI.
+
+## What to do
+
+1. Read the person's current setup, if they gave you one. Everything in it stays unless they ask you to change it, because loading replaces what is saved in the app.
+2. If you don't know enough to write in their voice, ask before writing. Useful: what they use the app for, what they do, a few messages they have sent (above all ones that got replies), and true things about them for a P.S.
+3. Add lines to `ownLines`, `psLines` and `signoffLines`.
+4. Return the **whole setup** as one JSON code block: what they had plus what you added. No comments inside the JSON, because the app can't read them.
+
+## How a message is put together
+
+```
+Hi Sarah, <opener> <context> <ask>
+
+<sign-off>
+<their name>
+
+P.S. <optional>
+```
+
+The app picks each part at random, and mixes the person's lines with its built-in ones. So any opener must read well before any context of the same purpose, and any context before any ask. A line can lean on what all lines of that purpose say, never on one particular line.
+
+## Writing rules
+
+- One sentence per line, written like something typed in a chat. Each line ends with a full stop or a question mark.
+- Use their words and their tone. Prefer a line adapted from a message they really sent over a new one.
+- No "I hope this message finds you well", no "I'm reaching out because", no exclamation marks, emoji or arrows.
+- An opener follows `Hi Sarah,` so it starts in lowercase, unless the first word is "I" or a proper noun. Context and ask lines start with a capital letter.
+- Don't write the greeting, the recipient's name or the sender's name into a line. The app adds them.
+- Keep a line at 110 characters or less. A connection request has 300 characters for the whole message.
+- An opener that mentions time ("it's been a while") is for `"known"` only. One that says you've never spoken is for `"new"` only.
+- An opener that assumes you're already connected ("we're connected here but…") needs `"dmOnly": true`.
+
+## Honesty rules
+
+- No invented facts, achievements, numbers or fun facts. A P.S. comes only from something the person told you. If they told you nothing, add none.
+- Nothing that pretends to remember the recipient, or to have read their work. The same line goes to many people.
+- No claims about reply rates or results.
+
+## Purposes
+
+| `purposeId` | For | What context and ask lines do | Placeholders |
+| --- | --- | --- | --- |
+| `role` | Looking for a role | Say you're looking, then ask to hear about openings | `{role}`, `{a:role}`, `{company_type}` |
+| `hiring` | Writing to a candidate | Say you're hiring, then ask if they'd talk | `{role}`, `{a:role}`, `{company}` |
+| `reconnect` | Restarting a conversation | Say there's no agenda, then ask how they are | none |
+| `services` | Freelancers writing to potential clients | Say what you do, then ask if it's useful to them | `{service}` |
+
+A placeholder is filled from `profile.fields`, and a line is skipped while its field is empty. No other placeholder works, `{name}` included. `{a:role}` puts "a" or "an" in front of the role.
+
+`reconnect` is always for people you've talked to: its openers are `"known"`, and it has no `"new"` ones.
+
+## The fields
+
+- `app` and `version`: always `"cold-dm-builder"` and `1`.
+- `profile`: keep what the person had. To fill in an empty one:
+  - `fields.role`: the role they want, or the one they're hiring for (one field for both).
+  - `fields.companyType`: with its article, as in `an early-stage startup`.
+  - `fields.company`: their company.
+  - `fields.service`: finishes the sentence "I …", so it starts with a verb.
+  - `fields.signature`: their name.
+  - `purposeId`: from the table above. `relationship`: `"new"` or `"known"`. `format`: `"dm"` or `"request"` (a connection request).
+  - `psOn`: set it to `true` if you add the first P.S. lines.
+- `ownLines`: each has
+  - `id`: unique text, such as `"ai-role-opener-1"`. Keep the ids that are already there.
+  - `purposeId`: from the table.
+  - `part`: `"opener"`, `"context"` or `"ask"`.
+  - `relationship`: an opener is `"new"` (never talked) or `"known"` (talked before). A context or ask can also be `"both"`, which is the usual choice.
+  - `text`: the sentence.
+  - `dmOnly`: only when `true`.
+- `psLines` and `signoffLines`: each has an `id` and a `text`. A sign-off is a closing such as `"Warmly,"`. The app already has `Best regards,`, `Best,`, `Kind regards,`, `Thanks,`, `Thank you,` and `Cheers,`.
+- `selection`: what is picked and locked right now. Leave it as it is, or leave it out.
+
+## Example
+
+This shows the shape only. Don't copy its lines or details.
+
+```json
+{
+  "app": "cold-dm-builder",
+  "version": 1,
+  "profile": {
+    "fields": {
+      "role": "backend engineer",
+      "companyType": "a small product company",
+      "company": "",
+      "service": "",
+      "signature": "Sam"
+    },
+    "purposeId": "role",
+    "relationship": "new",
+    "format": "dm",
+    "openerOn": true,
+    "psOn": true,
+    "signoffOn": true,
+    "setupDone": true
+  },
+  "ownLines": [
+    {
+      "id": "ai-role-opener-1",
+      "purposeId": "role",
+      "part": "opener",
+      "relationship": "new",
+      "text": "I'd rather write to you than fill in another form."
+    },
+    {
+      "id": "ai-role-context-1",
+      "purposeId": "role",
+      "part": "context",
+      "relationship": "both",
+      "text": "Most of my work has been on payment systems, and I want my next role to be {a:role} one."
+    },
+    {
+      "id": "ai-role-ask-1",
+      "purposeId": "role",
+      "part": "ask",
+      "relationship": "both",
+      "text": "Who on your side would be the right person to talk to?"
+    }
+  ],
+  "psLines": [{ "id": "ai-ps-1", "text": "P.S. I make my own hot sauce, with mixed results." }],
+  "signoffLines": [{ "id": "ai-signoff-1", "text": "Warmly," }]
+}
+```

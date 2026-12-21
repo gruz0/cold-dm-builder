@@ -32,8 +32,9 @@ import {
 } from '../lib/builder'
 import { copyText } from '../lib/clipboard'
 import { restoreLine } from '../lib/lines'
+import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
-import { createSnapshot, parseSnapshot } from '../lib/snapshot'
+import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
 import { nextStep, previousStep, type Step } from '../lib/steps'
 import {
   loadOwnLines,
@@ -46,13 +47,15 @@ import {
   savePsLines,
   saveSignoffLines,
 } from '../lib/storage'
+import { AiSetup } from './ai-setup'
 import { DangerZone } from './danger-zone'
 import { GuidedStep } from './guided-step'
 import { MessageCard } from './message-card'
 import type { OwnLinesHandlers } from './own-lines-editor'
 import { PartPanel } from './part-panel'
 import { SetupCard } from './setup-card'
-import { type LoadResult, SetupSnapshot } from './setup-snapshot'
+import type { LoadResult } from './setup-loader'
+import { SetupSnapshot } from './setup-snapshot'
 import { SimpleLinesPanel } from './simple-lines-panel'
 
 interface State {
@@ -296,6 +299,10 @@ export function ColdDmBuilder() {
     return createSnapshot({ profile, psLines, signoffLines, ownLines, selection, settings, pools })
   }
 
+  function prompt() {
+    return setupPrompt(createSetup({ profile, psLines, signoffLines, ownLines, selection }))
+  }
+
   // Replaces the saved details and lines with a pasted setup. Picks that no longer exist are picked again.
   function loadSnapshot(text: string): LoadResult {
     const parsed = parseSnapshot(text)
@@ -502,6 +509,8 @@ export function ColdDmBuilder() {
           }}
         />
       </div>
+
+      <AiSetup getPrompt={prompt} onLoad={loadSnapshot} />
 
       <SetupSnapshot getSnapshot={snapshot} onLoad={loadSnapshot} />
 

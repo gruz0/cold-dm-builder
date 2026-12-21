@@ -21,11 +21,13 @@ bun run dev
 | `src/content.ts` | The purposes and every line the builder picks from |
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
 | `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines and own lines in `localStorage`, guarded for blocked storage |
-| `src/lib/snapshot.ts` | The copyable setup used for bug reports: create it, parse it back, and explain why own lines are or aren't used |
+| `src/lib/snapshot.ts` | The copyable setup, for bug reports and for the user's AI: create it, parse it back, and explain why own lines are or aren't used |
+| `src/lib/prompt.ts` | The prompt the user pastes into their AI: `public/SETUP.md` plus their setup |
+| `public/SETUP.md`, `public/AGENTS.md` | Served next to the app: how an AI writes a setup, and a short pointer to that for agents |
 | `src/lib/clipboard.ts` | Copy to the clipboard, with a fallback |
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
-| `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's gear; `danger-zone.tsx` deletes what you tick (logic in `src/lib/reset.ts`) |
+| `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `ai-setup.tsx` is the prompt for the user's AI, `setup-loader.tsx` is the paste box it shares with the bug report panel. `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's gear; `danger-zone.tsx` deletes what you tick (logic in `src/lib/reset.ts`) |
 | `src/components/ui` | Vendored shadcn/ui primitives, plus the segmented control |
 | `src/analytics.ts` | Umami loader and the fixed event list |
 | `src/theme.ts` | Light, dark and system theme handling |
@@ -55,6 +57,8 @@ The value of this app is in the lines. They are all in [`src/content.ts`](src/co
 - Keep lines short, around 110 characters at most. A connection request has 300 characters for the whole message.
 
 `src/content.test.ts` checks these rules.
+
+`public/SETUP.md` repeats the writing rules, the purposes and the setup format for a user's AI. Change it with them. `src/lib/prompt.test.ts` checks that its example loads and that every purpose and placeholder is listed, but not the wording.
 
 ## Favicons
 

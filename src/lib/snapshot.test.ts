@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PURPOSES } from '../content'
 import { buildPools, EMPTY_SELECTION, type OwnLine, type PsLine, reconcile, type Settings } from './builder'
-import { createSnapshot, describeIssues, parseSnapshot } from './snapshot'
+import { createSetup, createSnapshot, describeIssues, parseSnapshot } from './snapshot'
 import { DEFAULT_PROFILE } from './storage'
 
 const purpose = PURPOSES[2] // reconnecting: always "talked before"
@@ -75,6 +75,22 @@ describe('parseSnapshot', () => {
     expect(parseSnapshot(text)).toMatchObject({ signoffLines: [{ id: 's1', text: 'Warmly,' }] })
   })
 
+  it('gives back a setup made for an AI, which has no diagnosis', () => {
+    const { text, profile, selection } = snapshotOf([stuck])
+    const { diagnostics, ...rest } = JSON.parse(text)
+    const setup = createSetup({ profile, selection, psLines: rest.psLines, signoffLines: [], ownLines: [stuck] })
+    expect(JSON.parse(setup)).toEqual(rest)
+    expect(parseSnapshot(setup)).toMatchObject({ ownLines: [stuck], issues: [] })
+  })
+
+  it('loads a setup pasted with its code fence', () => {
+    const { text } = snapshotOf([stuck])
+    const fence = '`'.repeat(3)
+    for (const fenced of [`${fence}json\n${text}\n${fence}`, `  \n${fence}\n${text}\n${fence}\n`]) {
+      expect(parseSnapshot(fenced)).toMatchObject({ ownLines: [stuck], issues: [] })
+    }
+  })
+
   it('explains what is wrong with text it cannot load', () => {
     expect(parseSnapshot('{ nope')).toEqual({ error: expect.stringContaining('not valid JSON') })
     expect(parseSnapshot('[]')).toEqual({ error: expect.stringContaining('does not look like') })
@@ -120,6 +136,17 @@ describe('what a load reports', () => {
   it('has nothing to report for a clean setup', () => {
     expect(issuesOf({ ownLines: [good], psLines: [{ id: 'p', text: 'Hi.' }], signoffLines: [] })).toEqual([])
     expect(issuesOf({})).toEqual([])
+  })
+
+  it('says which choice in the profile it had to replace', () => {
+    expect(issuesOf({ profile: { purposeId: 'selling', relationship: 'known', format: 7 } })).toEqual([
+      {
+        what: 'profile.purposeId',
+        why: '"selling" must be "role", "hiring", "reconnect" or "services", so "role" was used',
+        skipped: false,
+      },
+      { what: 'profile.format', why: '7 must be "dm" or "request", so "dm" was used', skipped: false },
+    ])
   })
 
   it('names each own line that was left out, with its place, its text and every reason', () => {
