@@ -32,6 +32,23 @@ describe('SETUP.md', () => {
 })
 
 describe('setupPrompt', () => {
+  it('lists every built-in line under its purpose', () => {
+    const prompt = setupPrompt('{}')
+    const sections = prompt.slice(prompt.indexOf('\n## Lines already in the app')).split('\n### ')
+    for (const purpose of PURPOSES) {
+      const section = sections.find((candidate) => candidate.startsWith(`\`${purpose.id}\``))
+      expect(section, purpose.id).toBeDefined()
+      const lines = [...purpose.openers.new, ...purpose.openers.known, ...purpose.context, ...purpose.ask]
+      for (const line of lines) expect(section).toContain(`- ${line.text}`)
+    }
+  })
+
+  it('says which built-in lines are limited', () => {
+    const prompt = setupPrompt('{}')
+    expect(prompt).toContain("- we're connected here but have never actually talked. (DM only)")
+    expect(prompt).toContain('- I\'m back on the market and looking for {a:role} role. ("known" only)')
+  })
+
   it('carries the instructions and then the current setup', () => {
     const prompt = setupPrompt('{ "app": "cold-dm-builder" }')
     expect(prompt).toContain(SETUP_INSTRUCTIONS.trim())

@@ -38,8 +38,9 @@ export function AiSetup({ getPrompt, onLoad }: AiSetupProps) {
             <Label htmlFor="ai-prompt">1. Paste these instructions into your AI</Label>
             <p id="ai-prompt-hint" className="text-muted-foreground text-sm">
               It will ask about you and write your setup. The prompt includes your current one: your details, sign-off
-              and P.S. lines and own lines, so your AI can keep them. The recipient’s name is left out. This app sends
-              nothing to any AI: you choose where to paste it.
+              and P.S. lines and own lines, so your AI can keep them. It also lists the app’s built-in lines, so your AI
+              doesn’t write them again. The recipient’s name is left out. This app sends nothing to any AI: you choose
+              where to paste it.
             </p>
             <Textarea
               id="ai-prompt"

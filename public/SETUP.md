@@ -26,6 +26,8 @@ P.S. <optional>
 
 The app picks each part at random, and mixes the person's lines with its built-in ones. So any opener must read well before any context of the same purpose, and any context before any ask. A line can lean on what all lines of that purpose say, never on one particular line.
 
+Read the built-in lines before writing, and don't repeat or reword them. The app's prompt lists them under "Lines already in the app". If you don't have that list, they are in [`content.ts`](https://raw.githubusercontent.com/gruz0/cold-dm-builder/master/src/content.ts).
+
 ## Writing rules
 
 - One sentence per line, written like something typed in a chat. Each line ends with a full stop or a question mark.
