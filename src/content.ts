@@ -3,8 +3,8 @@
 
 export type Relationship = 'new' | 'known'
 export type Format = 'dm' | 'request'
-export type PurposeId = 'role' | 'hiring' | 'reconnect'
-export type FieldId = 'role' | 'companyType' | 'company' | 'signature'
+export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services'
+export type FieldId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
 export type Fields = Record<FieldId, string>
 
 export interface Line {
@@ -42,6 +42,7 @@ export const PLACEHOLDER_FIELDS: Record<string, FieldId> = {
   'a:role': 'role',
   company_type: 'companyType',
   company: 'company',
+  service: 'service',
 }
 
 export const RELATIONSHIPS: { value: Relationship; label: string; description: string }[] = [
@@ -62,6 +63,7 @@ export const FIELD_NOTE_NAMES: Record<FieldId, string> = {
   role: 'your role',
   companyType: 'the kind of company',
   company: 'your company',
+  service: 'what you do',
   signature: 'your name for the sign-off',
 }
 
@@ -187,6 +189,46 @@ export const PURPOSES: Purpose[] = [
       t('What are you working on these days?'),
       t('How are things on your side?'),
       t("Happy to catch up properly too, if you're up for a call."),
+    ],
+  },
+  {
+    id: 'services',
+    label: 'Offering services',
+    description: 'For freelancers and consultants writing to potential clients.',
+    fields: [
+      {
+        id: 'service',
+        label: 'What you do',
+        placeholder: 'help early-stage founders ship their first product',
+        hint: 'Finishes the sentence “I …”, so start with a verb.',
+      },
+      signature,
+    ],
+    openers: {
+      new: [
+        t("we're connected here but have never actually talked.", { dmOnly: true }),
+        t("we've never spoken, so I'll keep it short."),
+        t("this is a cold message, but at least it's a short one."),
+        t('no pitch deck and no booking link, just one question.'),
+        t("fair warning: this is a sales message, but I'll keep it to three sentences."),
+      ],
+      known: [
+        t("it's been a while."),
+        t('long time no talk.'),
+        t("we haven't talked in ages, so here's a quick hello."),
+      ],
+    },
+    context: [
+      t('I {service}.'),
+      t('These days I {service}.'),
+      // News to someone who knew you before
+      t("I've gone independent, and these days I {service}.", { only: 'known' }),
+    ],
+    ask: [
+      t("Is that something you're dealing with right now, or not on your radar?"),
+      t("If that's ever useful to you, or to someone you know, I'd love to hear about it."),
+      t("If it's not for you, I'd be grateful if you passed my name to someone it might suit."),
+      t('No pressure at all, I just wanted you to know in case it comes up.'),
     ],
   },
 ]

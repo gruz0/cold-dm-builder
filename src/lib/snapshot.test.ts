@@ -140,7 +140,7 @@ describe('what a load reports', () => {
       'Own line 5',
     ])
     expect(issues[0].why).toBe(
-      'purposeId "selling" must be "role", "hiring" or "reconnect"; part "ps" must be "opener", "context" or "ask"; relationship "sometimes" must be "new", "known" or "both"',
+      'purposeId "selling" must be "role", "hiring", "reconnect" or "services"; part "ps" must be "opener", "context" or "ask"; relationship "sometimes" must be "new", "known" or "both"',
     )
     expect(issues[1].why).toBe('the id "a" is already used by an earlier line')
     expect(issues[2].why).toBe('it is not an object')

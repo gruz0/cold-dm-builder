@@ -33,7 +33,7 @@ export function resetCounts(saved: Saved): Record<ResetItem, number> {
     psLines: saved.psLines.length,
     name: fields.signature.trim() ? 1 : 0,
     details:
-      [fields.role, fields.companyType, fields.company].filter((value) => value.trim()).length +
+      [fields.role, fields.companyType, fields.company, fields.service].filter((value) => value.trim()).length +
       (articleOverride ? 1 : 0),
     // Choices always exist: they are what the page is set to
     choices: 1,
@@ -50,6 +50,7 @@ export function applyReset(saved: Saved, choice: ResetChoice): Saved {
     profile.fields.role = ''
     profile.fields.companyType = ''
     profile.fields.company = ''
+    profile.fields.service = ''
     profile.articleOverride = null
   }
   if (choice.choices) {
@@ -79,11 +80,11 @@ const LABELS: Record<ResetItem, (count: number) => string> = {
   signoffLines: (count) => `${count} of your sign-off lines`,
   psLines: (count) => `${count} of your P.S. lines`,
   name: () => 'your name',
-  details: () => 'your role, company and kind of company',
+  details: () => 'your role, company, kind of company and what you do',
   choices: () => 'your choices (purpose, talked before, message type, which parts are on, line breaks and locks)',
 }
 
-// "your name and your role, company and kind of company", for the question before deleting
+// "your name and your role, company, kind of company and what you do", for the question before deleting
 export function describeReset(choice: ResetChoice, counts: Record<ResetItem, number>): string {
   const parts = RESET_ITEMS.filter((item) => choice[item]).map((item) => LABELS[item](counts[item]))
   if (parts.length < 2) return parts.join('')
