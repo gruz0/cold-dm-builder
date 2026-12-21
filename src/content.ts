@@ -115,11 +115,16 @@ export const PURPOSES: Purpose[] = [
         t(
           "doors don't open by themselves, so I'm knocking, even though I'm not sure I'm a fit for anything on your side.",
         ),
+        t("I'll skip the small talk, since we've never spoken."),
+        t("quick one, and I promise it's not a sales pitch."),
+        t("this one's a job-search message, so feel free to skim."),
       ],
       known: [
         t("it's been a while."),
         t('long time no talk.'),
         t("we haven't talked in ages, so here's a quick hello."),
+        t("it's been ages, so I'll get straight to the point."),
+        t("I hope you don't mind a quick note after all this time."),
       ],
     },
     context: [
@@ -128,12 +133,18 @@ export const PURPOSES: Purpose[] = [
       // "Back" implies they knew you were employed before
       t("I'm back on the market and looking for {a:role} role.", { only: 'known' }),
       t("I'm looking for my next role as {a:role}."),
+      t("I'm job hunting, and {a:role} role at {company_type} is what I'm after."),
+      t("I'm on the lookout for {a:role} role at {company_type}."),
+      t("I'm looking for my next role, and {a:role} job at {company_type} is the one I want."),
     ],
     ask: [
       t("If you're hiring, or know a founder who is, I'd love to hear about it."),
       t("If you hear of anything, I'd be grateful if you thought of me."),
       t("If you're building something and need another pair of hands, or know someone who does, I'd love to chat."),
       t("If that's something you need now or later, or you know someone who does, let me know."),
+      t("Do you know anyone who's hiring for that right now?"),
+      t("If a name comes to mind, I'd really appreciate an intro."),
+      t('Who would you talk to first, if you were me?'),
     ],
   },
   {
