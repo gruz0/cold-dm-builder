@@ -22,7 +22,7 @@ bun run dev
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
 | `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines and own lines in `localStorage`, guarded for blocked storage |
 | `src/lib/snapshot.ts` | The copyable setup, for bug reports and for the user's AI: create it, parse it back, and explain why own lines are or aren't used |
-| `src/lib/prompt.ts` | The prompt the user pastes into their AI: `public/SETUP.md` plus their setup |
+| `src/lib/prompt.ts` | The prompt the user pastes into their AI: `public/SETUP.md`, the built-in lines from `content.ts` and their setup |
 | `public/SETUP.md`, `public/AGENTS.md` | Served next to the app: how an AI writes a setup, and a short pointer to that for agents |
 | `src/lib/clipboard.ts` | Copy to the clipboard, with a fallback |
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
