@@ -10,7 +10,7 @@ import {
   type Selection,
   type Settings,
 } from './builder'
-import { type LoadIssue, type Profile, parseProfile, readOwnLines, readPsLines } from './storage'
+import { type LoadIssue, type Profile, parseProfile, readOwnLines, readProfileIssues, readPsLines } from './storage'
 
 // A copy of everything that decides what the builder shows, so a problem can be reproduced somewhere else.
 // The recipient's name is left out: it is never saved, and a bug does not depend on it.
@@ -32,6 +32,16 @@ interface SnapshotInput extends SnapshotState {
   pools: Pools
 }
 
+// The part of a copy that a load reads back
+function loadable({ profile, psLines, signoffLines, ownLines, selection }: SnapshotState) {
+  return { app: APP, version: VERSION, profile, psLines, signoffLines, ownLines, selection }
+}
+
+// The setup without the diagnosis, to hand to an AI that is asked to add to it
+export function createSetup(state: SnapshotState): string {
+  return JSON.stringify(loadable(state), null, 2)
+}
+
 export function createSnapshot({ settings, pools, ...state }: SnapshotInput): string {
   // Composed here, without a name, so the recipient cannot end up in the copy by accident
   const message = composeMessage({
@@ -46,9 +56,7 @@ export function createSnapshot({ settings, pools, ...state }: SnapshotInput): st
   })
   return JSON.stringify(
     {
-      app: APP,
-      version: VERSION,
-      ...state,
+      ...loadable(state),
       // Read-only: what the builder made of the setup above. It is ignored when a setup is loaded.
       diagnostics: {
         relationshipUsed: effectiveRelationship(settings.purpose, settings.relationship),
@@ -85,6 +93,14 @@ export interface LoadedSnapshot extends SnapshotState {
   issues: LoadIssue[]
 }
 
+// An AI's answer is often pasted with the code fence around it
+function unfence(text: string): string {
+  return text
+    .trim()
+    .replace(/^```[a-z]*[ \t]*\n/i, '')
+    .replace(/\n[ \t]*```$/, '')
+}
+
 // A list that is there but is not a list is ignored as a whole
 function notAList(name: string, value: unknown): LoadIssue[] {
   return value === undefined || value === null || Array.isArray(value)
@@ -95,7 +111,7 @@ function notAList(name: string, value: unknown): LoadIssue[] {
 export function parseSnapshot(text: string): LoadedSnapshot | { error: string } {
   let data: unknown
   try {
-    data = JSON.parse(text)
+    data = JSON.parse(unfence(text))
   } catch {
     return { error: 'That is not valid JSON. Paste the whole setup, from the first { to the last }.' }
   }
@@ -112,13 +128,16 @@ export function parseSnapshot(text: string): LoadedSnapshot | { error: string } 
   const signoff = readPsLines(data.signoffLines, 'Sign-off line')
   const own = readOwnLines(data.ownLines)
 
+  const profile = parseProfile(JSON.stringify(data.profile))
+
   return {
-    profile: parseProfile(JSON.stringify(data.profile)),
+    profile,
     psLines: ps.lines,
     signoffLines: signoff.lines,
     ownLines: own.lines,
     selection: parseSelection(data.selection),
     issues: [
+      ...readProfileIssues(data.profile, profile),
       ...notAList('ownLines', data.ownLines),
       ...own.issues,
       ...notAList('signoffLines', data.signoffLines),

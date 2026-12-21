@@ -126,6 +126,24 @@ function shown(value: unknown): string {
       : JSON.stringify(value)
 }
 
+const PROFILE_CHOICES = {
+  purposeId: PURPOSES.map((purpose) => purpose.id),
+  relationship: ['new', 'known'],
+  format: ['dm', 'request'],
+} as const
+
+// A choice that parseProfile had to replace. A missing one is fine, a wrong one is worth saying.
+export function readProfileIssues(saved: Record<string, unknown>, parsed: Profile): LoadIssue[] {
+  return (['purposeId', 'relationship', 'format'] as const).flatMap((key) => {
+    const value = saved[key]
+    const choices: readonly unknown[] = PROFILE_CHOICES[key]
+    if (value === undefined || choices.includes(value)) return []
+    const allowed = list(PROFILE_CHOICES[key].map((choice) => `"${choice}"`))
+    const why = `${shown(value)} must be ${allowed}, so "${parsed[key]}" was used`
+    return [{ what: `profile.${key}`, why, skipped: false }]
+  })
+}
+
 export function readPsLines(saved: unknown, label = 'P.S. line'): { lines: PsLine[]; issues: LoadIssue[] } {
   const lines: PsLine[] = []
   const issues: LoadIssue[] = []
