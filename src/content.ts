@@ -1,4 +1,4 @@
-// The lines the builder picks from. Ported by hand from docs/copy.md: keep the two in step.
+// The lines the builder picks from. This file is the source of truth for them.
 // Every line is one sentence that a person could type in a chat. Read new ones out loud first.
 
 export type Relationship = 'new' | 'known'
@@ -89,7 +89,7 @@ export const PURPOSES: Purpose[] = [
     label: 'Looking for a role',
     description: 'For job seekers writing to founders, CEOs, CTOs and hiring managers.',
     fields: [
-      { id: 'role', label: "Role you're looking for", placeholder: 'founding engineer' },
+      { id: 'role', label: 'Role you’re looking for', placeholder: 'founding engineer' },
       {
         id: 'companyType',
         label: 'Kind of company',
@@ -139,7 +139,7 @@ export const PURPOSES: Purpose[] = [
     label: 'Hiring',
     description: 'For founders and hiring managers writing to a candidate.',
     fields: [
-      { id: 'role', label: "Role you're hiring for", placeholder: 'product designer' },
+      { id: 'role', label: 'Role you’re hiring for', placeholder: 'product designer' },
       { id: 'company', label: 'Your company', placeholder: 'Acme' },
       signature,
     ],

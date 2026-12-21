@@ -39,6 +39,7 @@ export function SetupCard({
             <h2 className="text-lg">{purpose.label}</h2>
           </CardTitle>
           <Button
+            id="change-purpose"
             type="button"
             variant="outline"
             size="icon-sm"
@@ -51,7 +52,7 @@ export function SetupCard({
         </div>
       </CardHeader>
       {/* Full width: the questions on the left, the details on the right */}
-      <CardContent className="grid gap-6 md:grid-cols-2 md:gap-x-10">
+      <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-x-10">
         <div className="space-y-6">
           <RecipientField value={recipient} onChange={onRecipientChange} />
 
@@ -70,7 +71,7 @@ export function SetupCard({
           )}
         </div>
 
-        <fieldset className="space-y-4 md:self-start">
+        <fieldset className="min-w-0 space-y-4 md:self-start">
           <legend className="sr-only">Your details</legend>
           <DetailsFields
             profile={profile}

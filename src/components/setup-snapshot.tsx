@@ -1,10 +1,12 @@
 import { Check, Copy, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { copyText } from '../lib/clipboard'
-import { describeIssues } from '../lib/snapshot'
+import { describeIssues, parseSnapshot } from '../lib/snapshot'
 import type { LoadIssue } from '../lib/storage'
+import { ConfirmPanel } from './confirm-panel'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
+import { Textarea } from './ui/textarea'
 
 interface SetupSnapshotProps {
   // Built on demand, so it is always current when the panel is open
@@ -15,9 +17,6 @@ interface SetupSnapshotProps {
 
 export type LoadResult = { error: string } | { issues: LoadIssue[] }
 
-const textareaClass =
-  'border-input bg-background focus-visible:border-ring focus-visible:ring-ring w-full rounded-md border p-3 font-mono text-xs shadow-xs outline-none focus-visible:ring-[3px] dark:bg-input/30'
-
 export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
   const [open, setOpen] = useState(false)
   const [pasted, setPasted] = useState('')
@@ -25,6 +24,10 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
   const [issues, setIssues] = useState<LoadIssue[]>([])
   const [reportCopied, setReportCopied] = useState(false)
   const [done, setDone] = useState<'copied' | 'loaded' | 'copy-failed' | null>(null)
+  // Loading replaces what is saved, so it is asked once
+  const [confirming, setConfirming] = useState(false)
+  const loadButton = useRef<HTMLButtonElement>(null)
+  const resultText = useRef<HTMLParagraphElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -39,7 +42,19 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
     flash((await copyText(getSnapshot())) ? 'copied' : 'copy-failed')
   }
 
+  // A setup that cannot be loaded says so at once, before anything is asked
+  function askToLoad() {
+    const parsed = parseSnapshot(pasted)
+    if ('error' in parsed) {
+      setError(parsed.error)
+      setIssues([])
+      return
+    }
+    setConfirming(true)
+  }
+
   function load() {
+    setConfirming(false)
     const result = onLoad(pasted)
     setReportCopied(false)
     if ('error' in result) {
@@ -51,6 +66,8 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
     setIssues(result.issues)
     setPasted('')
     flash('loaded')
+    // The button that was clicked is gone, so the keyboard goes to the result
+    queueMicrotask(() => resultText.current?.focus())
   }
 
   async function copyReport() {
@@ -66,19 +83,19 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
       {open && (
         <div className="mt-4 space-y-4">
           <p className="text-muted-foreground text-sm">
-            This is everything that decides what you see: your details, P.S. lines, own lines and the current picks and
-            locks, plus a short diagnosis of why each of your own lines is or isn’t used. The recipient’s name is left
-            out. Nothing is sent anywhere: you choose where to paste it.
+            This is everything that decides what you see: your details, sign-off and P.S. lines, own lines and the
+            current picks and locks, plus a short diagnosis of why each of your own lines is or isn’t used. The
+            recipient’s name is left out. Nothing is sent anywhere: you choose where to paste it.
           </p>
 
           <div className="space-y-2">
             <Label htmlFor="snapshot-current">This setup</Label>
-            <textarea
+            <Textarea
               id="snapshot-current"
               readOnly
               rows={10}
               value={getSnapshot()}
-              className={textareaClass}
+              className="font-mono md:text-xs"
               onFocus={(event) => event.currentTarget.select()}
             />
             <Button type="button" variant="outline" size="sm" onClick={copy}>
@@ -89,25 +106,51 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
 
           <div className="space-y-2">
             <Label htmlFor="snapshot-load">Load a setup</Label>
-            <textarea
+            <p id="snapshot-load-hint" className="text-muted-foreground text-sm">
+              Loading replaces your details and choices, and all your own openers, context lines, asks, sign-off lines
+              and P.S. lines. To keep them, copy this setup first.
+            </p>
+            <Textarea
               id="snapshot-load"
               rows={4}
               value={pasted}
-              placeholder="Paste a setup here. It replaces your details, P.S. lines and own lines."
+              placeholder='{ "app": "cold-dm-builder", … }'
               aria-invalid={error ? true : undefined}
-              className={textareaClass}
+              aria-describedby={error ? 'snapshot-load-error snapshot-load-hint' : 'snapshot-load-hint'}
+              className="font-mono md:text-xs"
               onChange={(event) => {
                 setPasted(event.target.value)
                 setError(null)
                 setIssues([])
+                setConfirming(false)
               }}
             />
-            <Button type="button" variant="outline" size="sm" disabled={!pasted.trim()} onClick={load}>
-              <Upload />
-              Load setup
-            </Button>
+            {confirming ? (
+              <ConfirmPanel
+                question="Replace everything saved here with this setup? This can’t be undone."
+                confirmLabel="Replace my setup"
+                cancelLabel="Keep my setup"
+                onConfirm={load}
+                onCancel={() => {
+                  setConfirming(false)
+                  queueMicrotask(() => loadButton.current?.focus())
+                }}
+              />
+            ) : (
+              <Button
+                ref={loadButton}
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!pasted.trim()}
+                onClick={askToLoad}
+              >
+                <Upload />
+                Load setup
+              </Button>
+            )}
             {error && (
-              <p role="alert" className="text-destructive text-sm">
+              <p id="snapshot-load-error" role="alert" className="text-destructive text-sm">
                 {error}
               </p>
             )}
@@ -143,7 +186,7 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
             )}
           </div>
 
-          <p role="status" className="text-muted-foreground text-sm">
+          <p ref={resultText} tabIndex={-1} role="status" className="text-muted-foreground text-sm outline-none">
             {done === 'loaded' && 'Setup loaded.'}
             {done === 'copy-failed' && 'Could not copy. Select the text above and copy it yourself.'}
           </p>

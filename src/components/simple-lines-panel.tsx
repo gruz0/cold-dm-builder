@@ -1,9 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useState } from 'react'
 import type { Pool, PsLine } from '../lib/builder'
+import { LineField } from './line-field'
+import { useLineUndo } from './line-undo'
 import { LinePicker } from './part-panel'
 import { Button } from './ui/button'
-import { Input } from './ui/input'
 
 interface SimpleLinesPanelProps {
   // "P.S." or "sign-off", as it reads in a sentence
@@ -26,6 +27,7 @@ interface SimpleLinesPanelProps {
   onAdd: (text: string) => void
   onEdit: (id: string, text: string) => void
   onRemove: (id: string) => void
+  onRestore: (line: PsLine, beforeId: string | null) => void
 }
 
 // Opens under the P.S. and sign-off rows' gear: pick a line, and write, edit or delete your own. These parts are
@@ -47,8 +49,10 @@ export function SimpleLinesPanel({
   onAdd,
   onEdit,
   onRemove,
+  onRestore,
 }: SimpleLinesPanelProps) {
   const [draft, setDraft] = useState('')
+  const { fieldProps, remove, bar } = useLineUndo({ lines, onRemove, onRestore })
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -80,21 +84,18 @@ export function SimpleLinesPanel({
           <ul className="space-y-2">
             {lines.map((line, index) => (
               <li key={line.id} className="flex gap-2">
-                <Input
+                <LineField
+                  {...fieldProps(line)}
                   value={line.text}
                   aria-label={`${noun} line ${index + 1}`}
-                  autoComplete="off"
-                  onChange={(event) => onEdit(line.id, event.target.value)}
-                  onBlur={() => {
-                    if (!line.text.trim()) onRemove(line.id)
-                  }}
+                  onChange={(text) => onEdit(line.id, text)}
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
                   aria-label={`Delete ${noun} line ${index + 1}`}
-                  onClick={() => onRemove(line.id)}
+                  onClick={() => remove(line)}
                 >
                   <Trash2 />
                 </Button>
@@ -114,14 +115,10 @@ export function SimpleLinesPanel({
           )
         )}
 
+        {bar}
+
         <form onSubmit={submit} className="flex gap-2">
-          <Input
-            value={draft}
-            aria-label={`New ${noun} line`}
-            placeholder={placeholder}
-            autoComplete="off"
-            onChange={(event) => setDraft(event.target.value)}
-          />
+          <LineField value={draft} aria-label={`New ${noun} line`} placeholder={placeholder} onChange={setDraft} />
           <Button type="submit" variant="outline" disabled={!draft.trim()}>
             <Plus />
             Add

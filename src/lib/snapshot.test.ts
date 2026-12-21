@@ -156,7 +156,7 @@ describe('what a load reports', () => {
       ],
     })
     expect(issues.every((issue) => !issue.skipped)).toBe(true)
-    expect(issues[0].why).toBe('{nope} is not a placeholder this app knows')
+    expect(issues[0].why).toContain('{nope} is not a placeholder this app knows')
     expect(issues[1].why).toBe(
       'the key "dm_only" is not used and was ignored; dmOnly must be true or false, so it was treated as false',
     )
@@ -204,7 +204,7 @@ describe('what a load reports', () => {
         'Left out:',
         '- Own line 2 ("we met at the conference."): part "ps" must be "opener", "context" or "ask".',
         'Loaded, but with a problem:',
-        '- Own line 1 ("{nope}"): {nope} is not a placeholder this app knows.',
+        '- Own line 1 ("{nope}"): {nope} is not a placeholder this app knows. Use {role}, {a:role} or {company_type} instead, or remove it.',
       ].join('\n'),
     )
     expect(describeIssues([])).toBe('')

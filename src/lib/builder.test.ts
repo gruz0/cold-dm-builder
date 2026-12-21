@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Fields, PURPOSES, type PurposeId, SIGNOFFS } from '../content'
+import { type Fields, PURPOSES, type Purpose, type PurposeId, SIGNOFFS } from '../content'
 import {
   buildPools,
   type Candidate,
@@ -285,8 +285,12 @@ describe('your own lines', () => {
     const role = PURPOSES[0]
     expect(ownLineProblem('I am {a:role} at {company_type}.', role)).toBeNull()
     expect(ownLineProblem('No placeholders.', role)).toBeNull()
-    expect(ownLineProblem('Hello {nobody}.', role)).toBe('{nobody} is not a placeholder this app knows.')
+    expect(ownLineProblem('Hello {nobody}.', role)).toBe(
+      '{nobody} is not a placeholder this app knows. Use {role}, {a:role} or {company_type} instead, or remove it.',
+    )
     expect(ownLineProblem('I run {company}.', role)).toContain('{company} needs a field')
+    const reconnect = PURPOSES.find((purpose) => purpose.id === 'reconnect') as Purpose
+    expect(ownLineProblem('As {role}.', reconnect)).toContain('Remove it, because this purpose has no placeholders.')
   })
 
   it('are used by a one-relationship purpose whatever relationship they were saved with', () => {

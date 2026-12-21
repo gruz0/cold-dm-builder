@@ -6,6 +6,9 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
 
+// Only what is about the person filling this in: the browser can offer it. A role they are looking for is not.
+const AUTOCOMPLETE: Partial<Record<FieldId, string>> = { signature: 'given-name', company: 'organization' }
+
 function domId(field: FieldId) {
   return field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 }
@@ -44,7 +47,7 @@ export function NameField({ value, onChange }: { value: string; onChange: (name:
         id="signature"
         value={value}
         placeholder="Alex"
-        autoComplete="off"
+        autoComplete="given-name"
         aria-describedby="signature-hint"
         onChange={(event) => onChange(event.target.value)}
       />
@@ -96,7 +99,7 @@ export function DetailsFields({ profile, purpose, skip = [], onFieldChange, onTo
                   id={id}
                   value={profile.fields[field.id]}
                   placeholder={field.placeholder}
-                  autoComplete="off"
+                  autoComplete={AUTOCOMPLETE[field.id] ?? 'off'}
                   aria-describedby={hint ? hintId : undefined}
                   onChange={(event) => onFieldChange(field.id, event.target.value)}
                 />
@@ -115,7 +118,7 @@ export function DetailsFields({ profile, purpose, skip = [], onFieldChange, onTo
                 )}
               </div>
               {hint && (
-                <p id={hintId} className="text-muted-foreground text-sm">
+                <p id={hintId} className="text-muted-foreground text-sm break-words">
                   {hint}
                 </p>
               )}

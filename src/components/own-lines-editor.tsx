@@ -1,9 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, useId, useState } from 'react'
-import { PLACEHOLDER_FIELDS, type Purpose, type Relationship } from '../content'
-import { type OwnLine, type OwnLinePart, ownLineProblem } from '../lib/builder'
+import type { Purpose, Relationship } from '../content'
+import { type OwnLine, type OwnLinePart, ownLineProblem, placeholdersFor } from '../lib/builder'
+import { LineField } from './line-field'
+import { useLineUndo } from './line-undo'
 import { Button } from './ui/button'
-import { Input } from './ui/input'
 
 type Scope = OwnLine['relationship']
 
@@ -52,6 +53,7 @@ export interface OwnLinesHandlers {
   onEdit: (id: string, text: string) => void
   onToggleDmOnly: (id: string, dmOnly: boolean) => void
   onRemove: (id: string) => void
+  onRestore: (line: OwnLine, beforeId: string | null) => void
 }
 
 function DmOnlyCheckbox({
@@ -95,7 +97,7 @@ function ScopeSelect({
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value as Scope)}
-      className="border-input bg-background basis-full sm:basis-auto focus-visible:border-ring focus-visible:ring-ring h-9 rounded-md border px-2 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm dark:bg-input/30"
+      className="border-input bg-background basis-full sm:basis-auto focus-visible:border-ring focus-visible:ring-ring h-9 rounded-md border px-2 text-base shadow-xs focus-visible:outline-hidden focus-visible:ring-[3px] md:text-sm dark:bg-input/30"
     >
       {scopes.map((scope) => (
         <option key={scope} value={scope}>
@@ -115,6 +117,7 @@ export function OwnLinesEditor({
   onEdit,
   onToggleDmOnly,
   onRemove,
+  onRestore,
 }: {
   part: OwnLinePart
   purpose: Purpose
@@ -124,6 +127,7 @@ export function OwnLinesEditor({
   onEdit: OwnLinesHandlers['onEdit']
   onToggleDmOnly: OwnLinesHandlers['onToggleDmOnly']
   onRemove: OwnLinesHandlers['onRemove']
+  onRestore: OwnLinesHandlers['onRestore']
 }) {
   const config = PART_CONFIG[part]
   const id = useId()
@@ -131,6 +135,7 @@ export function OwnLinesEditor({
   const [scope, setScope] = useState<Scope | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dmOnly, setDmOnly] = useState(false)
+  const { fieldProps, remove, bar } = useLineUndo({ lines, onRemove, onRestore })
   // Only an opener can say that it assumes you are connected
   const canBeDmOnly = config.part === 'opener'
 
@@ -167,31 +172,32 @@ export function OwnLinesEditor({
         <ul className="space-y-2">
           {lines.map((line, index) => {
             const problem = ownLineProblem(line.text, purpose)
+            const problemId = `${id}-problem-${index}`
             return (
               <li key={line.id} className="space-y-1">
                 <div className="flex gap-2">
-                  <Input
+                  <LineField
+                    {...fieldProps(line)}
                     value={line.text}
                     aria-label={`Your own ${config.singular}, line ${index + 1}`}
                     aria-invalid={problem ? true : undefined}
-                    autoComplete="off"
-                    onChange={(event) => onEdit(line.id, event.target.value)}
-                    onBlur={() => {
-                      if (!line.text.trim()) onRemove(line.id)
-                    }}
+                    aria-describedby={problem ? problemId : undefined}
+                    onChange={(text) => onEdit(line.id, text)}
                   />
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     aria-label={`Delete your own ${config.singular} line ${index + 1}`}
-                    onClick={() => onRemove(line.id)}
+                    onClick={() => remove(line)}
                   >
                     <Trash2 />
                   </Button>
                 </div>
                 {problem ? (
-                  <p className="text-destructive text-sm">{problem} It is not used until you fix it.</p>
+                  <p id={problemId} className="text-destructive text-sm break-words">
+                    {problem} This line is not used until you fix it.
+                  </p>
                 ) : (
                   (!fixed || canBeDmOnly) && (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -214,6 +220,8 @@ export function OwnLinesEditor({
         </ul>
       )}
 
+      {bar}
+
       <form onSubmit={submit} className="space-y-1">
         <div className="flex flex-wrap gap-2">
           {!fixed && config.scopes.length > 1 && (
@@ -225,15 +233,15 @@ export function OwnLinesEditor({
               onChange={setScope}
             />
           )}
-          <Input
+          <LineField
             value={draft}
             aria-label={`New ${config.singular} line`}
             placeholder={config.placeholder}
-            autoComplete="off"
             aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
             className="min-w-0 flex-1"
-            onChange={(event) => {
-              setDraft(event.target.value)
+            onChange={(text) => {
+              setDraft(text)
               setError(null)
             }}
           />
@@ -250,7 +258,7 @@ export function OwnLinesEditor({
           />
         )}
         {error && (
-          <p role="alert" className="text-destructive text-sm">
+          <p id={`${id}-error`} role="alert" className="text-destructive text-sm break-words">
             {error}
           </p>
         )}
@@ -261,9 +269,7 @@ export function OwnLinesEditor({
 
 // The placeholders a purpose can use in its own lines
 export function placeholderHint(purpose: Purpose): string {
-  const names = Object.entries(PLACEHOLDER_FIELDS)
-    .filter(([, field]) => purpose.fields.some((spec) => spec.id === field))
-    .map(([name]) => `{${name}}`)
+  const names = placeholdersFor(purpose)
   return names.length > 0
     ? `Fill in your details with ${names.join(', ')}.`
     : 'This purpose has no details to fill in, so write plain sentences.'

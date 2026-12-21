@@ -31,6 +31,7 @@ import {
   unlockedParts,
 } from '../lib/builder'
 import { copyText } from '../lib/clipboard'
+import { restoreLine } from '../lib/lines'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { createSnapshot, parseSnapshot } from '../lib/snapshot'
 import { nextStep, previousStep, type Step } from '../lib/steps'
@@ -144,20 +145,26 @@ export function ColdDmBuilder() {
   const [activePart, setActivePart] = useState<Part | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const generated = useRef(false)
+  // Where the keyboard goes once the questions close, because the button that closed them is gone
+  const focusNext = useRef<'your-message' | 'change-purpose' | null>(null)
+  // Goes up when the saved lines are replaced or deleted, so an open panel forgets its drafts and its undo
+  const [linesVersion, setLinesVersion] = useState(0)
 
   const { profile, psLines, signoffLines, ownLines, selection } = state
   const { purpose, settings, pools, context } = derive(state)
   const isRequest = profile.format === 'request'
-  const message = composeMessage({
-    name: state.recipient,
-    signature: profile.fields.signature,
-    openerOn: profile.openerOn,
-    signoffOn: profile.signoffOn,
-    psOn: profile.psOn,
-    pools,
-    picks: selection.picks,
-    breaks: profile.lineBreaks,
-  })
+  const compose = (picks: Selection['picks']) =>
+    composeMessage({
+      name: state.recipient,
+      signature: profile.fields.signature,
+      openerOn: profile.openerOn,
+      signoffOn: profile.signoffOn,
+      psOn: profile.psOn,
+      pools,
+      picks,
+      breaks: profile.lineBreaks,
+    })
+  const message = compose(selection.picks)
 
   useEffect(() => saveProfile(profile), [profile])
   useEffect(() => savePsLines(psLines), [psLines])
@@ -172,6 +179,15 @@ export function ColdDmBuilder() {
       trackEvent('message-generated')
     }
   }, [message.complete, state.step])
+
+  useEffect(() => {
+    const id = focusNext.current
+    if (state.step !== null || !id) return
+    focusNext.current = null
+    const target = document.getElementById(id)
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: id === 'your-message' ? 'start' : 'nearest' })
+  }, [state.step])
 
   function updateProfile(patch: Partial<Profile>) {
     setState(change(state, { profile: { ...profile, ...patch } }))
@@ -199,6 +215,7 @@ export function ColdDmBuilder() {
     const chosen = PURPOSES.find((candidate) => candidate.id === id) ?? PURPOSES[0]
     const next = change(state, { profile: { ...profile, purposeId: id } })
     // Someone who is already set up only wanted another purpose; the rest of their answers stand
+    if (profile.setupDone) focusNext.current = 'change-purpose'
     setState({ ...next, step: profile.setupDone ? null : nextStep('purpose', chosen) })
   }
 
@@ -208,6 +225,7 @@ export function ColdDmBuilder() {
   }
 
   function finishSetup() {
+    focusNext.current = 'your-message'
     setState({ ...change(state, { profile: { ...profile, setupDone: true } }), step: null })
   }
 
@@ -224,23 +242,25 @@ export function ColdDmBuilder() {
     })
   }
 
-  function shuffleParts(targets: Part[], announce: string) {
+  // A screen reader hears the new text: a fixed sentence would only be read out the first time
+  function shuffleParts(targets: Part[], announce: (picks: Selection['picks']) => string) {
     const result = shuffle(targets, context)
     setState({
       ...state,
       selection: result.selection,
       notice: result.notice,
-      status: result.changed ? announce : (result.notice ?? ''),
+      // The notice is read out where it is shown
+      status: result.changed ? announce(result.selection.picks) : '',
     })
   }
 
   function shuffleAll() {
     const targets = unlockedParts(selection, profile)
     if (targets.length === 0) {
-      setState({ ...state, notice: 'Every part is locked. Unlock one to shuffle.', status: 'Every part is locked.' })
+      setState({ ...state, notice: 'Every part is locked. Unlock one to shuffle.', status: '' })
       return
     }
-    shuffleParts(targets, 'Message shuffled.')
+    shuffleParts(targets, (picks) => `Message shuffled. ${compose(picks).text}`)
   }
 
   function toggleLock(part: Part) {
@@ -257,7 +277,7 @@ export function ColdDmBuilder() {
     const copiedOk = await copyText(message.text)
     if (!copiedOk) {
       const notice = 'Could not copy. Select the message and copy it yourself.'
-      setState((current) => ({ ...current, notice, status: notice }))
+      setState((current) => ({ ...current, notice, status: '' }))
       return
     }
     trackEvent('message-copied')
@@ -283,10 +303,9 @@ export function ColdDmBuilder() {
     const { issues, ...loaded } = parsed
     // A loaded setup is a finished one
     const profile = { ...loaded.profile, setupDone: true }
-    const skipped = issues.filter((issue) => issue.skipped).length
-    const status =
-      skipped > 0 ? `Setup loaded. ${skipped} ${skipped === 1 ? 'line was' : 'lines were'} left out.` : 'Setup loaded.'
-    const next: State = { ...state, ...loaded, profile, step: null, notice: null, status }
+    // The panel it was pasted into says how it went
+    const next: State = { ...state, ...loaded, profile, step: null, notice: null, status: '' }
+    setLinesVersion(linesVersion + 1)
     setState({ ...next, selection: reconcile(loaded.selection, derive(next).pools) })
     return { issues }
   }
@@ -297,7 +316,8 @@ export function ColdDmBuilder() {
     // Picks and locks go with the choices, and the recipient is not kept for a new start
     const base: State = choice.choices ? { ...state, selection: EMPTY_SELECTION, recipient: '' } : state
     const after = change(base, next)
-    setState({ ...after, step: next.profile.setupDone ? after.step : 'name', status: 'Deleted.' })
+    setLinesVersion(linesVersion + 1)
+    setState({ ...after, step: next.profile.setupDone ? after.step : 'name', status: '' })
   }
 
   function changeField(field: FieldId, value: string) {
@@ -345,6 +365,7 @@ export function ColdDmBuilder() {
         }),
       ),
     onRemove: (id) => setState(change(state, { ownLines: ownLines.filter((line) => line.id !== id) })),
+    onRestore: (line, beforeId) => setState(change(state, { ownLines: restoreLine(ownLines, line, beforeId) })),
   }
 
   if (state.step !== null) {
@@ -367,7 +388,10 @@ export function ColdDmBuilder() {
         }
         onNext={() => go(nextStep(step, purpose))}
         onBack={previous ? () => go(previous) : null}
-        onCancel={() => go(null)}
+        onCancel={() => {
+          focusNext.current = 'change-purpose'
+          go(null)
+        }}
         onFinish={finishSetup}
       />
     )
@@ -406,7 +430,12 @@ export function ColdDmBuilder() {
           copied={copied}
           activePart={activePart}
           onActivePartChange={setActivePart}
-          onShuffle={(part) => shuffleParts([part], `${PART_LABELS[part]} shuffled.`)}
+          onShuffle={(part) =>
+            shuffleParts([part], (picks) => {
+              const line = pools[part].candidates.find((candidate) => candidate.key === picks[part])
+              return `${PART_LABELS[part]}: ${line?.text ?? ''}`
+            })
+          }
           onToggleLock={toggleLock}
           onToggleBreak={toggleBreak}
           onOpenerOnChange={(openerOn) => updateProfile({ openerOn })}
@@ -423,6 +452,7 @@ export function ColdDmBuilder() {
                 setState(change(state, isPs ? { psLines: next } : { signoffLines: next }))
               return (
                 <SimpleLinesPanel
+                  key={`${part}-${linesVersion}`}
                   noun={isPs ? 'P.S.' : 'sign-off'}
                   heading={isPs ? 'Your P.S. lines' : 'Your own sign-offs'}
                   placeholder={isPs ? 'Write your own P.S. line' : 'Write your own, such as “Warmly,”'}
@@ -449,11 +479,13 @@ export function ColdDmBuilder() {
                   onAdd={(text) => setLines([...lines, { id: newId(isPs ? 'ps' : 'so'), text: text.trim() }])}
                   onEdit={(id, text) => setLines(lines.map((line) => (line.id === id ? { ...line, text } : line)))}
                   onRemove={(id) => setLines(lines.filter((line) => line.id !== id))}
+                  onRestore={(line, beforeId) => setLines(restoreLine(lines, line, beforeId))}
                 />
               )
             }
             return (
               <PartPanel
+                key={`${part}-${linesVersion}`}
                 part={part}
                 on={part !== 'opener' || profile.openerOn}
                 pool={pools[part]}

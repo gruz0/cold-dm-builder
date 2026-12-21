@@ -1,0 +1,94 @@
+# Contributing to Cold DM Builder
+
+Contributions should keep its central promise: short messages put together from hand-written lines, with no AI, calculated entirely in the browser.
+
+## Prerequisites
+
+- [Bun](https://bun.sh/) 1.4.2
+- Google Chrome, only when regenerating the Open Graph image
+
+## Local setup
+
+```bash
+bun install
+bun run dev
+```
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/content.ts` | The purposes and every line the builder picks from |
+| `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
+| `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines and own lines in `localStorage`, guarded for blocked storage |
+| `src/lib/snapshot.ts` | The copyable setup used for bug reports: create it, parse it back, and explain why own lines are or aren't used |
+| `src/lib/clipboard.ts` | Copy to the clipboard, with a fallback |
+| `src/lib/lines.ts` | Putting a deleted line back where it was |
+| `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
+| `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's gear; `danger-zone.tsx` deletes what you tick (logic in `src/lib/reset.ts`) |
+| `src/components/ui` | Vendored shadcn/ui primitives, plus the segmented control |
+| `src/analytics.ts` | Umami loader and the fixed event list |
+| `src/theme.ts` | Light, dark and system theme handling |
+
+## Project scripts
+
+| Command | Purpose |
+| --- | --- |
+| `bun run build` | Type-check and create a production build |
+| `bun run check` | Check formatting, lint rules, unused code, and dependencies |
+| `bun run check:fix` | Apply safe Biome formatting and lint fixes |
+| `bun run dev` | Start the Vite development server |
+| `bun run format` | Format supported files with Biome |
+| `bun run lint` | Run the Biome linter |
+| `bun run preview` | Preview the production build locally (use `bunx vite preview --base /cold-dm-builder/` to match GitHub Pages) |
+| `bun run test` | Run the test suite once |
+| `bun run capture:og` | Recreate `public/og-image.png` (1200×630) from the running app |
+
+## Changing the lines
+
+The value of this app is in the lines. They are all in [`src/content.ts`](src/content.ts), which is the source of truth.
+
+- One sentence per line, written like something you would type in a chat. Read it out loud first.
+- No "I hope this message finds you well", no "I'm reaching out because", no exclamation marks, emoji or arrows.
+- Openers that mention time ("it's been a while") go in "talked before" only. Openers that say you've never spoken go in "never talked" only.
+- An opener that assumes you're already connected ("we're connected here but…") must be marked `dmOnly`, because a connection request goes to someone you aren't connected to yet.
+- Keep lines short, around 110 characters at most. A connection request has 300 characters for the whole message.
+
+`src/content.test.ts` checks these rules.
+
+## Favicons
+
+`public/favicon.svg` is the source. The `.ico`, the PNG icons and `manifest.webmanifest` next to it are generated from it: do not edit them by hand. After changing the SVG, run this from the [`faviconka`](https://github.com/gruz0/faviconka) repo (a sibling of this one) and look at the result:
+
+```bash
+bun run faviconka <path to this repo>/public/favicon.svg --base '%BASE_URL%'
+```
+
+## Before submitting a change
+
+```bash
+bun run check
+bun run test
+bun run build
+```
+
+Add or update tests when placeholder filling, counting or shuffling changes. Keep dependencies pinned to exact versions and commit `bun.lock` when dependency resolution changes.
+
+## Reproducing a bug
+
+Ask for the setup from "Reporting a problem?" at the bottom of the page. Paste it into the same panel (**Load setup**) to get the same details, lines, picks and locks. Its `diagnostics` section says why each own line is or isn't picked. It never includes the recipient's name, and it is only copied when the person presses the button.
+
+## Product and privacy conventions
+
+- Keep everything in the browser. No backend, no accounts, no AI or API calls.
+- Never save the recipient's name. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
+- Analytics events are fixed names with no properties (`message-generated`, `message-copied`). Never send message text, names or saved fields.
+- Don't claim reply rates or results, and don't state other LinkedIn limits: they change and can't be checked here.
+
+## Deployment
+
+Pull requests targeting `master` run the quality checks in `.github/workflows/ci.yml`. Merges to `master` update the Release Please pull request. Merging it creates a version tag and GitHub release, then builds and deploys that exact release to GitHub Pages at `https://gruz0.github.io/cold-dm-builder/`.
+
+Release Please uses Conventional Commit prefixes: `fix:` is a patch, `feat:` a minor, and `!` or a `BREAKING CHANGE:` footer a major release.
+
+This repository needs its own `RELEASE_PLEASE_TOKEN` secret (a token created in the owner's GitHub profile), so that release pull requests trigger CI. The workflow falls back to `GITHUB_TOKEN` without it. A manual run can rebuild and redeploy an existing `vMAJOR.MINOR.PATCH` tag.
