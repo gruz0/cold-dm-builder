@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { PURPOSES } from '../content'
 import { nextStep, previousStep, stepsFor } from './steps'
 
-const [role, hiring, reconnect] = PURPOSES
+const [role, hiring, reconnect, services] = PURPOSES
 
 describe('first-visit steps', () => {
   it('start with your name, then the purpose, then the recipient', () => {
     expect(stepsFor(role)).toEqual(['name', 'purpose', 'recipient', 'relationship', 'details'])
     expect(stepsFor(hiring)).toEqual(['name', 'purpose', 'recipient', 'relationship', 'details'])
+    expect(stepsFor(services)).toEqual(['name', 'purpose', 'recipient', 'relationship', 'details'])
   })
 
   it('skip "have you talked before" when the purpose already says so', () => {

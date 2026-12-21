@@ -8,7 +8,7 @@ const own: OwnLine = { id: 'o1', purposeId: 'role', part: 'opener', relationship
 const saved: Saved = {
   profile: {
     ...DEFAULT_PROFILE,
-    fields: { role: 'designer', companyType: 'a studio', company: 'Acme', signature: 'Alex' },
+    fields: { role: 'designer', companyType: 'a studio', company: 'Acme', service: 'fix billing', signature: 'Alex' },
     articleOverride: { word: 'ux', article: 'a' } as never,
     purposeId: 'hiring',
     relationship: 'known',
@@ -47,9 +47,9 @@ describe('applyReset', () => {
     expect(next.profile.setupDone).toBe(true)
   })
 
-  it('deletes the role, company and kind of company with the a/an choice, but not the name', () => {
+  it('deletes the role, company, kind of company and service with the a/an choice, but not the name', () => {
     const next = applyReset(saved, only('details'))
-    expect(next.profile.fields).toEqual({ role: '', companyType: '', company: '', signature: 'Alex' })
+    expect(next.profile.fields).toEqual({ role: '', companyType: '', company: '', service: '', signature: 'Alex' })
     expect(next.profile.articleOverride).toBeNull()
   })
 
@@ -83,7 +83,7 @@ describe('applyReset', () => {
 
 describe('resetCounts', () => {
   it('counts what there is, so empty items can be disabled', () => {
-    expect(resetCounts(saved)).toEqual({ ownLines: 1, signoffLines: 1, psLines: 1, name: 1, details: 4, choices: 1 })
+    expect(resetCounts(saved)).toEqual({ ownLines: 1, signoffLines: 1, psLines: 1, name: 1, details: 5, choices: 1 })
     expect(resetCounts(applyReset(saved, only('ownLines', 'name', 'details')))).toMatchObject({
       ownLines: 0,
       name: 0,

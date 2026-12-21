@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { FORMATS, type Line, PLACEHOLDER_FIELDS, PURPOSES, RELATIONSHIPS, SIGNOFFS } from './content'
 import { buildPools, placeholdersIn, type Settings } from './lib/builder'
 
-const FILLED = { role: 'AI engineer', companyType: 'an early-stage startup', company: 'Acme', signature: 'Alex' }
+const FILLED = {
+  role: 'AI engineer',
+  companyType: 'an early-stage startup',
+  company: 'Acme',
+  service: 'fix billing',
+  signature: 'Alex',
+}
 
 function allLines(): { where: string; line: Line }[] {
   return PURPOSES.flatMap((purpose) => [
@@ -14,8 +20,8 @@ function allLines(): { where: string; line: Line }[] {
 }
 
 describe('the lines', () => {
-  it('has lines for all three purposes', () => {
-    expect(PURPOSES.map((purpose) => purpose.id)).toEqual(['role', 'hiring', 'reconnect'])
+  it('has lines for all four purposes', () => {
+    expect(PURPOSES.map((purpose) => purpose.id)).toEqual(['role', 'hiring', 'reconnect', 'services'])
   })
 
   it.each(allLines().map(({ where, line }) => [where, line.text] as const))('%s: "%s" is one sentence', (_, text) => {

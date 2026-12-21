@@ -32,6 +32,7 @@ const FILLED: Fields = {
   role: 'founding engineer',
   companyType: 'an early-stage startup',
   company: 'Acme',
+  service: 'fix billing for startups',
   signature: 'Alex',
 }
 
@@ -154,6 +155,14 @@ describe('fillLine', () => {
   it('does not double the full stop when a field ends with one', () => {
     expect(fillLine('We work at {company}.', { ...FILLED, company: 'Acme Inc.' }, 'a')).toBe('We work at Acme Inc.')
   })
+
+  it('does not say "I" twice when the service is typed with it', () => {
+    for (const service of ['I fix billing', 'i  fix billing', '  I fix billing.']) {
+      expect(fillLine('I {service}.', { ...FILLED, service }, 'a'), service).toBe('I fix billing.')
+    }
+    // Only the word "I", not a word that starts with it
+    expect(fillLine('I {service}.', { ...FILLED, service: 'improve billing' }, 'a')).toBe('I improve billing.')
+  })
 })
 
 describe('buildPools', () => {
@@ -174,6 +183,20 @@ describe('buildPools', () => {
   it('names every field the closest line is missing', () => {
     const pools = buildPools(settings({ purposeId: 'hiring', fields: { ...FILLED, role: '', company: '' } }))
     expect(pools.context.note).toBe('Add your role and your company to get this line.')
+  })
+
+  it('asks what you do before offering services', () => {
+    const pools = buildPools(settings({ purposeId: 'services', fields: { ...FILLED, service: '' } }))
+    expect(pools.context.candidates).toEqual([])
+    expect(pools.context.note).toBe('Add what you do to get this line.')
+    expect(pools.context.field).toBe('service')
+  })
+
+  it('keeps "gone independent" for people who knew you', () => {
+    const texts = (relationship: 'new' | 'known') =>
+      buildPools(settings({ purposeId: 'services', relationship })).context.candidates.map((c) => c.text)
+    expect(texts('new').some((text) => text.includes('gone independent'))).toBe(false)
+    expect(texts('known')).toContain("I've gone independent, and these days I fix billing for startups.")
   })
 
   it('keeps openers for the other relationship out', () => {
@@ -401,7 +424,7 @@ describe('the sign-off', () => {
   })
 
   it('is the same for every purpose and relationship', () => {
-    for (const purposeId of ['role', 'hiring', 'reconnect'] as const) {
+    for (const purposeId of ['role', 'hiring', 'reconnect', 'services'] as const) {
       expect(buildPools(onSettings({ purposeId })).signoff.candidates).toHaveLength(SIGNOFFS.length)
     }
   })
@@ -557,7 +580,7 @@ describe('the opener switch', () => {
   })
 
   it('is read well by every purpose without an opener', () => {
-    for (const purposeId of ['role', 'hiring', 'reconnect'] as const) {
+    for (const purposeId of ['role', 'hiring', 'reconnect', 'services'] as const) {
       const pools = buildPools(off({ purposeId, relationship: 'known' }))
       const { picks } = reconcile(EMPTY_SELECTION, pools, cycle(0))
       const { text } = composeMessage({

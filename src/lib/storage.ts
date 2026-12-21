@@ -33,7 +33,7 @@ export interface Profile {
 }
 
 export const DEFAULT_PROFILE: Profile = {
-  fields: { role: '', companyType: '', company: '', signature: '' },
+  fields: { role: '', companyType: '', company: '', service: '', signature: '' },
   articleOverride: null,
   purposeId: 'role',
   relationship: 'new',
@@ -78,6 +78,7 @@ export function parseProfile(raw: string | null): Profile {
       role: text(fields.role),
       companyType: text(fields.companyType),
       company: text(fields.company),
+      service: text(fields.service),
       signature: text(fields.signature),
     },
     articleOverride: article && typeof override?.word === 'string' ? { word: override.word, article } : null,

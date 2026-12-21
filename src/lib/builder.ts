@@ -98,7 +98,8 @@ export function fillLine(text: string, fields: Fields, article: Article): string
   return text
     .replace(/\{([^}]*)\}/g, (_, name: string) => {
       const field = fieldFor(name) as FieldId
-      const value = fields[field].trim()
+      // Lines put their own "I" before the service, so one typed with it would read "I I help…"
+      const value = field === 'service' ? fields[field].trim().replace(/^I\s+/i, '') : fields[field].trim()
       return name === 'a:role' ? `${article} ${value}` : value
     })
     .replace(/\s+/g, ' ')

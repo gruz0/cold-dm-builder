@@ -22,7 +22,13 @@ describe('parseProfile', () => {
 
   it('reads a saved profile', () => {
     const saved = {
-      fields: { role: 'UX designer', companyType: 'a studio', company: 'Acme', signature: 'Alex' },
+      fields: {
+        role: 'UX designer',
+        companyType: 'a studio',
+        company: 'Acme',
+        service: 'fix billing',
+        signature: 'Alex',
+      },
       articleOverride: { word: 'ux', article: 'a' },
       purposeId: 'hiring',
       relationship: 'known',

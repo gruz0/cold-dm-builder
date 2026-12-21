@@ -19,7 +19,7 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
   psLines: { label: 'My P.S. lines', hint: (count) => (count ? `${count} you wrote` : 'None yet') },
   name: { label: 'My name', hint: (count) => (count ? 'The name under your sign-off' : 'Not entered') },
   details: {
-    label: 'My role, company and kind of company',
+    label: 'My role, company, kind of company and what I do',
     hint: (count) => (count ? 'And the a/an choice for the role' : 'Not entered'),
   },
   choices: {
