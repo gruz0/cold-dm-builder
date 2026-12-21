@@ -1,0 +1,626 @@
+import {
+  FIELD_NOTE_NAMES,
+  type FieldId,
+  type Fields,
+  type Format,
+  PLACEHOLDER_FIELDS,
+  type Purpose,
+  type PurposeId,
+  type Relationship,
+  SIGNOFFS,
+} from '../content'
+
+export const CONNECTION_REQUEST_LIMIT = 300
+
+export type Part = 'opener' | 'context' | 'ask' | 'signoff' | 'ps'
+
+// In the order they appear in the message
+const PARTS: Part[] = ['opener', 'context', 'ask', 'signoff', 'ps']
+
+export const PART_LABELS: Record<Part, string> = {
+  opener: 'Opener',
+  context: 'Context',
+  ask: 'Ask',
+  signoff: 'Sign-off',
+  ps: 'P.S.',
+}
+
+// ---------------------------------------------------------------------------
+// Characters
+
+// Counts what the person will see: one per code point, so an emoji or a non-Latin letter is one
+export function countCharacters(text: string): number {
+  return Array.from(text).length
+}
+
+// ---------------------------------------------------------------------------
+// "a" or "an" in front of the role
+
+export type Article = 'a' | 'an'
+
+// Remembers a correction for one role. It only applies while the role starts with the same word.
+export interface ArticleOverride {
+  word: string
+  article: Article
+}
+
+function firstWord(role: string): string {
+  return role.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
+}
+
+// A guess from the first letter. It is wrong for "a UX designer" and "an MBA intern", hence the override.
+export function guessArticle(role: string): Article {
+  return /^[aeiou]/i.test(role.trim()) ? 'an' : 'a'
+}
+
+export function resolveArticle(role: string, override: ArticleOverride | null): Article {
+  if (override && override.word === firstWord(role)) return override.article
+  return guessArticle(role)
+}
+
+// The override after the user flips the toggle. Going back to what the guess says clears it.
+export function toggleArticle(role: string, override: ArticleOverride | null): ArticleOverride | null {
+  const word = firstWord(role)
+  if (!word) return override
+  const next: Article = resolveArticle(role, override) === 'a' ? 'an' : 'a'
+  return next === guessArticle(role) ? null : { word, article: next }
+}
+
+// ---------------------------------------------------------------------------
+// Placeholders
+
+function fieldFor(name: string): FieldId | undefined {
+  return Object.hasOwn(PLACEHOLDER_FIELDS, name) ? PLACEHOLDER_FIELDS[name] : undefined
+}
+
+export function placeholdersIn(text: string): string[] {
+  return Array.from(text.matchAll(/\{([^}]*)\}/g), (match) => match[1])
+}
+
+// The fields a line needs that are still empty. An unknown placeholder can never be filled in.
+function missingFields(text: string, fields: Fields): FieldId[] {
+  const missing = new Set<FieldId>()
+  for (const name of placeholdersIn(text)) {
+    const field = fieldFor(name)
+    if (field && !fields[field].trim()) missing.add(field)
+  }
+  return [...missing]
+}
+
+function hasUnknownPlaceholder(text: string): boolean {
+  return placeholdersIn(text).some((name) => !fieldFor(name))
+}
+
+// Fills in a line, or returns null when a field it needs is empty
+export function fillLine(text: string, fields: Fields, article: Article): string | null {
+  if (hasUnknownPlaceholder(text) || missingFields(text, fields).length > 0) return null
+
+  return text
+    .replace(/\{([^}]*)\}/g, (_, name: string) => {
+      const field = fieldFor(name) as FieldId
+      const value = fields[field].trim()
+      return name === 'a:role' ? `${article} ${value}` : value
+    })
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/([.!?])[.!?]+$/, '$1') // "…at Acme Inc." + the line's own full stop
+}
+
+// ---------------------------------------------------------------------------
+// Pools: the lines a part can pick from right now
+
+export interface Candidate {
+  // Stable while the user edits fields: the template for built-in lines, the id for a P.S. line
+  key: string
+  text: string
+}
+
+// A line that exists for this part but cannot be used right now, and why
+interface Unavailable {
+  key: string
+  // As written, placeholders and all
+  text: string
+  reason: string
+}
+
+export interface Pool {
+  candidates: Candidate[]
+  // Lines the user can see but not pick yet: a detail is missing, or they are for direct messages only
+  unavailable: Unavailable[]
+  // Shown in the part's place while there is nothing to pick
+  note: string
+  // The first field the note asks for, so the page can take the user there
+  field?: FieldId
+}
+
+export function isOwnKey(key: string): boolean {
+  return key.startsWith('own:')
+}
+
+// A line the user wrote for a part that is the same for every purpose. Used for the P.S. and the sign-off.
+export interface PsLine {
+  id: string
+  text: string
+}
+
+// A line the user wrote. It is picked together with the built-in lines of its purpose.
+export type OwnLinePart = 'opener' | 'context' | 'ask'
+
+export interface OwnLine {
+  id: string
+  purposeId: PurposeId
+  part: OwnLinePart
+  // Openers are for one relationship; a context or ask can be for both
+  relationship: Relationship | 'both'
+  text: string
+  // The line assumes you're already connected, so it cannot open a connection request
+  dmOnly?: boolean
+}
+
+// Why a user's own line cannot be used, or null when it can
+export function ownLineProblem(text: string, purpose: Purpose): string | null {
+  for (const name of placeholdersIn(text)) {
+    const field = fieldFor(name)
+    if (!field) return `{${name}} is not a placeholder this app knows.`
+    if (!purpose.fields.some((spec) => spec.id === field))
+      return `{${name}} needs a field that "${purpose.label}" does not have.`
+  }
+  return null
+}
+
+export interface Settings {
+  purpose: Purpose
+  relationship: Relationship
+  format: Format
+  fields: Fields
+  articleOverride: ArticleOverride | null
+  openerOn: boolean
+  psOn: boolean
+  psLines: PsLine[]
+  signoffOn: boolean
+  signoffLines: PsLine[]
+  ownLines: OwnLine[]
+}
+
+export type Pools = Record<Part, Pool>
+
+export function effectiveRelationship(purpose: Purpose, relationship: Relationship): Relationship {
+  return purpose.relationship ?? relationship
+}
+
+function join(items: string[]): string {
+  if (items.length < 2) return items.join('')
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+
+// Why one of the user's own lines is not in play right now, or null when it is
+function ownLineSkipReason(line: OwnLine, settings: Settings): string | null {
+  const { purpose } = settings
+  if (line.purposeId !== purpose.id) return 'it belongs to another purpose'
+  if (!line.text.trim()) return 'it is empty'
+  const problem = ownLineProblem(line.text, purpose)
+  if (problem) return problem
+  const relationship = effectiveRelationship(purpose, settings.relationship)
+  // A purpose for one relationship has no choice to make, so what the line says does not matter
+  if (!purpose.relationship && line.relationship !== 'both' && line.relationship !== relationship) {
+    return `it is for "${line.relationship}" but "${relationship}" is selected`
+  }
+  return null
+}
+
+function ownLineBlockedByFormat(line: OwnLine, settings: Settings): boolean {
+  return line.dmOnly === true && settings.format === 'request'
+}
+
+export interface OwnLineReport {
+  id: string
+  part: OwnLinePart
+  used: boolean
+  // Why it is not used
+  reason: string | null
+}
+
+// For debugging: every own line and whether the builder can pick it right now
+export function explainOwnLines(settings: Settings): OwnLineReport[] {
+  return settings.ownLines.map((line) => {
+    const reason =
+      ownLineSkipReason(line, settings) ??
+      (ownLineBlockedByFormat(line, settings) ? 'it is for direct messages only' : null)
+    return { id: line.id, part: line.part, used: reason === null, reason }
+  })
+}
+
+interface Source {
+  key: string
+  text: string
+  // For direct messages only, and the format is a connection request
+  blocked: boolean
+}
+
+function lineSources(part: OwnLinePart, settings: Settings): Source[] {
+  const relationship = effectiveRelationship(settings.purpose, settings.relationship)
+  const builtIn = part === 'opener' ? settings.purpose.openers[relationship] : settings.purpose[part]
+  const sources: Source[] = builtIn
+    .filter((line) => !line.only || line.only === relationship)
+    .map((line) => ({ key: line.text, text: line.text, blocked: !!line.dmOnly && settings.format === 'request' }))
+
+  for (const line of settings.ownLines) {
+    if (line.part === part && ownLineSkipReason(line, settings) === null) {
+      sources.push({ key: `own:${line.id}`, text: line.text, blocked: ownLineBlockedByFormat(line, settings) })
+    }
+  }
+  return sources
+}
+
+function builtInPool(part: OwnLinePart, settings: Settings): Pool {
+  const sources = lineSources(part, settings)
+  const article = resolveArticle(settings.fields.role, settings.articleOverride)
+  const candidates: Candidate[] = []
+  const unavailable: Unavailable[] = []
+
+  for (const line of sources) {
+    if (line.blocked) {
+      unavailable.push({ key: line.key, text: line.text, reason: 'For direct messages only.' })
+      continue
+    }
+    const text = fillLine(line.text, settings.fields, article)
+    if (text) {
+      candidates.push({ key: line.key, text })
+    } else {
+      const needs = join(missingFields(line.text, settings.fields).map((field) => FIELD_NOTE_NAMES[field]))
+      unavailable.push({ key: line.key, text: line.text, reason: `Add ${needs} to use it.` })
+    }
+  }
+
+  // Name the fields the closest line is still waiting for
+  let needed: FieldId[] | null = null
+  for (const line of sources.filter((source) => !source.blocked)) {
+    const missing = missingFields(line.text, settings.fields)
+    if (!needed || missing.length < needed.length) needed = missing
+  }
+  const note =
+    needed && needed.length > 0
+      ? `Add ${join(needed.map((field) => FIELD_NOTE_NAMES[field]))} to get this line.`
+      : 'There is no line for this combination yet.'
+
+  return { candidates, unavailable, note, field: needed?.[0] }
+}
+
+function psPool(settings: Settings): Pool {
+  const candidates = settings.psLines
+    .map((line) => ({ key: line.id, text: psText(line.text) }))
+    .filter((candidate) => candidate.text !== '')
+  return { candidates, unavailable: [], note: 'Add a P.S. line with the gear icon to use one here.' }
+}
+
+// The built-in closings, then the user's own. A closing is one line, so any line breaks become spaces.
+function signoffPool(settings: Settings): Pool {
+  const candidates: Candidate[] = SIGNOFFS.map((text) => ({ key: text, text }))
+  for (const line of settings.signoffLines) {
+    const text = line.text.replace(/\s+/g, ' ').trim()
+    if (text) candidates.push({ key: `own:${line.id}`, text })
+  }
+  return { candidates, unavailable: [], note: 'Add a sign-off line with the gear icon to use one here.' }
+}
+
+// A P.S. line may or may not start with "P.S." already
+function psText(text: string): string {
+  const trimmed = text.replace(/\s+/g, ' ').trim()
+  if (!trimmed) return ''
+  return /^p\.?\s?s\.?(\s|$)/i.test(trimmed) ? trimmed : `P.S. ${trimmed}`
+}
+
+export function buildPools(settings: Settings): Pools {
+  return {
+    opener: settings.openerOn ? builtInPool('opener', settings) : { candidates: [], unavailable: [], note: '' },
+    context: builtInPool('context', settings),
+    ask: builtInPool('ask', settings),
+    signoff: settings.signoffOn ? signoffPool(settings) : { candidates: [], unavailable: [], note: '' },
+    ps: settings.psOn ? psPool(settings) : { candidates: [], unavailable: [], note: '' },
+  }
+}
+
+// Which optional parts are in the message
+export interface Switches {
+  openerOn: boolean
+  signoffOn: boolean
+  psOn: boolean
+}
+
+function visibleParts({ openerOn, signoffOn, psOn }: Switches): Part[] {
+  return PARTS.filter((part) =>
+    part === 'opener' ? openerOn : part === 'signoff' ? signoffOn : part === 'ps' ? psOn : true,
+  )
+}
+
+// ---------------------------------------------------------------------------
+// What is picked and what is locked
+
+export type Picks = Record<Part, string | null>
+export type Locks = Record<Part, boolean>
+
+export interface Selection {
+  picks: Picks
+  locks: Locks
+}
+
+export type Random = () => number
+
+export const EMPTY_SELECTION: Selection = {
+  picks: { opener: null, context: null, ask: null, signoff: null, ps: null },
+  locks: { opener: false, context: false, ask: false, signoff: false, ps: false },
+}
+
+function randomItem<T>(items: T[], random: Random): T {
+  return items[Math.floor(random() * items.length)]
+}
+
+// Keeps every pick that is still allowed, picks again where it is not or where nothing was picked yet.
+// A lock does not outlive its line.
+export function reconcile(selection: Selection, pools: Pools, random: Random = Math.random): Selection {
+  const picks = { ...selection.picks }
+  const locks = { ...selection.locks }
+
+  for (const part of PARTS) {
+    const { candidates } = pools[part]
+    if (picks[part] && candidates.some((candidate) => candidate.key === picks[part])) continue
+
+    picks[part] = candidates.length > 0 ? randomItem(candidates, random).key : null
+    locks[part] = false
+  }
+
+  return { picks, locks }
+}
+
+// ---------------------------------------------------------------------------
+// The message
+
+interface Segment {
+  kind: 'plain' | 'part' | 'note'
+  part?: Part
+  text: string
+  // For a note: the field to fill in to get rid of it
+  field?: FieldId
+}
+
+export interface Message {
+  segments: Segment[]
+  // What gets copied: notes are left out
+  text: string
+  // The opener (when it is on), the context and the ask are all there
+  complete: boolean
+}
+
+// Parts that can start on a new line inside the first paragraph. The sign-off and the P.S. already have their own.
+export type BreakablePart = 'opener' | 'context' | 'ask'
+export type LineBreaks = Record<BreakablePart, boolean>
+
+const NO_LINE_BREAKS: LineBreaks = { opener: false, context: false, ask: false }
+
+export function isBreakable(part: Part): part is BreakablePart {
+  return part === 'opener' || part === 'context' || part === 'ask'
+}
+
+interface ComposeInput {
+  name: string
+  // The sender's name, under the sign-off
+  signature: string
+  openerOn: boolean
+  signoffOn: boolean
+  psOn: boolean
+  pools: Pools
+  picks: Picks
+  // An empty line goes before the part instead of a space. It counts as two characters.
+  breaks?: LineBreaks
+}
+
+export function greeting(name: string): string {
+  const trimmed = name.replace(/\s+/g, ' ').trim()
+  return trimmed ? `Hi ${trimmed},` : 'Hi,'
+}
+
+function textFor(part: Part, pools: Pools, picks: Picks): string | null {
+  return pools[part].candidates.find((candidate) => candidate.key === picks[part])?.text ?? null
+}
+
+const SIGNOFF_NEEDS_NAME = 'Add your name to get a sign-off.'
+
+// A piece of a block and what goes before it when it is not the first
+interface Piece {
+  before: string
+  segment: Segment
+}
+
+export function composeMessage({
+  name,
+  signature,
+  openerOn,
+  signoffOn,
+  psOn,
+  pools,
+  picks,
+  breaks = NO_LINE_BREAKS,
+}: ComposeInput): Message {
+  const slot = (part: Part, before = ' '): Piece => {
+    const text = textFor(part, pools, picks)
+    return {
+      before,
+      segment:
+        text === null
+          ? { kind: 'note', part, text: pools[part].note, field: pools[part].field }
+          : { kind: 'part', part, text },
+    }
+  }
+  const lineBreak = (part: BreakablePart) => (breaks[part] ? '\n\n' : ' ')
+
+  // Paragraphs are separated by an empty line. The sign-off is followed by the name on the next line, and
+  // the P.S. comes after the name.
+  const senderName = signature.trim()
+  const blocks: Piece[][] = [
+    [
+      { before: '', segment: { kind: 'plain', text: greeting(name) } },
+      ...(openerOn ? [slot('opener', lineBreak('opener'))] : []),
+      // Without an opener the greeting stands on its own line: a capital letter after "Hi," reads wrong
+      slot('context', openerOn ? lineBreak('context') : '\n\n'),
+      slot('ask', lineBreak('ask')),
+    ],
+    [
+      // A closing with no name under it would look unfinished, so it waits for the name
+      ...(signoffOn
+        ? [
+            senderName
+              ? slot('signoff', '')
+              : {
+                  before: '',
+                  segment: {
+                    kind: 'note' as const,
+                    part: 'signoff' as const,
+                    text: SIGNOFF_NEEDS_NAME,
+                    field: 'signature' as const,
+                  },
+                },
+          ]
+        : []),
+      ...(senderName ? [{ before: signoffOn ? '\n' : '', segment: { kind: 'plain' as const, text: senderName } }] : []),
+    ],
+    psOn ? [slot('ps', '')] : [],
+  ]
+
+  const segments: Segment[] = []
+  const copied: string[] = []
+  for (const block of blocks) {
+    if (block.length === 0) continue
+    if (segments.length > 0) segments.push({ kind: 'plain', text: '\n\n' })
+    block.forEach(({ before, segment }, index) => {
+      if (index > 0) segments.push({ kind: 'plain', text: before })
+      segments.push(segment)
+    })
+    const real = block.filter(({ segment }) => segment.kind !== 'note')
+    if (real.length > 0)
+      copied.push(real.map(({ before, segment }, index) => (index > 0 ? before : '') + segment.text).join(''))
+  }
+
+  const complete = (['opener', 'context', 'ask'] as const)
+    .filter((part) => part !== 'opener' || openerOn)
+    .every((part) => textFor(part, pools, picks) !== null)
+  return { segments, text: copied.join('\n\n'), complete }
+}
+
+// ---------------------------------------------------------------------------
+// Shuffling
+
+export interface ShuffleContext {
+  selection: Selection
+  pools: Pools
+  format: Format
+  name: string
+  signature: string
+  openerOn: boolean
+  signoffOn: boolean
+  psOn: boolean
+  breaks?: LineBreaks
+}
+
+export interface ShuffleResult {
+  selection: Selection
+  changed: boolean
+  // Why nothing changed, when it is not obvious
+  notice: string | null
+}
+
+const MAX_ENUMERATED = 5000
+const MAX_SAMPLED = 5000
+
+// A random combination (one candidate per list) that passes `accept`, all passing ones equally likely
+function pickCombination<T>(lists: T[][], accept: (combination: T[]) => boolean, random: Random): T[] | null {
+  if (lists.length === 0 || lists.some((list) => list.length === 0)) return null
+
+  const total = lists.reduce((product, list) => product * list.length, 1)
+  if (total > MAX_ENUMERATED) {
+    for (let attempt = 0; attempt < MAX_SAMPLED; attempt += 1) {
+      const combination = lists.map((list) => randomItem(list, random))
+      if (accept(combination)) return combination
+    }
+    return null
+  }
+
+  const accepted: T[][] = []
+  const walk = (index: number, chosen: T[]) => {
+    if (index === lists.length) {
+      if (accept(chosen)) accepted.push(chosen)
+      return
+    }
+    for (const item of lists[index]) walk(index + 1, [...chosen, item])
+  }
+  walk(0, [])
+  return accepted.length > 0 ? randomItem(accepted, random) : null
+}
+
+export function messageLength(context: ShuffleContext, picks: Picks): number {
+  const { text } = composeMessage({
+    name: context.name,
+    signature: context.signature,
+    openerOn: context.openerOn,
+    signoffOn: context.signoffOn,
+    psOn: context.psOn,
+    pools: context.pools,
+    picks,
+    breaks: context.breaks,
+  })
+  return countCharacters(text)
+}
+
+// Picks another line for each of `targets`: never the line shown now when there is another one, and in a
+// connection request never a line that pushes the whole message over the limit when a shorter one exists.
+// When nothing like that exists the current lines stay.
+export function shuffle(targets: Part[], context: ShuffleContext, random: Random = Math.random): ShuffleResult {
+  const { selection, pools, format } = context
+  const parts = targets.filter((part) => pools[part].candidates.length > 0)
+  const unchanged = (notice: string | null): ShuffleResult => ({ selection, changed: false, notice })
+  if (parts.length === 0) return unchanged(null)
+
+  const withPicks = (combination: Candidate[]): Picks => {
+    const picks = { ...selection.picks }
+    parts.forEach((part, index) => {
+      picks[part] = combination[index].key
+    })
+    return picks
+  }
+  const fits = (combination: Candidate[]) =>
+    format !== 'request' || messageLength(context, withPicks(combination)) <= CONNECTION_REQUEST_LIMIT
+
+  // First choice: something different in every part
+  const different = parts.map((part) => {
+    const { candidates } = pools[part]
+    return candidates.length === 1 ? candidates : candidates.filter((c) => c.key !== selection.picks[part])
+  })
+  let combination = pickCombination(different, fits, random)
+
+  // Second choice, only when the limit rules that out: change as many parts as the limit allows
+  if (!combination && format === 'request') {
+    const all = parts.map((part) => pools[part].candidates)
+    const sameAsNow = (candidate: Candidate[]) => candidate.every((c, index) => c.key === selection.picks[parts[index]])
+    combination = pickCombination(all, (candidate) => !sameAsNow(candidate) && fits(candidate), random)
+  }
+
+  if (!combination) {
+    return unchanged(
+      format === 'request'
+        ? `No other line fits in ${CONNECTION_REQUEST_LIMIT} characters.`
+        : 'There is no other line to pick here.',
+    )
+  }
+
+  const picks = withPicks(combination)
+  const changed = parts.some((part) => picks[part] !== selection.picks[part])
+  return {
+    selection: { picks, locks: selection.locks },
+    changed,
+    notice: changed ? null : 'There is no other line to pick here.',
+  }
+}
+
+// The parts "Shuffle all" is allowed to touch
+export function unlockedParts(selection: Selection, switches: Switches): Part[] {
+  return visibleParts(switches).filter((part) => !selection.locks[part])
+}

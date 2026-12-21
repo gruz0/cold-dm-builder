@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Build short LinkedIn messages and connection requests from lines a person wrote, not an AI. Pick the purpose, shuffle until it sounds like you, and copy it. Runs in your browser." />
+    <meta name="author" content="Alexander Kadyrov" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Alex Kadyrov" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Cold DM Builder: short LinkedIn messages, no AI" />
+    <meta property="og:description" content="Short LinkedIn messages and connection requests put together from hand-written lines. Shuffle until it sounds like you, then copy it." />
+    <meta property="og:url" content="https://gruz0.github.io/cold-dm-builder/" />
+    <meta property="og:image" content="https://gruz0.github.io/cold-dm-builder/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Cold DM Builder showing a short LinkedIn message next to its purpose, details and shuffle controls" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:creator" content="@alexkadyrovcom" />
+    <meta name="twitter:title" content="Cold DM Builder: short LinkedIn messages, no AI" />
+    <meta name="twitter:description" content="Short LinkedIn messages and connection requests put together from hand-written lines. Shuffle until it sounds like you, then copy it." />
+    <meta name="twitter:image" content="https://gruz0.github.io/cold-dm-builder/og-image.png" />
+    <meta name="twitter:image:alt" content="Cold DM Builder showing a short LinkedIn message next to its purpose, details and shuffle controls" />
+    <link rel="canonical" href="https://gruz0.github.io/cold-dm-builder/" />
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="32x32" />
+    <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <script>
+      // Apply the saved theme before first paint; keep the key in sync with src/theme.ts
+      try {
+        const theme = localStorage.getItem('cold-dm-builder:theme')
+        const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', dark)
+      } catch {}
+    </script>
+    <title>Cold DM Builder: short LinkedIn messages, no AI</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

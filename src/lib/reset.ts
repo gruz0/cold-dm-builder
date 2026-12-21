@@ -1,0 +1,91 @@
+import type { OwnLine, PsLine } from './builder'
+import { DEFAULT_PROFILE, type Profile } from './storage'
+
+// Everything the app saves in the browser, split the way a person thinks about it
+export type ResetItem = 'ownLines' | 'signoffLines' | 'psLines' | 'name' | 'details' | 'choices'
+
+export type ResetChoice = Record<ResetItem, boolean>
+
+export const NO_RESET: ResetChoice = {
+  ownLines: false,
+  signoffLines: false,
+  psLines: false,
+  name: false,
+  details: false,
+  choices: false,
+}
+
+export const RESET_ITEMS: ResetItem[] = ['ownLines', 'signoffLines', 'psLines', 'name', 'details', 'choices']
+
+export interface Saved {
+  profile: Profile
+  psLines: PsLine[]
+  signoffLines: PsLine[]
+  ownLines: OwnLine[]
+}
+
+// What there is to delete for each item, to disable the ones that are already empty
+export function resetCounts(saved: Saved): Record<ResetItem, number> {
+  const { fields, articleOverride } = saved.profile
+  return {
+    ownLines: saved.ownLines.length,
+    signoffLines: saved.signoffLines.length,
+    psLines: saved.psLines.length,
+    name: fields.signature.trim() ? 1 : 0,
+    details:
+      [fields.role, fields.companyType, fields.company].filter((value) => value.trim()).length +
+      (articleOverride ? 1 : 0),
+    // Choices always exist: they are what the page is set to
+    choices: 1,
+  }
+}
+
+// What is left after deleting the chosen items. Choosing "choices" puts the page back to how a first visit
+// finds it, so the first questions are asked again.
+export function applyReset(saved: Saved, choice: ResetChoice): Saved {
+  let profile: Profile = { ...saved.profile, fields: { ...saved.profile.fields } }
+
+  if (choice.name) profile.fields.signature = ''
+  if (choice.details) {
+    profile.fields.role = ''
+    profile.fields.companyType = ''
+    profile.fields.company = ''
+    profile.articleOverride = null
+  }
+  if (choice.choices) {
+    profile = {
+      ...profile,
+      purposeId: DEFAULT_PROFILE.purposeId,
+      relationship: DEFAULT_PROFILE.relationship,
+      format: DEFAULT_PROFILE.format,
+      openerOn: DEFAULT_PROFILE.openerOn,
+      signoffOn: DEFAULT_PROFILE.signoffOn,
+      psOn: DEFAULT_PROFILE.psOn,
+      lineBreaks: DEFAULT_PROFILE.lineBreaks,
+      setupDone: DEFAULT_PROFILE.setupDone,
+    }
+  }
+
+  return {
+    profile,
+    ownLines: choice.ownLines ? [] : saved.ownLines,
+    signoffLines: choice.signoffLines ? [] : saved.signoffLines,
+    psLines: choice.psLines ? [] : saved.psLines,
+  }
+}
+
+const LABELS: Record<ResetItem, (count: number) => string> = {
+  ownLines: (count) => `${count} of your openers, context lines and asks`,
+  signoffLines: (count) => `${count} of your sign-off lines`,
+  psLines: (count) => `${count} of your P.S. lines`,
+  name: () => 'your name',
+  details: () => 'your role, company and kind of company',
+  choices: () => 'your choices (purpose, message type and which parts are on)',
+}
+
+// "your name and your role, company and kind of company", for the question before deleting
+export function describeReset(choice: ResetChoice, counts: Record<ResetItem, number>): string {
+  const parts = RESET_ITEMS.filter((item) => choice[item]).map((item) => LABELS[item](counts[item]))
+  if (parts.length < 2) return parts.join('')
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+}

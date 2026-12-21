@@ -1,0 +1,290 @@
+import type { Fields, Format, PurposeId, Relationship } from '../content'
+import { PURPOSES } from '../content'
+import {
+  type Article,
+  type ArticleOverride,
+  type LineBreaks,
+  type OwnLine,
+  type OwnLinePart,
+  ownLineProblem,
+  type PsLine,
+} from './builder'
+
+// Everything here lives in the visitor's own browser. The recipient's name is never stored.
+const PROFILE_KEY = 'cold-dm-builder:profile'
+const PS_KEY = 'cold-dm-builder:ps'
+const SIGNOFFS_KEY = 'cold-dm-builder:signoffs'
+const LINES_KEY = 'cold-dm-builder:lines'
+
+export interface Profile {
+  fields: Fields
+  articleOverride: ArticleOverride | null
+  purposeId: PurposeId
+  relationship: Relationship
+  format: Format
+  // The opener can be left out, for a shorter message
+  openerOn: boolean
+  psOn: boolean
+  // A closing such as "Best," above the name
+  signoffOn: boolean
+  lineBreaks: LineBreaks
+  // The first-visit questions have been answered. Until then the page asks them one at a time.
+  setupDone: boolean
+}
+
+export const DEFAULT_PROFILE: Profile = {
+  fields: { role: '', companyType: '', company: '', signature: '' },
+  articleOverride: null,
+  purposeId: 'role',
+  relationship: 'new',
+  format: 'dm',
+  openerOn: true,
+  psOn: false,
+  signoffOn: true,
+  // Each part on its own line reads better, so a new visitor starts with the new lines on
+  lineBreaks: { opener: true, context: true, ask: true },
+  setupDone: false,
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function parseJson(raw: string | null): unknown {
+  if (!raw) return null
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+// Anything missing or unrecognised falls back to the default, so an old or hand-edited save cannot break the page
+export function parseProfile(raw: string | null): Profile {
+  const saved = parseJson(raw)
+  if (!isRecord(saved)) return DEFAULT_PROFILE
+
+  const fields = isRecord(saved.fields) ? saved.fields : {}
+  const breaks = isRecord(saved.lineBreaks) ? saved.lineBreaks : {}
+  const override = isRecord(saved.articleOverride) ? saved.articleOverride : null
+  const article: Article | null = override?.article === 'a' || override?.article === 'an' ? override.article : null
+
+  return {
+    fields: {
+      role: text(fields.role),
+      companyType: text(fields.companyType),
+      company: text(fields.company),
+      signature: text(fields.signature),
+    },
+    articleOverride: article && typeof override?.word === 'string' ? { word: override.word, article } : null,
+    purposeId: PURPOSES.find((purpose) => purpose.id === saved.purposeId)?.id ?? DEFAULT_PROFILE.purposeId,
+    relationship: saved.relationship === 'known' ? 'known' : 'new',
+    format: saved.format === 'request' ? 'request' : 'dm',
+    openerOn: saved.openerOn !== false,
+    psOn: saved.psOn === true,
+    signoffOn: saved.signoffOn !== false,
+    // Only an explicit choice is kept, so a save that never had one gets the default
+    lineBreaks: {
+      opener: typeof breaks.opener === 'boolean' ? breaks.opener : DEFAULT_PROFILE.lineBreaks.opener,
+      context: typeof breaks.context === 'boolean' ? breaks.context : DEFAULT_PROFILE.lineBreaks.context,
+      ask: typeof breaks.ask === 'boolean' ? breaks.ask : DEFAULT_PROFILE.lineBreaks.ask,
+    },
+    // A save from before the questions existed belongs to someone who is already set up
+    setupDone: typeof saved.setupDone === 'boolean' ? saved.setupDone : true,
+  }
+}
+
+// Something about a line that came in from outside: it was left out, or it was kept with a problem
+export interface LoadIssue {
+  // Which line, as the person would find it: 'Own line 3 ("we met at the con…")'
+  what: string
+  why: string
+  // True when the line was not loaded at all
+  skipped: boolean
+}
+
+function excerpt(text: unknown): string {
+  if (typeof text !== 'string' || !text.trim()) return ''
+  const chars = Array.from(text.trim())
+  return ` ("${chars.slice(0, 40).join('')}${chars.length > 40 ? '…' : ''}")`
+}
+
+function list(values: readonly string[]): string {
+  return values.length < 2 ? values.join('') : `${values.slice(0, -1).join(', ')} or ${values[values.length - 1]}`
+}
+
+function shown(value: unknown): string {
+  return typeof value === 'string'
+    ? `"${value}"`
+    : JSON.stringify(value) === undefined
+      ? 'missing'
+      : JSON.stringify(value)
+}
+
+export function readPsLines(saved: unknown, label = 'P.S. line'): { lines: PsLine[]; issues: LoadIssue[] } {
+  const lines: PsLine[] = []
+  const issues: LoadIssue[] = []
+  if (!Array.isArray(saved)) return { lines, issues }
+
+  saved.forEach((item, index) => {
+    const what = `${label} ${index + 1}${isRecord(item) ? excerpt(item.text) : ''}`
+    if (!isRecord(item)) {
+      issues.push({ what, why: 'it is not an object with an id and a text', skipped: true })
+      return
+    }
+    const problems = [
+      ...(typeof item.id === 'string' && item.id ? [] : ['it needs an id, as text']),
+      ...(typeof item.text === 'string' ? [] : ['it needs a text, as text']),
+    ]
+    if (problems.length === 0 && lines.some((line) => line.id === item.id)) {
+      problems.push(`the id ${shown(item.id)} is already used by an earlier line`)
+    }
+    if (problems.length > 0) {
+      issues.push({ what, why: problems.join('; '), skipped: true })
+      return
+    }
+    lines.push({ id: item.id as string, text: item.text as string })
+  })
+  return { lines, issues }
+}
+
+export function parsePsLines(raw: string | null): PsLine[] {
+  return readPsLines(parseJson(raw)).lines
+}
+
+const OWN_PARTS: OwnLinePart[] = ['opener', 'context', 'ask']
+const OWN_KEYS = ['id', 'purposeId', 'part', 'relationship', 'text', 'dmOnly']
+const RELATIONSHIPS_SAVED = ['new', 'known', 'both'] as const
+
+export function readOwnLines(saved: unknown): { lines: OwnLine[]; issues: LoadIssue[] } {
+  const lines: OwnLine[] = []
+  const issues: LoadIssue[] = []
+  if (!Array.isArray(saved)) return { lines, issues }
+
+  saved.forEach((item, index) => {
+    const what = `Own line ${index + 1}${isRecord(item) ? excerpt(item.text) : ''}`
+    if (!isRecord(item)) {
+      issues.push({ what, why: 'it is not an object', skipped: true })
+      return
+    }
+    const purpose = PURPOSES.find((candidate) => candidate.id === item.purposeId)
+    const part = OWN_PARTS.find((candidate) => candidate === item.part)
+    const relationship = RELATIONSHIPS_SAVED.find((candidate) => candidate === item.relationship)
+
+    const problems = [
+      ...(typeof item.id === 'string' && item.id ? [] : ['it needs an id, as text']),
+      ...(typeof item.text === 'string' ? [] : ['it needs a text, as text']),
+      ...(purpose ? [] : [`purposeId ${shown(item.purposeId)} must be ${list(PURPOSES.map((p) => `"${p.id}"`))}`]),
+      ...(part ? [] : [`part ${shown(item.part)} must be ${list(OWN_PARTS.map((p) => `"${p}"`))}`]),
+      ...(relationship
+        ? []
+        : [`relationship ${shown(item.relationship)} must be ${list(RELATIONSHIPS_SAVED.map((r) => `"${r}"`))}`]),
+    ]
+    if (problems.length === 0 && lines.some((line) => line.id === item.id)) {
+      problems.push(`the id ${shown(item.id)} is already used by an earlier line`)
+    }
+    if (problems.length > 0 || !purpose || !part || !relationship) {
+      issues.push({ what, why: problems.join('; '), skipped: true })
+      return
+    }
+
+    // Kept, but something about it will not work as written
+    const warnings = [
+      ...Object.keys(item)
+        .filter((key) => !OWN_KEYS.includes(key))
+        .map((key) => `the key "${key}" is not used and was ignored`),
+      ...(item.dmOnly === undefined || typeof item.dmOnly === 'boolean'
+        ? []
+        : ['dmOnly must be true or false, so it was treated as false']),
+      ...((item.text as string).trim() ? [] : ['its text is empty']),
+      // The report puts the full stop itself
+      ...[ownLineProblem(item.text as string, purpose)]
+        .filter((problem) => problem !== null)
+        .map((problem) => problem.replace(/\.$/, '')),
+    ]
+    if (warnings.length > 0) issues.push({ what, why: warnings.join('; '), skipped: false })
+
+    lines.push({
+      id: item.id as string,
+      purposeId: purpose.id,
+      part,
+      relationship,
+      text: item.text as string,
+      ...(item.dmOnly === true ? { dmOnly: true } : {}),
+    })
+  })
+  return { lines, issues }
+}
+
+export function parseOwnLines(raw: string | null): OwnLine[] {
+  return readOwnLines(parseJson(raw)).lines
+}
+
+// Storage can throw in private windows or when site data is blocked. The app works without it, it just forgets.
+export function loadProfile(): Profile {
+  try {
+    return parseProfile(localStorage.getItem(PROFILE_KEY))
+  } catch {
+    return DEFAULT_PROFILE
+  }
+}
+
+export function saveProfile(profile: Profile) {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+  } catch {
+    // Nothing to do: the details will not survive a reload
+  }
+}
+
+export function loadPsLines(): PsLine[] {
+  try {
+    return parsePsLines(localStorage.getItem(PS_KEY))
+  } catch {
+    return []
+  }
+}
+
+export function savePsLines(lines: PsLine[]) {
+  try {
+    localStorage.setItem(PS_KEY, JSON.stringify(lines))
+  } catch {
+    // Nothing to do: the P.S. lines will not survive a reload
+  }
+}
+
+export function loadSignoffLines(): PsLine[] {
+  try {
+    return parsePsLines(localStorage.getItem(SIGNOFFS_KEY))
+  } catch {
+    return []
+  }
+}
+
+export function saveSignoffLines(lines: PsLine[]) {
+  try {
+    localStorage.setItem(SIGNOFFS_KEY, JSON.stringify(lines))
+  } catch {
+    // Nothing to do: the sign-off lines will not survive a reload
+  }
+}
+
+export function loadOwnLines(): OwnLine[] {
+  try {
+    return parseOwnLines(localStorage.getItem(LINES_KEY))
+  } catch {
+    return []
+  }
+}
+
+export function saveOwnLines(lines: OwnLine[]) {
+  try {
+    localStorage.setItem(LINES_KEY, JSON.stringify(lines))
+  } catch {
+    // Nothing to do: the lines will not survive a reload
+  }
+}

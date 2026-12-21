@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_PROFILE,
+  loadOwnLines,
+  loadProfile,
+  loadPsLines,
+  parseOwnLines,
+  parseProfile,
+  parsePsLines,
+  saveOwnLines,
+  saveProfile,
+  savePsLines,
+} from './storage'
+
+describe('parseProfile', () => {
+  it('falls back to the defaults for nothing, junk or the wrong shape', () => {
+    expect(parseProfile(null)).toEqual(DEFAULT_PROFILE)
+    expect(parseProfile('not json')).toEqual(DEFAULT_PROFILE)
+    expect(parseProfile('[1,2]')).toEqual(DEFAULT_PROFILE)
+    expect(parseProfile('"text"')).toEqual(DEFAULT_PROFILE)
+  })
+
+  it('reads a saved profile', () => {
+    const saved = {
+      fields: { role: 'UX designer', companyType: 'a studio', company: 'Acme', signature: 'Alex' },
+      articleOverride: { word: 'ux', article: 'a' },
+      purposeId: 'hiring',
+      relationship: 'known',
+      format: 'request',
+      psOn: true,
+      openerOn: true,
+      signoffOn: false,
+      lineBreaks: { opener: true, context: false, ask: true },
+      setupDone: false,
+    }
+    expect(parseProfile(JSON.stringify(saved))).toEqual(saved)
+  })
+
+  it('ignores values it does not recognise, field by field', () => {
+    const profile = parseProfile(
+      JSON.stringify({
+        fields: { role: 42, signature: 'Alex' },
+        articleOverride: { word: 'ux', article: 'some' },
+        purposeId: 'selling',
+        relationship: 'maybe',
+        format: 'fax',
+        psOn: 'yes',
+        lineBreaks: { opener: 'yes', ask: 1 },
+      }),
+    )
+    // A save without the flag is from before the questions existed, so its owner is already set up
+    expect(profile).toEqual({
+      ...DEFAULT_PROFILE,
+      fields: { ...DEFAULT_PROFILE.fields, signature: 'Alex' },
+      setupDone: true,
+    })
+  })
+
+  it('starts with the new lines on, and keeps a choice that was saved either way', () => {
+    expect(DEFAULT_PROFILE.lineBreaks).toEqual({ opener: true, context: true, ask: true })
+    expect(parseProfile(null).lineBreaks).toEqual({ opener: true, context: true, ask: true })
+    // A save from before the new lines had a setting gets the default
+    expect(parseProfile(JSON.stringify({ setupDone: true })).lineBreaks).toEqual(DEFAULT_PROFILE.lineBreaks)
+    // A choice to have them off stays off
+    const off = { opener: false, context: false, ask: false }
+    expect(parseProfile(JSON.stringify({ setupDone: true, lineBreaks: off })).lineBreaks).toEqual(off)
+    expect(parseProfile(JSON.stringify({ lineBreaks: { opener: false } })).lineBreaks).toEqual({
+      opener: false,
+      context: true,
+      ask: true,
+    })
+  })
+
+  it('asks the first-visit questions of a new visitor and not of someone with an older save', () => {
+    expect(DEFAULT_PROFILE.setupDone).toBe(false)
+    expect(parseProfile(null).setupDone).toBe(false)
+    expect(parseProfile(JSON.stringify({ purposeId: 'hiring' })).setupDone).toBe(true)
+    expect(parseProfile(JSON.stringify({ setupDone: false })).setupDone).toBe(false)
+    expect(parseProfile(JSON.stringify({ setupDone: 'yes' })).setupDone).toBe(true)
+  })
+
+  it('puts an opener in the message unless it was switched off', () => {
+    expect(DEFAULT_PROFILE.openerOn).toBe(true)
+    expect(parseProfile(JSON.stringify({ openerOn: false })).openerOn).toBe(false)
+    expect(parseProfile(JSON.stringify({ openerOn: 0 })).openerOn).toBe(true)
+    expect(parseProfile(null).openerOn).toBe(true)
+  })
+
+  it('puts a sign-off in the message unless it was switched off', () => {
+    expect(DEFAULT_PROFILE.signoffOn).toBe(true)
+    expect(parseProfile(JSON.stringify({ openerOn: true, signoffOn: false })).signoffOn).toBe(false)
+    expect(parseProfile(JSON.stringify({ signoffOn: 'no' })).signoffOn).toBe(true)
+    expect(parseProfile(null).signoffOn).toBe(true)
+  })
+
+  it('never stores a recipient name', () => {
+    expect(Object.keys(parseProfile(JSON.stringify({ name: 'Sarah' })))).not.toContain('name')
+  })
+})
+
+describe('parsePsLines', () => {
+  it('keeps well-formed lines and drops the rest', () => {
+    const lines = parsePsLines(
+      JSON.stringify([{ id: 'a', text: 'One' }, { id: 'a', text: 'Same id' }, { id: 2, text: 'Bad' }, 'plain', null]),
+    )
+    expect(lines).toEqual([{ id: 'a', text: 'One' }])
+  })
+
+  it('returns nothing for junk', () => {
+    expect(parsePsLines(null)).toEqual([])
+    expect(parsePsLines('{}')).toEqual([])
+    expect(parsePsLines('oops')).toEqual([])
+  })
+})
+
+describe('parseOwnLines', () => {
+  const good = { id: 'a', purposeId: 'hiring', part: 'ask', relationship: 'both', text: 'Hello.' }
+
+  it('keeps well-formed lines', () => {
+    expect(parseOwnLines(JSON.stringify([good]))).toEqual([good])
+  })
+
+  it('drops lines with an unknown purpose, part or relationship, a missing id or a repeated id', () => {
+    const lines = parseOwnLines(
+      JSON.stringify([
+        good,
+        { ...good, id: 'b', purposeId: 'selling' },
+        { ...good, id: 'c', part: 'ps' },
+        { ...good, id: 'd', relationship: 'maybe' },
+        { ...good, id: 2 },
+        { ...good, text: 'Same id' },
+        'plain',
+      ]),
+    )
+    expect(lines).toEqual([good])
+  })
+
+  it('keeps the direct-messages-only flag, and only when it is exactly true', () => {
+    const lines = parseOwnLines(
+      JSON.stringify([
+        { ...good, dmOnly: true },
+        { ...good, id: 'b', dmOnly: 'yes' },
+      ]),
+    )
+    expect(lines[0]).toEqual({ ...good, dmOnly: true })
+    expect(lines[1]).toEqual({ ...good, id: 'b' })
+  })
+
+  it('returns nothing for junk', () => {
+    expect(parseOwnLines(null)).toEqual([])
+    expect(parseOwnLines('{}')).toEqual([])
+    expect(parseOwnLines('oops')).toEqual([])
+  })
+})
+
+describe('with storage blocked', () => {
+  // Vitest runs in Node here, where there is no localStorage: every call must behave like a blocked one
+  it('loads the defaults and does not throw on save', () => {
+    expect(typeof localStorage).toBe('undefined')
+    expect(loadProfile()).toEqual(DEFAULT_PROFILE)
+    expect(loadPsLines()).toEqual([])
+    expect(loadOwnLines()).toEqual([])
+    expect(() => saveProfile(DEFAULT_PROFILE)).not.toThrow()
+    expect(() => savePsLines([{ id: 'a', text: 'One' }])).not.toThrow()
+    expect(() => saveOwnLines([])).not.toThrow()
+  })
+})

@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { FORMATS, type Line, PLACEHOLDER_FIELDS, PURPOSES, RELATIONSHIPS, SIGNOFFS } from './content'
+import { buildPools, placeholdersIn, type Settings } from './lib/builder'
+
+const FILLED = { role: 'AI engineer', companyType: 'an early-stage startup', company: 'Acme', signature: 'Alex' }
+
+function allLines(): { where: string; line: Line }[] {
+  return PURPOSES.flatMap((purpose) => [
+    ...purpose.openers.new.map((line) => ({ where: `${purpose.id} opener (never talked)`, line })),
+    ...purpose.openers.known.map((line) => ({ where: `${purpose.id} opener (talked before)`, line })),
+    ...purpose.context.map((line) => ({ where: `${purpose.id} context`, line })),
+    ...purpose.ask.map((line) => ({ where: `${purpose.id} ask`, line })),
+  ])
+}
+
+describe('the lines', () => {
+  it('has lines for all three purposes', () => {
+    expect(PURPOSES.map((purpose) => purpose.id)).toEqual(['role', 'hiring', 'reconnect'])
+  })
+
+  it.each(allLines().map(({ where, line }) => [where, line.text] as const))('%s: "%s" is one sentence', (_, text) => {
+    const plain = text.replace(/\{[^}]*\}/g, 'x')
+    // One full stop or question mark, at the very end. "No agenda, I..." has none inside.
+    expect(plain.match(/[.!?]/g)).toHaveLength(1)
+    expect(plain).toMatch(/[.?]$/)
+  })
+
+  it('uses only placeholders the builder can fill', () => {
+    for (const { where, line } of allLines()) {
+      for (const name of placeholdersIn(line.text)) {
+        expect(Object.keys(PLACEHOLDER_FIELDS), `${where}: {${name}}`).toContain(name)
+      }
+    }
+  })
+
+  it('follows the writing rules: no exclamation marks, emoji or arrows, nothing stiff', () => {
+    for (const { where, line } of allLines()) {
+      expect(line.text, where).not.toMatch(/!/)
+      expect(line.text, where).not.toMatch(/\p{Extended_Pictographic}|[→←↑↓⇒➜]|->/u)
+      expect(line.text, where).not.toMatch(/hope this message finds you|reaching out because|synergy/i)
+    }
+  })
+
+  it('keeps time words out of the "never talked" openers', () => {
+    for (const purpose of PURPOSES) {
+      for (const line of purpose.openers.new) {
+        expect(line.text, `${purpose.id}: ${line.text}`).not.toMatch(/while|ago|long time/i)
+      }
+    }
+  })
+
+  it('keeps "we have not spoken" out of the "talked before" openers', () => {
+    for (const purpose of PURPOSES) {
+      for (const line of purpose.openers.known) {
+        expect(line.text, `${purpose.id}: ${line.text}`).not.toMatch(/never|haven't met|cold message|connected/i)
+      }
+    }
+  })
+
+  it('marks every opener that says "connected" as DM only', () => {
+    for (const purpose of PURPOSES) {
+      for (const line of [...purpose.openers.new, ...purpose.openers.known]) {
+        if (/connected/i.test(line.text)) expect(line.dmOnly, line.text).toBe(true)
+      }
+    }
+  })
+
+  it('has no line twice in the same list', () => {
+    for (const purpose of PURPOSES) {
+      for (const list of [purpose.openers.new, purpose.openers.known, purpose.context, purpose.ask]) {
+        const texts = list.map((line) => line.text)
+        expect(new Set(texts).size, purpose.id).toBe(texts.length)
+      }
+    }
+  })
+
+  it('asks for every field its lines use, and for the sign-off last', () => {
+    for (const purpose of PURPOSES) {
+      const asked = purpose.fields.map((field) => field.id)
+      expect(asked.at(-1), purpose.id).toBe('signature')
+      const lines = [...purpose.openers.new, ...purpose.openers.known, ...purpose.context, ...purpose.ask]
+      for (const line of lines) {
+        for (const name of placeholdersIn(line.text)) {
+          expect(asked, `${purpose.id}: ${line.text}`).toContain(PLACEHOLDER_FIELDS[name])
+        }
+      }
+    }
+  })
+
+  it('leaves no part empty for any purpose, relationship and format once the fields are filled in', () => {
+    for (const purpose of PURPOSES) {
+      for (const { value: relationship } of RELATIONSHIPS) {
+        for (const { value: format } of FORMATS) {
+          const settings: Settings = {
+            purpose,
+            relationship,
+            format,
+            fields: FILLED,
+            articleOverride: null,
+            psOn: false,
+            psLines: [],
+            openerOn: true,
+            signoffOn: false,
+            signoffLines: [],
+            ownLines: [],
+          }
+          const pools = buildPools(settings)
+          for (const part of ['opener', 'context', 'ask'] as const) {
+            expect(
+              pools[part].candidates.length,
+              `${purpose.id} / ${relationship} / ${format} / ${part}`,
+            ).toBeGreaterThan(0)
+          }
+        }
+      }
+    }
+  })
+})
+
+describe('the sign-offs', () => {
+  it('are short closings that end in a comma, with no repeats', () => {
+    expect(SIGNOFFS.length).toBeGreaterThan(1)
+    for (const signoff of SIGNOFFS) expect(signoff).toMatch(/^[^\n,]+,$/)
+    expect(new Set(SIGNOFFS).size).toBe(SIGNOFFS.length)
+  })
+})

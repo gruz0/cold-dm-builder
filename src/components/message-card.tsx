@@ -1,0 +1,322 @@
+import { Check, Copy, CornerDownLeft, Lock, LockOpen, Settings, Shuffle } from 'lucide-react'
+import { type ReactNode, useId, useState } from 'react'
+import { FORMATS, type Format } from '../content'
+import {
+  CONNECTION_REQUEST_LIMIT,
+  isBreakable,
+  type LineBreaks,
+  type Locks,
+  type Message,
+  PART_LABELS,
+  type Part,
+} from '../lib/builder'
+import { cn } from '../lib/utils'
+import { focusField } from './setup-fields'
+import { Button } from './ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
+import { Label } from './ui/label'
+import { SegmentedControl } from './ui/segmented-control'
+import { Switch } from './ui/switch'
+
+// Each part gets its own tint in the message and the same colour on its row, so the two can be matched by eye.
+// The row's label and the highlight on hover or focus do the same job for anyone who cannot tell the tints apart.
+const PART_STYLES: Record<Part, { mark: string; dot: string }> = {
+  opener: { mark: 'bg-chart-2/20', dot: 'bg-chart-2' },
+  context: { mark: 'bg-chart-4/25', dot: 'bg-chart-4' },
+  ask: { mark: 'bg-chart-1/20', dot: 'bg-chart-1' },
+  signoff: { mark: 'bg-foreground/10', dot: 'bg-muted-foreground' },
+  ps: { mark: 'bg-chart-3/20', dot: 'bg-chart-3' },
+}
+
+type SwitchablePart = 'opener' | 'signoff' | 'ps'
+
+const ROWS: Part[] = ['opener', 'context', 'ask', 'signoff', 'ps']
+
+interface MessageCardProps {
+  message: Message
+  // The opener, sign-off and P.S. rows are always there, to switch them; their lines are only in the message while on
+  openerOn: boolean
+  signoffOn: boolean
+  psOn: boolean
+  locks: Locks
+  breaks: LineBreaks
+  // Parts that have a line to show: the others have nothing to shuffle or lock
+  filled: Record<Part, boolean>
+  // How many of their own lines the user has for each part, for the gear's label
+  ownCounts: Record<Part, number>
+  format: Format
+  onFormatChange: (format: Format) => void
+  characters: number
+  notice: string | null
+  status: string
+  copied: boolean
+  activePart: Part | null
+  onActivePartChange: (part: Part | null) => void
+  onShuffle: (part: Part) => void
+  onToggleLock: (part: Part) => void
+  onToggleBreak: (part: Part) => void
+  onOpenerOnChange: (on: boolean) => void
+  onSignoffOnChange: (on: boolean) => void
+  onPsOnChange: (on: boolean) => void
+  onShuffleAll: () => void
+  onCopy: () => void
+  // What opens under a row's gear: the lines to choose from and the user's own lines
+  renderPanel: (part: Part) => ReactNode
+  className?: string
+}
+
+export function MessageCard({
+  message,
+  openerOn,
+  signoffOn,
+  psOn,
+  locks,
+  breaks,
+  filled,
+  ownCounts,
+  format,
+  onFormatChange,
+  characters,
+  notice,
+  status,
+  copied,
+  activePart,
+  onActivePartChange,
+  onShuffle,
+  onToggleLock,
+  onToggleBreak,
+  onOpenerOnChange,
+  onSignoffOnChange,
+  onPsOnChange,
+  onShuffleAll,
+  onCopy,
+  renderPanel,
+  className,
+}: MessageCardProps) {
+  const isRequest = format === 'request'
+  const over = characters - CONNECTION_REQUEST_LIMIT
+  const formatLabelId = useId()
+  const SWITCHES: Record<SwitchablePart, { label: string; onChange: (on: boolean) => void }> = {
+    opener: { label: 'Add an opener to the message', onChange: onOpenerOnChange },
+    signoff: { label: 'Add a sign-off to the message', onChange: onSignoffOnChange },
+    ps: { label: 'Add a P.S. to the message', onChange: onPsOnChange },
+  }
+  const panelId = useId()
+  const [openPart, setOpenPart] = useState<Part | null>(null)
+
+  return (
+    <Card className={className}>
+      <CardHeader>
+        {/* In the heading, so a longer or shorter message never moves these buttons */}
+        <div className="flex items-center justify-between gap-4">
+          <CardTitle>
+            <h2 className="text-lg">Your message</h2>
+          </CardTitle>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onShuffleAll}>
+              <Shuffle />
+              <span className="sr-only sm:not-sr-only">Shuffle all</span>
+            </Button>
+            {/* A fixed width, so "Copied" does not nudge the button beside it */}
+            <Button type="button" size="sm" className="min-w-24" disabled={!message.complete} onClick={onCopy}>
+              {copied ? <Check /> : <Copy />}
+              {copied ? 'Copied' : 'Copy'}
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      {/* Two columns: the text on one side, the controls on the other. A longer or shorter line only changes the
+          text side, so no button moves under the pointer. */}
+      <CardContent className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
+        <div className="space-y-4 lg:sticky lg:top-6">
+          {/* Where the message is going decides the limit, so the choice sits beside the count. Above the text, so a
+              longer or shorter message never moves it. */}
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0 text-sm">
+              <p className="leading-9 tabular-nums">
+                {isRequest ? `${characters} / ${CONNECTION_REQUEST_LIMIT}` : `${characters} characters`}
+                {isRequest && over > 0 && (
+                  <span className="text-destructive font-medium"> · {over} over the limit</span>
+                )}
+              </p>
+              <p role="status" className="text-muted-foreground">
+                {notice}
+              </p>
+            </div>
+            <span id={formatLabelId} className="sr-only">
+              Where you will paste the message
+            </span>
+            <SegmentedControl
+              labelledBy={formatLabelId}
+              value={format}
+              options={FORMATS}
+              onValueChange={onFormatChange}
+              className="grid-cols-2 [&>button]:py-1.5 [&>button]:whitespace-nowrap"
+            />
+          </div>
+
+          <div className="bg-muted/40 min-h-44 rounded-lg border p-4 leading-relaxed break-words whitespace-pre-wrap">
+            {message.segments.map((segment, index) => {
+              const key = `${index}-${segment.kind}-${segment.part ?? ''}`
+              if (segment.kind === 'plain' || !segment.part) return <span key={key}>{segment.text}</span>
+              const active = activePart === segment.part
+              const field = segment.field
+              const noteClass = cn(
+                'text-muted-foreground rounded border border-dashed px-1 text-sm italic',
+                active && 'border-foreground/60',
+              )
+              if (segment.kind === 'note' && field) {
+                // The note says what is missing, so it also takes you to the place to add it
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => focusField(field)}
+                    className={cn(
+                      noteClass,
+                      'hover:text-foreground hover:border-foreground/60 focus-visible:ring-ring cursor-pointer text-left whitespace-normal outline-none focus-visible:ring-[3px]',
+                    )}
+                  >
+                    {segment.text}
+                  </button>
+                )
+              }
+              return segment.kind === 'note' ? (
+                <span key={key} className={noteClass}>
+                  {segment.text}
+                </span>
+              ) : (
+                <span
+                  key={key}
+                  data-part={segment.part}
+                  className={cn(
+                    'rounded px-0.5 [box-decoration-break:clone]',
+                    PART_STYLES[segment.part].mark,
+                    active && 'ring-foreground/50 ring-2',
+                  )}
+                >
+                  {segment.text}
+                </span>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <ul className="space-y-2">
+            {ROWS.map((part) => {
+              const label = PART_LABELS[part]
+              const expanded = openPart === part
+              const ownCount = ownCounts[part]
+              const switchable = part !== 'context' && part !== 'ask'
+              const on = part === 'opener' ? openerOn : part === 'signoff' ? signoffOn : psOn
+              const live = !switchable || on
+              // With no opener, the context always starts on a new line under the greeting
+              const forcedBreak = part === 'context' && !openerOn
+              return (
+                <li key={part} className="space-y-2">
+                  {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the button row; hover and focus only highlight the matching text in the message */}
+                  <div
+                    role="group"
+                    aria-label={`${label} controls`}
+                    className="flex items-center gap-2"
+                    onPointerEnter={() => onActivePartChange(part)}
+                    onPointerLeave={() => onActivePartChange(null)}
+                    onFocus={() => onActivePartChange(part)}
+                    onBlur={() => onActivePartChange(null)}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn('size-3 shrink-0 rounded-full', PART_STYLES[part].dot, !live && 'opacity-40')}
+                    />
+                    <span className="flex flex-1 items-baseline gap-2 text-sm font-medium">
+                      <span className={cn(!live && 'text-muted-foreground')}>{label}</span>
+                      {!live && <span className="text-muted-foreground text-xs font-normal">Off</span>}
+                    </span>
+                    {!isBreakable(part) && <span aria-hidden className="size-8 shrink-0" />}
+                    {isBreakable(part) && live && (
+                      <Button
+                        type="button"
+                        variant={breaks[part] || forcedBreak ? 'default' : 'outline'}
+                        size="icon-sm"
+                        aria-pressed={breaks[part] || forcedBreak}
+                        aria-label={`New line before ${label}`}
+                        disabled={forcedBreak}
+                        title={
+                          forcedBreak
+                            ? 'Already on its own line, because there is no opener'
+                            : `Leave an empty line before ${label}`
+                        }
+                        onClick={() => onToggleBreak(part)}
+                      >
+                        <CornerDownLeft />
+                      </Button>
+                    )}
+                    {live && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-sm"
+                          disabled={!filled[part] || locks[part]}
+                          aria-label={`Shuffle ${label}`}
+                          title={`Pick another ${label.toLowerCase()}`}
+                          onClick={() => onShuffle(part)}
+                        >
+                          <Shuffle />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={locks[part] ? 'default' : 'outline'}
+                          size="icon-sm"
+                          disabled={!filled[part]}
+                          aria-pressed={locks[part]}
+                          aria-label={`Lock ${label}`}
+                          title={`Keep ${label} when shuffling all`}
+                          onClick={() => onToggleLock(part)}
+                        >
+                          {locks[part] ? <Lock /> : <LockOpen />}
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      type="button"
+                      variant={expanded ? 'default' : 'outline'}
+                      size="icon-sm"
+                      aria-expanded={expanded}
+                      aria-controls={`${panelId}-${part}`}
+                      aria-label={`Choose or write ${label.toLowerCase()} lines${ownCount > 0 ? ` (you have ${ownCount})` : ''}`}
+                      title="Choose a line, or write your own"
+                      onClick={() => setOpenPart(expanded ? null : part)}
+                    >
+                      <Settings />
+                    </Button>
+                  </div>
+                  {expanded && (
+                    <div id={`${panelId}-${part}`} className="bg-muted/30 space-y-4 rounded-lg border p-3">
+                      {switchable && (
+                        <div className="flex items-center justify-between gap-4">
+                          <Label htmlFor={`${panelId}-${part}-switch`}>{SWITCHES[part as SwitchablePart].label}</Label>
+                          <Switch
+                            id={`${panelId}-${part}-switch`}
+                            checked={on}
+                            onCheckedChange={SWITCHES[part as SwitchablePart].onChange}
+                          />
+                        </div>
+                      )}
+                      {renderPanel(part)}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+
+        <p role="status" className="sr-only">
+          {status}
+        </p>
+      </CardContent>
+    </Card>
+  )
+}

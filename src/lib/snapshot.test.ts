@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest'
+import { PURPOSES } from '../content'
+import { buildPools, EMPTY_SELECTION, type OwnLine, type PsLine, reconcile, type Settings } from './builder'
+import { createSnapshot, describeIssues, parseSnapshot } from './snapshot'
+import { DEFAULT_PROFILE } from './storage'
+
+const purpose = PURPOSES[2] // reconnecting: always "talked before"
+
+const stuck: OwnLine = { id: 'own-1', purposeId: 'reconnect', part: 'opener', relationship: 'known', text: 'zxc' }
+const wrong: OwnLine = { id: 'own-2', purposeId: 'hiring', part: 'opener', relationship: 'new', text: 'abc' }
+
+function snapshotOf(ownLines: OwnLine[], signoffLines: PsLine[] = []) {
+  const profile = { ...DEFAULT_PROFILE, purposeId: 'reconnect' as const, relationship: 'known' as const }
+  const settings: Settings = {
+    purpose,
+    relationship: profile.relationship,
+    format: 'dm',
+    fields: { ...profile.fields, signature: 'Alex & Lisa' },
+    articleOverride: null,
+    psOn: false,
+    psLines: [],
+    openerOn: true,
+    signoffOn: false,
+    signoffLines,
+    ownLines,
+  }
+  const pools = buildPools(settings)
+  const selection = reconcile(EMPTY_SELECTION, pools, () => 0)
+  const text = createSnapshot({
+    profile,
+    psLines: [{ id: 'p1', text: 'Hello.' }],
+    signoffLines,
+    ownLines,
+    selection,
+    settings,
+    pools,
+  })
+  return { text, profile, selection }
+}
+
+describe('createSnapshot', () => {
+  it('is JSON with the setup and leaves the recipient out', () => {
+    const { text } = snapshotOf([stuck])
+    const data = JSON.parse(text)
+    expect(data).toMatchObject({ app: 'cold-dm-builder', version: 1, ownLines: [stuck], psLines: [{ id: 'p1' }] })
+    expect(data.diagnostics.messageWithoutName).toMatch(/^Hi,\s/)
+  })
+
+  it('says why each own line is or is not in play', () => {
+    const { diagnostics } = JSON.parse(snapshotOf([stuck, wrong]).text)
+    expect(diagnostics.relationshipUsed).toBe('known')
+    expect(diagnostics.ownLines).toEqual([
+      { id: 'own-1', part: 'opener', used: true, reason: null },
+      { id: 'own-2', part: 'opener', used: false, reason: 'it belongs to another purpose' },
+    ])
+    expect(diagnostics.linesToPickFrom.opener).toBe(4)
+  })
+})
+
+describe('parseSnapshot', () => {
+  it('gives back what was copied', () => {
+    const { text, profile, selection } = snapshotOf([stuck])
+    expect(parseSnapshot(text)).toEqual({
+      profile,
+      psLines: [{ id: 'p1', text: 'Hello.' }],
+      signoffLines: [],
+      ownLines: [stuck],
+      selection,
+      issues: [],
+    })
+  })
+
+  it('carries your own sign-offs', () => {
+    const { text } = snapshotOf([], [{ id: 's1', text: 'Warmly,' }])
+    expect(parseSnapshot(text)).toMatchObject({ signoffLines: [{ id: 's1', text: 'Warmly,' }] })
+  })
+
+  it('explains what is wrong with text it cannot load', () => {
+    expect(parseSnapshot('{ nope')).toEqual({ error: expect.stringContaining('not valid JSON') })
+    expect(parseSnapshot('[]')).toEqual({ error: expect.stringContaining('does not look like') })
+    expect(parseSnapshot('{"app":"other"}')).toEqual({ error: expect.stringContaining('does not look like') })
+    expect(parseSnapshot('{"app":"cold-dm-builder","version":99}')).toEqual({
+      error: expect.stringContaining('different version'),
+    })
+    expect(parseSnapshot('{"app":"cold-dm-builder","version":1}')).toEqual({
+      error: expect.stringContaining('no details'),
+    })
+  })
+
+  it('sanitises what it loads like a normal save', () => {
+    const loaded = parseSnapshot(
+      JSON.stringify({
+        app: 'cold-dm-builder',
+        version: 1,
+        profile: { purposeId: 'selling', format: 'fax' },
+        ownLines: [{ id: 'x', purposeId: 'role', part: 'ps', relationship: 'new', text: 'bad part' }],
+        selection: { picks: { opener: 5, ask: 'a' }, locks: { opener: 'yes', ask: true } },
+      }),
+    )
+    if ('error' in loaded) throw new Error(loaded.error)
+    expect(loaded.profile).toEqual({ ...DEFAULT_PROFILE, setupDone: true })
+    expect(loaded.ownLines).toEqual([])
+    expect(loaded.selection.picks).toEqual({ opener: null, context: null, ask: 'a', signoff: null, ps: null })
+    expect(loaded.selection.locks).toEqual({ opener: false, context: false, ask: true, signoff: false, ps: false })
+  })
+})
+
+describe('what a load reports', () => {
+  const wrap = (extra: Record<string, unknown>) =>
+    JSON.stringify({ app: 'cold-dm-builder', version: 1, profile: {}, ...extra })
+
+  function issuesOf(extra: Record<string, unknown>) {
+    const loaded = parseSnapshot(wrap(extra))
+    if ('error' in loaded) throw new Error(loaded.error)
+    return loaded.issues
+  }
+
+  const good = { id: 'a', purposeId: 'role', part: 'opener', relationship: 'new', text: 'we met at the conference.' }
+
+  it('has nothing to report for a clean setup', () => {
+    expect(issuesOf({ ownLines: [good], psLines: [{ id: 'p', text: 'Hi.' }], signoffLines: [] })).toEqual([])
+    expect(issuesOf({})).toEqual([])
+  })
+
+  it('names each own line that was left out, with its place, its text and every reason', () => {
+    const issues = issuesOf({
+      ownLines: [
+        good,
+        { ...good, id: 'b', purposeId: 'selling', part: 'ps', relationship: 'sometimes' },
+        { ...good, text: 'same id as the first one.' },
+        'not an object',
+        { purposeId: 'role', part: 'ask', relationship: 'both' },
+      ],
+    })
+    expect(issues.every((issue) => issue.skipped)).toBe(true)
+    expect(issues.map((issue) => issue.what)).toEqual([
+      'Own line 2 ("we met at the conference.")',
+      'Own line 3 ("same id as the first one.")',
+      'Own line 4',
+      'Own line 5',
+    ])
+    expect(issues[0].why).toBe(
+      'purposeId "selling" must be "role", "hiring" or "reconnect"; part "ps" must be "opener", "context" or "ask"; relationship "sometimes" must be "new", "known" or "both"',
+    )
+    expect(issues[1].why).toBe('the id "a" is already used by an earlier line')
+    expect(issues[2].why).toBe('it is not an object')
+    expect(issues[3].why).toBe('it needs an id, as text; it needs a text, as text')
+  })
+
+  it('says what is wrong with a line it kept', () => {
+    const issues = issuesOf({
+      ownLines: [
+        { ...good, id: 'b', text: 'hello {nope}.' },
+        { ...good, id: 'c', text: 'ok.', dm_only: true, dmOnly: 'yes' },
+        { ...good, id: 'd', text: '{company}', purposeId: 'role' },
+      ],
+    })
+    expect(issues.every((issue) => !issue.skipped)).toBe(true)
+    expect(issues[0].why).toBe('{nope} is not a placeholder this app knows')
+    expect(issues[1].why).toBe(
+      'the key "dm_only" is not used and was ignored; dmOnly must be true or false, so it was treated as false',
+    )
+    expect(issues[2].why).toContain('needs a field that')
+    // They are still loaded
+    const loaded = parseSnapshot(wrap({ ownLines: [{ ...good, id: 'b', text: 'hello {nope}.' }] }))
+    expect(loaded).toMatchObject({ ownLines: [{ id: 'b' }] })
+  })
+
+  it('reports P.S. and sign-off lines it left out, each under its own name', () => {
+    const issues = issuesOf({
+      psLines: [{ id: 'p', text: 'One.' }, { id: 'p', text: 'Two.' }, { text: 'No id.' }],
+      signoffLines: [{ id: 's' }],
+    })
+    expect(issues).toEqual([
+      { what: 'Sign-off line 1', why: 'it needs a text, as text', skipped: true },
+      { what: 'P.S. line 2 ("Two.")', why: 'the id "p" is already used by an earlier line', skipped: true },
+      { what: 'P.S. line 3 ("No id.")', why: 'it needs an id, as text', skipped: true },
+    ])
+  })
+
+  it('says when a whole list is not a list', () => {
+    expect(issuesOf({ ownLines: { id: 'a' }, psLines: 'none' })).toEqual([
+      { what: 'ownLines', why: 'it must be a list, so all of it was ignored', skipped: true },
+      { what: 'psLines', why: 'it must be a list, so all of it was ignored', skipped: true },
+    ])
+  })
+
+  it('cuts a long text short in the report', () => {
+    const [issue] = issuesOf({ ownLines: [{ ...good, id: undefined, text: 'x'.repeat(60) }] })
+    expect(issue.what).toBe(`Own line 1 ("${'x'.repeat(40)}…")`)
+  })
+
+  it('writes the report as text to paste back', () => {
+    const text = describeIssues(
+      issuesOf({
+        ownLines: [
+          { ...good, id: 'b', text: '{nope}' },
+          { ...good, part: 'ps' },
+        ],
+      }),
+    )
+    expect(text).toBe(
+      [
+        'Left out:',
+        '- Own line 2 ("we met at the conference."): part "ps" must be "opener", "context" or "ask".',
+        'Loaded, but with a problem:',
+        '- Own line 1 ("{nope}"): {nope} is not a placeholder this app knows.',
+      ].join('\n'),
+    )
+    expect(describeIssues([])).toBe('')
+  })
+})

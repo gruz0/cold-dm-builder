@@ -1,0 +1,893 @@
+import { describe, expect, it } from 'vitest'
+import { type Fields, PURPOSES, type PurposeId, SIGNOFFS } from '../content'
+import {
+  buildPools,
+  type Candidate,
+  CONNECTION_REQUEST_LIMIT,
+  composeMessage,
+  countCharacters,
+  EMPTY_SELECTION,
+  explainOwnLines,
+  fillLine,
+  greeting,
+  guessArticle,
+  isBreakable,
+  messageLength,
+  type OwnLine,
+  ownLineProblem,
+  type Picks,
+  type Pools,
+  type Random,
+  reconcile,
+  resolveArticle,
+  type Selection,
+  type Settings,
+  type ShuffleContext,
+  shuffle,
+  toggleArticle,
+  unlockedParts,
+} from './builder'
+
+const FILLED: Fields = {
+  role: 'founding engineer',
+  companyType: 'an early-stage startup',
+  company: 'Acme',
+  signature: 'Alex',
+}
+
+function settings(overrides: Partial<Settings> & { purposeId?: PurposeId } = {}): Settings {
+  const { purposeId = 'role', ...rest } = overrides
+  const purpose = PURPOSES.find((p) => p.id === purposeId)
+  if (!purpose) throw new Error(`No purpose ${purposeId}`)
+  return {
+    purpose,
+    relationship: 'new',
+    format: 'dm',
+    fields: FILLED,
+    articleOverride: null,
+    psOn: false,
+    psLines: [],
+    openerOn: true,
+    signoffOn: false,
+    signoffLines: [],
+    ownLines: [],
+    ...rest,
+  }
+}
+
+function cycle(...values: number[]): Random {
+  let index = 0
+  return () => values[index++ % values.length]
+}
+
+function candidate(key: string, length: number): Candidate {
+  return { key, text: key.repeat(Math.ceil(length / key.length)).slice(0, length) }
+}
+
+function manualPools(overrides: Partial<Pools>): Pools {
+  const empty = { candidates: [], note: '', unavailable: [] }
+  return {
+    opener: { candidates: [candidate('o', 20)], note: '', unavailable: [] },
+    context: { candidates: [candidate('c', 20)], note: '', unavailable: [] },
+    ask: { candidates: [candidate('a', 20)], note: '', unavailable: [] },
+    signoff: empty,
+    ps: empty,
+    ...overrides,
+  }
+}
+
+function shuffleContext(pools: Pools, picks: Partial<Picks>, format: 'dm' | 'request'): ShuffleContext {
+  const selection: Selection = {
+    picks: { opener: 'o', context: 'c', ask: 'a', signoff: null, ps: null, ...picks },
+    locks: EMPTY_SELECTION.locks,
+  }
+  return { selection, pools, format, name: '', signature: '', openerOn: true, signoffOn: false, psOn: false }
+}
+
+describe('countCharacters', () => {
+  it('counts what a person sees, not UTF-16 units', () => {
+    expect('👋'.length).toBe(2)
+    expect(countCharacters('👋')).toBe(1)
+    expect(countCharacters('Hi Анна, 👋')).toBe(10)
+  })
+
+  it('counts line breaks', () => {
+    expect(countCharacters('a\n\nb')).toBe(4)
+  })
+})
+
+describe('articles', () => {
+  it('guesses from the first letter', () => {
+    expect(guessArticle('AI engineer')).toBe('an')
+    expect(guessArticle('  engineer')).toBe('an')
+    expect(guessArticle('founding engineer')).toBe('a')
+    expect(guessArticle('')).toBe('a')
+  })
+
+  it('lets an override win for the same first word only', () => {
+    const override = { word: 'ux', article: 'a' as const }
+    expect(resolveArticle('UX designer', null)).toBe('an')
+    expect(resolveArticle('UX designer', override)).toBe('a')
+    expect(resolveArticle('ux researcher', override)).toBe('a')
+    expect(resolveArticle('Engineer', override)).toBe('an')
+  })
+
+  it('stores a correction and clears it when it matches the guess again', () => {
+    const fixed = toggleArticle('UX designer', null)
+    expect(fixed).toEqual({ word: 'ux', article: 'a' })
+    expect(toggleArticle('UX designer', fixed)).toBeNull()
+  })
+
+  it('leaves the override alone while there is no role', () => {
+    expect(toggleArticle('  ', null)).toBeNull()
+  })
+})
+
+describe('fillLine', () => {
+  it('fills the role with its article', () => {
+    expect(fillLine('I am {a:role} at {company_type}.', FILLED, 'a')).toBe(
+      'I am a founding engineer at an early-stage startup.',
+    )
+    expect(fillLine('Role: {role}.', FILLED, 'a')).toBe('Role: founding engineer.')
+  })
+
+  it('uses the article it is given', () => {
+    expect(fillLine('Hiring {a:role}.', { ...FILLED, role: 'AI engineer' }, guessArticle('AI engineer'))).toBe(
+      'Hiring an AI engineer.',
+    )
+    expect(fillLine('Hiring {a:role}.', { ...FILLED, role: 'UX designer' }, 'a')).toBe('Hiring a UX designer.')
+  })
+
+  it('skips a line when a field it needs is empty or blank', () => {
+    expect(fillLine('At {company}.', { ...FILLED, company: '' }, 'a')).toBeNull()
+    expect(fillLine('At {company}.', { ...FILLED, company: '   ' }, 'a')).toBeNull()
+  })
+
+  it('does not need fields a line does not use', () => {
+    expect(fillLine('No placeholders here.', { ...FILLED, role: '' }, 'a')).toBe('No placeholders here.')
+  })
+
+  it('never lets an unknown placeholder through', () => {
+    expect(fillLine('Hello {nobody}.', FILLED, 'a')).toBeNull()
+  })
+
+  it('does not double the full stop when a field ends with one', () => {
+    expect(fillLine('We work at {company}.', { ...FILLED, company: 'Acme Inc.' }, 'a')).toBe('We work at Acme Inc.')
+  })
+})
+
+describe('buildPools', () => {
+  it('only offers context lines whose fields are filled in', () => {
+    const pools = buildPools(settings({ fields: { ...FILLED, companyType: '' } }))
+    const texts = pools.context.candidates.map((c) => c.text)
+    expect(texts).toContain("I'm looking for my next role as a founding engineer.")
+    expect(texts.some((text) => text.includes('early-stage'))).toBe(false)
+  })
+
+  it('asks for the missing field when no line can be filled in', () => {
+    const pools = buildPools(settings({ fields: { ...FILLED, role: '' } }))
+    expect(pools.context.candidates).toEqual([])
+    expect(pools.context.note).toBe('Add your role to get this line.')
+    expect(pools.context.field).toBe('role')
+  })
+
+  it('names every field the closest line is missing', () => {
+    const pools = buildPools(settings({ purposeId: 'hiring', fields: { ...FILLED, role: '', company: '' } }))
+    expect(pools.context.note).toBe('Add your role and your company to get this line.')
+  })
+
+  it('keeps openers for the other relationship out', () => {
+    const never = buildPools(settings({ relationship: 'new' })).opener.candidates.map((c) => c.text)
+    const known = buildPools(settings({ relationship: 'known' })).opener.candidates.map((c) => c.text)
+    expect(never).not.toContain("it's been a while.")
+    expect(known).toContain("it's been a while.")
+    expect(known.some((text) => text.includes('never'))).toBe(false)
+  })
+
+  it('keeps "back on the market" for people who knew you', () => {
+    const never = buildPools(settings({ relationship: 'new' })).context.candidates.map((c) => c.text)
+    const known = buildPools(settings({ relationship: 'known' })).context.candidates.map((c) => c.text)
+    expect(never.some((text) => text.includes('back on the market'))).toBe(false)
+    expect(known.some((text) => text.includes('back on the market'))).toBe(true)
+  })
+
+  it('forces "talked before" for reconnecting, whatever was chosen', () => {
+    const pools = buildPools(settings({ purposeId: 'reconnect', relationship: 'new' }))
+    expect(pools.opener.candidates.map((c) => c.text)).toContain("it's been a while.")
+  })
+
+  it('drops openers that assume a connection from a connection request', () => {
+    const dm = buildPools(settings({ format: 'dm' })).opener.candidates.map((c) => c.text)
+    const request = buildPools(settings({ format: 'request' })).opener.candidates.map((c) => c.text)
+    expect(dm).toContain("we're connected here but have never actually talked.")
+    expect(request.some((text) => text.includes('connected'))).toBe(false)
+    expect(request.length).toBeGreaterThan(0)
+  })
+
+  it('has nothing to pick for the P.S. unless it is on and has lines', () => {
+    expect(buildPools(settings()).ps.candidates).toEqual([])
+    const withLine = buildPools(settings({ psOn: true, psLines: [{ id: 'x', text: 'I like cats.' }] }))
+    expect(withLine.ps.candidates).toEqual([{ key: 'x', text: 'P.S. I like cats.' }])
+  })
+
+  it('does not add a second "P.S." and skips blank lines', () => {
+    const pools = buildPools(
+      settings({
+        psOn: true,
+        psLines: [
+          { id: 'a', text: 'P.S. Already marked.' },
+          { id: 'b', text: 'ps no dots' },
+          { id: 'c', text: '   ' },
+        ],
+      }),
+    )
+    expect(pools.ps.candidates.map((c) => c.text)).toEqual(['P.S. Already marked.', 'ps no dots'])
+  })
+})
+
+describe('your own lines', () => {
+  const own = (overrides: Partial<OwnLine> = {}): OwnLine => ({
+    id: 'one',
+    purposeId: 'role',
+    part: 'opener',
+    relationship: 'new',
+    text: 'we met at the conference.',
+    ...overrides,
+  })
+  const openers = (config: Partial<Settings> & { purposeId?: PurposeId }) =>
+    buildPools(settings(config)).opener.candidates.map((candidate) => candidate.text)
+
+  it('are picked together with the built-in lines', () => {
+    const texts = openers({ ownLines: [own()] })
+    expect(texts).toContain('we met at the conference.')
+    expect(texts).toContain("we've never spoken, so I'll keep it short.")
+  })
+
+  it('only show up for their purpose, part and relationship', () => {
+    expect(openers({ ownLines: [own({ purposeId: 'hiring' })] })).not.toContain('we met at the conference.')
+    expect(openers({ ownLines: [own({ relationship: 'known' })] })).not.toContain('we met at the conference.')
+    expect(openers({ relationship: 'known', ownLines: [own({ relationship: 'known' })] })).toContain(
+      'we met at the conference.',
+    )
+    const context = buildPools(settings({ ownLines: [own({ part: 'context', text: 'I like your product.' })] })).context
+    expect(context.candidates.map((c) => c.text)).toContain('I like your product.')
+    expect(openers({ ownLines: [own({ part: 'ask' })] })).not.toContain('we met at the conference.')
+  })
+
+  it('can be for both relationships', () => {
+    const lines = [own({ relationship: 'both' })]
+    expect(openers({ ownLines: lines })).toContain('we met at the conference.')
+    expect(openers({ relationship: 'known', ownLines: lines })).toContain('we met at the conference.')
+  })
+
+  it('fill in placeholders and wait for the fields they need', () => {
+    const line = own({ part: 'context', relationship: 'both', text: 'I want to join {company_type} as {a:role}.' })
+    const filled = buildPools(settings({ ownLines: [line] })).context.candidates.map((c) => c.text)
+    expect(filled).toContain('I want to join an early-stage startup as a founding engineer.')
+    const empty = buildPools(settings({ fields: { ...FILLED, role: '' }, ownLines: [line] })).context
+    expect(empty.candidates).toEqual([])
+  })
+
+  it('keep their own key, even when the text matches a built-in line', () => {
+    const pools = buildPools(settings({ ownLines: [own({ text: "we've never spoken, so I'll keep it short." })] }))
+    const keys = pools.opener.candidates.map((candidate) => candidate.key)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(keys).toContain('own:one')
+  })
+
+  it('are skipped, and not asked about, while they use a placeholder that cannot be filled', () => {
+    const broken = own({ part: 'context', relationship: 'both', text: 'I run {company}.' })
+    const pools = buildPools(settings({ fields: { ...FILLED, role: '' }, ownLines: [broken] }))
+    expect(pools.context.note).toBe('Add your role to get this line.')
+  })
+
+  it('explain what is wrong with a placeholder', () => {
+    const role = PURPOSES[0]
+    expect(ownLineProblem('I am {a:role} at {company_type}.', role)).toBeNull()
+    expect(ownLineProblem('No placeholders.', role)).toBeNull()
+    expect(ownLineProblem('Hello {nobody}.', role)).toBe('{nobody} is not a placeholder this app knows.')
+    expect(ownLineProblem('I run {company}.', role)).toContain('{company} needs a field')
+  })
+
+  it('are used by a one-relationship purpose whatever relationship they were saved with', () => {
+    // Reconnecting is always "talked before". A line saved as "new" under it used to be picked by nothing.
+    const line = own({ purposeId: 'reconnect', relationship: 'new', text: 'zxc' })
+    expect(openers({ purposeId: 'reconnect', relationship: 'new', ownLines: [line] })).toContain('zxc')
+    expect(openers({ purposeId: 'reconnect', relationship: 'known', ownLines: [line] })).toContain('zxc')
+  })
+
+  it('can be marked as direct messages only, and are then left out of a connection request', () => {
+    const line = own({ text: "we're connected, so hello.", dmOnly: true })
+    expect(openers({ format: 'dm', ownLines: [line] })).toContain("we're connected, so hello.")
+    expect(openers({ format: 'request', ownLines: [line] })).not.toContain("we're connected, so hello.")
+    expect(openers({ format: 'request', ownLines: [own()] })).toContain('we met at the conference.')
+  })
+
+  it('are explained when they are not in play', () => {
+    const report = (ownLines: OwnLine[], config: Partial<Settings> = {}) =>
+      explainOwnLines(settings({ ownLines, ...config }))
+    expect(report([own()])).toEqual([{ id: 'one', part: 'opener', used: true, reason: null }])
+    expect(report([own({ purposeId: 'hiring' })])[0].reason).toBe('it belongs to another purpose')
+    expect(report([own({ relationship: 'known' })])[0].reason).toBe('it is for "known" but "new" is selected')
+    expect(report([own({ dmOnly: true })], { format: 'request' })[0].reason).toBe('it is for direct messages only')
+    expect(report([own({ text: '  ' })])[0].reason).toBe('it is empty')
+    expect(report([own({ text: 'Hi {nobody}.' })])[0].reason).toContain('{nobody}')
+  })
+
+  it('can be picked, shuffled and dropped like any other line', () => {
+    const withOwn = buildPools(settings({ ownLines: [own()] }))
+    const picked: Selection = {
+      picks: { ...EMPTY_SELECTION.picks, opener: 'own:one' },
+      locks: { ...EMPTY_SELECTION.locks, opener: true },
+    }
+    expect(reconcile(picked, withOwn, cycle(0)).locks.opener).toBe(true)
+    const deleted = reconcile(picked, buildPools(settings()), cycle(0))
+    expect(deleted.picks.opener).not.toBe('own:one')
+    expect(deleted.locks.opener).toBe(false)
+  })
+})
+
+describe('lines that cannot be picked yet', () => {
+  const unavailable = (config: Partial<Settings> & { purposeId?: PurposeId }, part: 'opener' | 'context' | 'ask') =>
+    buildPools(settings(config))[part].unavailable
+
+  it('are listed with the details they are waiting for', () => {
+    const lines = unavailable({ fields: { ...FILLED, companyType: '' } }, 'context')
+    const waiting = lines.find((line) => line.text.includes('{company_type}'))
+    expect(waiting).toMatchObject({ reason: 'Add the kind of company to use it.' })
+    expect(waiting?.text).toContain('{a:role}')
+    // Every line is either pickable or listed here
+    const pools = buildPools(settings({ fields: { ...FILLED, companyType: '' } }))
+    expect(pools.context.candidates.length + pools.context.unavailable.length).toBe(PURPOSES[0].context.length - 1)
+  })
+
+  it('name every missing detail', () => {
+    const lines = unavailable({ purposeId: 'hiring', fields: { ...FILLED, role: '', company: '' } }, 'context')
+    expect(lines).toHaveLength(3)
+    for (const line of lines) {
+      // Named in the order the line uses them
+      expect(line.reason).toMatch(/^Add your (role and your company|company and your role) to use it\.$/)
+    }
+  })
+
+  it('include direct-message-only lines in a connection request, and not in a message', () => {
+    const request = unavailable({ format: 'request' }, 'opener')
+    expect(request.map((line) => line.reason)).toEqual([
+      'For direct messages only.',
+      'For direct messages only.',
+      'For direct messages only.',
+    ])
+    expect(unavailable({ format: 'dm' }, 'opener')).toEqual([])
+    const own: OwnLine = {
+      id: 'x',
+      purposeId: 'role',
+      part: 'opener',
+      relationship: 'new',
+      text: 'we are connected.',
+      dmOnly: true,
+    }
+    expect(unavailable({ format: 'request', ownLines: [own] }, 'opener').map((line) => line.key)).toContain('own:x')
+    expect(
+      buildPools(settings({ format: 'request', ownLines: [own] })).opener.candidates.map((c) => c.key),
+    ).not.toContain('own:x')
+  })
+
+  it('do not change what the note asks for', () => {
+    const pools = buildPools(settings({ fields: { ...FILLED, role: '' }, format: 'request' }))
+    expect(pools.context.note).toBe('Add your role to get this line.')
+  })
+})
+
+describe('the sign-off', () => {
+  const onSettings = (overrides: Partial<Settings> & { purposeId?: PurposeId } = {}) =>
+    settings({ openerOn: true, signoffOn: true, ...overrides })
+
+  it('offers the built-in closings and the ones you wrote, and nothing while it is off', () => {
+    expect(buildPools(settings()).signoff.candidates).toEqual([])
+    const { signoff } = buildPools(
+      onSettings({
+        signoffLines: [
+          { id: 'w', text: '  Warmly,\n' },
+          { id: 'e', text: '   ' },
+        ],
+      }),
+    )
+    expect(signoff.candidates.map((c) => c.text)).toEqual([...SIGNOFFS, 'Warmly,'])
+    expect(signoff.candidates.at(-1)?.key).toBe('own:w')
+  })
+
+  it('is the same for every purpose and relationship', () => {
+    for (const purposeId of ['role', 'hiring', 'reconnect'] as const) {
+      expect(buildPools(onSettings({ purposeId })).signoff.candidates).toHaveLength(SIGNOFFS.length)
+    }
+  })
+
+  const pools = buildPools(onSettings())
+  const picks: Picks = {
+    opener: pools.opener.candidates[2].key,
+    context: pools.context.candidates[0].key,
+    ask: pools.ask.candidates[0].key,
+    signoff: 'Best,',
+    ps: null,
+  }
+  const base = { name: 'Sarah', openerOn: true, pools, picks }
+  const paragraphs = (message: { text: string }) => message.text.split('\n\n')
+
+  it('goes between the ask and the P.S., with the name on the next line', () => {
+    const withPs = buildPools(onSettings({ psOn: true, psLines: [{ id: 'x', text: 'I like cats.' }] }))
+    const message = composeMessage({
+      name: 'Sarah',
+      signature: 'Alex',
+      openerOn: true,
+      signoffOn: true,
+      psOn: true,
+      pools: withPs,
+      picks: { ...picks, ps: 'x' },
+    })
+    const [, signoff, ps] = paragraphs(message)
+    expect(signoff).toBe('Best,\nAlex')
+    expect(ps).toBe('P.S. I like cats.')
+    expect(message.segments.find((segment) => segment.part === 'signoff')).toMatchObject({
+      kind: 'part',
+      text: 'Best,',
+    })
+  })
+
+  it('waits for your name: without one there is only a note, which is not copied', () => {
+    const message = composeMessage({ ...base, signature: '', signoffOn: true, psOn: false })
+    expect(paragraphs(message)).toHaveLength(1)
+    expect(message.text).not.toContain('Best,')
+    expect(message.segments.find((segment) => segment.part === 'signoff')).toMatchObject({
+      kind: 'note',
+      text: 'Add your name to get a sign-off.',
+      field: 'signature',
+    })
+    // Whitespace is not a name
+    expect(composeMessage({ ...base, signature: '   ', signoffOn: true, psOn: false }).text).toBe(message.text)
+    // The message can still be copied
+    expect(message.complete).toBe(true)
+  })
+
+  it('leaves the name alone when the sign-off is off, and nothing when both are missing', () => {
+    expect(paragraphs(composeMessage({ ...base, signature: 'Alex', signoffOn: false, psOn: false }))[1]).toBe('Alex')
+    expect(paragraphs(composeMessage({ ...base, signature: '', signoffOn: false, psOn: false }))).toHaveLength(1)
+  })
+
+  it('counts towards the 300 characters', () => {
+    const context = {
+      ...shuffleContext(pools, picks, 'request'),
+      name: 'Sarah',
+      signature: 'Alex',
+      openerOn: true,
+      signoffOn: true,
+      psOn: false,
+    }
+    const without = messageLength({ ...context, openerOn: true, signoffOn: false }, picks)
+    // "Best," and a line break replace nothing: they are added to the name's paragraph
+    expect(messageLength(context, picks)).toBe(without + 'Best,\n'.length)
+  })
+
+  it('is shuffled and locked like the other parts', () => {
+    const context = { ...shuffleContext(pools, picks, 'dm'), name: 'Sarah', openerOn: true, signoffOn: true }
+    const selection = { picks, locks: { ...EMPTY_SELECTION.locks, signoff: true } }
+    expect(shuffle(['signoff'], { ...context, selection }, cycle(0)).selection.picks.signoff).not.toBeNull()
+    expect(unlockedParts(selection, { openerOn: true, signoffOn: true, psOn: false })).not.toContain('signoff')
+    expect(unlockedParts(EMPTY_SELECTION, { openerOn: true, signoffOn: true, psOn: false })).toContain('signoff')
+    expect(unlockedParts(EMPTY_SELECTION, { openerOn: true, signoffOn: false, psOn: true })).toEqual([
+      'opener',
+      'context',
+      'ask',
+      'ps',
+    ])
+    const result = shuffle(['signoff'], context, cycle(0))
+    expect(result.selection.picks.signoff).not.toBe('Best,')
+  })
+
+  it('is not a part that can have an empty line before it', () => {
+    expect(isBreakable('signoff')).toBe(false)
+  })
+})
+
+describe('the opener switch', () => {
+  const off = (overrides: Partial<Settings> & { purposeId?: PurposeId } = {}) =>
+    settings({ openerOn: false, ...overrides })
+
+  it('leaves the opener out of the pools, the message and the character count', () => {
+    const on = buildPools(settings())
+    const pools = buildPools(off())
+    expect(pools.opener.candidates).toEqual([])
+    const picksOn = reconcile(EMPTY_SELECTION, on, cycle(0)).picks
+    const picks = reconcile(EMPTY_SELECTION, pools, cycle(0)).picks
+    expect(picks.opener).toBeNull()
+    const withOpener = composeMessage({
+      name: 'Sarah',
+      signature: '',
+      openerOn: true,
+      signoffOn: false,
+      psOn: false,
+      pools: on,
+      picks: picksOn,
+    })
+    const without = composeMessage({
+      name: 'Sarah',
+      signature: '',
+      openerOn: false,
+      signoffOn: false,
+      psOn: false,
+      pools,
+      picks,
+    })
+    expect(without.text.startsWith("Hi Sarah,\n\nI'm looking for")).toBe(true)
+    expect(without.segments.some((segment) => segment.part === 'opener')).toBe(false)
+    expect(without.text).not.toContain(on.opener.candidates[0].text)
+    expect(withOpener.text.length).toBeGreaterThan(without.text.length)
+  })
+
+  it('does not stop the message from being complete or copied', () => {
+    const pools = buildPools(off())
+    const { picks } = reconcile(EMPTY_SELECTION, pools, cycle(0))
+    const message = composeMessage({
+      name: '',
+      signature: '',
+      openerOn: false,
+      signoffOn: false,
+      psOn: false,
+      pools,
+      picks,
+    })
+    expect(message.complete).toBe(true)
+    // The context and ask are still needed
+    const noContext = buildPools(off({ fields: { ...FILLED, role: '' } }))
+    const empty = reconcile(EMPTY_SELECTION, noContext, cycle(0)).picks
+    expect(
+      composeMessage({
+        name: '',
+        signature: '',
+        openerOn: false,
+        signoffOn: false,
+        psOn: false,
+        pools: noContext,
+        picks: empty,
+      }).complete,
+    ).toBe(false)
+  })
+
+  it('is read well by every purpose without an opener', () => {
+    for (const purposeId of ['role', 'hiring', 'reconnect'] as const) {
+      const pools = buildPools(off({ purposeId, relationship: 'known' }))
+      const { picks } = reconcile(EMPTY_SELECTION, pools, cycle(0))
+      const { text } = composeMessage({
+        name: 'Sarah',
+        signature: '',
+        openerOn: false,
+        signoffOn: false,
+        psOn: false,
+        pools,
+        picks,
+      })
+      // A sentence that starts with a capital letter follows the greeting, on its own line
+      expect(text).toMatch(/^Hi Sarah,\n\n[A-Z]/)
+    }
+  })
+
+  it('is not shuffled or locked while it is off, and is again once it is on', () => {
+    expect(unlockedParts(EMPTY_SELECTION, { openerOn: false, signoffOn: false, psOn: false })).toEqual([
+      'context',
+      'ask',
+    ])
+    expect(unlockedParts(EMPTY_SELECTION, { openerOn: true, signoffOn: false, psOn: false })).toContain('opener')
+  })
+
+  it('makes room in a connection request', () => {
+    const pools = buildPools(off())
+    const { picks } = reconcile(EMPTY_SELECTION, pools, cycle(0))
+    const context = { ...shuffleContext(pools, picks, 'request'), name: 'Sarah', openerOn: false }
+    const withOpener = { ...context, pools: buildPools(settings()), openerOn: true }
+    const longestOpener = Math.max(...withOpener.pools.opener.candidates.map((c) => c.text.length))
+    const picksOn = {
+      ...picks,
+      opener: withOpener.pools.opener.candidates.find((c) => c.text.length === longestOpener)?.key ?? null,
+    }
+    expect(messageLength(withOpener, picksOn)).toBeGreaterThan(messageLength(context, picks) + longestOpener - 1)
+  })
+})
+
+describe('reconcile', () => {
+  it('picks a line for every part that has one', () => {
+    const pools = buildPools(settings())
+    const { picks } = reconcile(EMPTY_SELECTION, pools, cycle(0))
+    expect(picks.opener).not.toBeNull()
+    expect(picks.context).not.toBeNull()
+    expect(picks.ask).not.toBeNull()
+    expect(picks.ps).toBeNull()
+  })
+
+  it('keeps picks that are still allowed, locked or not', () => {
+    const pools = buildPools(settings())
+    const first = reconcile(EMPTY_SELECTION, pools, cycle(0))
+    const locked: Selection = { picks: first.picks, locks: { ...first.locks, opener: true } }
+    expect(reconcile(locked, pools, cycle(0.99))).toEqual(locked)
+  })
+
+  it('picks again, and drops the lock, when the line is no longer allowed', () => {
+    const never = buildPools(settings({ relationship: 'new' }))
+    const first = reconcile(EMPTY_SELECTION, never, cycle(0))
+    const locked: Selection = { picks: first.picks, locks: { ...first.locks, opener: true } }
+    const known = reconcile(locked, buildPools(settings({ relationship: 'known' })), cycle(0))
+    expect(known.picks.opener).not.toBe(first.picks.opener)
+    expect(known.locks.opener).toBe(false)
+  })
+
+  it('empties a part with nothing to pick', () => {
+    const pools = buildPools(settings({ fields: { ...FILLED, role: '' } }))
+    const next = reconcile(
+      { ...EMPTY_SELECTION, picks: { ...EMPTY_SELECTION.picks, context: 'gone' } },
+      pools,
+      cycle(0),
+    )
+    expect(next.picks.context).toBeNull()
+  })
+})
+
+describe('composeMessage', () => {
+  const pools = buildPools(settings({ psOn: true, psLines: [{ id: 'x', text: 'I like cats.' }] }))
+  const picks: Picks = {
+    opener: pools.opener.candidates[2].key,
+    context: pools.context.candidates[0].key,
+    ask: pools.ask.candidates[0].key,
+    signoff: null,
+    ps: 'x',
+  }
+
+  it('puts the greeting, opener, context and ask in one paragraph, then the name and the P.S.', () => {
+    const message = composeMessage({
+      name: 'Sarah',
+      signature: 'Alex',
+      openerOn: true,
+      signoffOn: false,
+      psOn: true,
+      pools,
+      picks,
+    })
+    expect(message.text).toBe(
+      [
+        "Hi Sarah, we've never spoken, so I'll keep it short. I'm looking for a founding engineer role at an early-stage startup. If you're hiring, or know a founder who is, I'd love to hear about it.",
+        'Alex',
+        'P.S. I like cats.',
+      ].join('\n\n'),
+    )
+    expect(message.complete).toBe(true)
+  })
+
+  it('drops the name from the greeting when it is empty', () => {
+    expect(greeting('')).toBe('Hi,')
+    expect(greeting('   ')).toBe('Hi,')
+    expect(greeting('  Sarah  ')).toBe('Hi Sarah,')
+    expect(
+      composeMessage({
+        name: '',
+        signature: '',
+        openerOn: true,
+        signoffOn: false,
+        psOn: false,
+        pools,
+        picks,
+      }).text.startsWith('Hi, we'),
+    ).toBe(true)
+  })
+
+  it('leaves out the P.S. and the sign-off when they are off or empty', () => {
+    const message = composeMessage({
+      name: 'Sarah',
+      signature: '  ',
+      openerOn: true,
+      signoffOn: false,
+      psOn: false,
+      pools,
+      picks,
+    })
+    expect(message.text).not.toContain('P.S.')
+    expect(message.text.split('\n\n')).toHaveLength(1)
+  })
+
+  it('shows a note in the place of a part that cannot be filled in, and leaves it out of the text', () => {
+    const empty = buildPools(settings({ fields: { ...FILLED, role: '' } }))
+    const { picks: emptyPicks } = reconcile(EMPTY_SELECTION, empty, cycle(0))
+    const message = composeMessage({
+      name: 'Sarah',
+      signature: '',
+      openerOn: true,
+      signoffOn: false,
+      psOn: false,
+      pools: empty,
+      picks: emptyPicks,
+    })
+    expect(message.complete).toBe(false)
+    expect(message.segments.find((segment) => segment.kind === 'note')).toMatchObject({
+      part: 'context',
+      text: 'Add your role to get this line.',
+    })
+    expect(message.text).not.toContain('Add your role')
+  })
+
+  it('leaves an empty line before a part when asked, in the preview and in the copied text', () => {
+    const plain = composeMessage({
+      name: 'Sarah',
+      signature: 'Alex',
+      openerOn: true,
+      signoffOn: false,
+      psOn: true,
+      pools,
+      picks,
+    })
+    const broken = composeMessage({
+      name: 'Sarah',
+      signature: 'Alex',
+      openerOn: true,
+      signoffOn: false,
+      psOn: true,
+      pools,
+      picks,
+      breaks: { opener: true, context: false, ask: true },
+    })
+    expect(broken.text.split('\n\n')).toEqual([
+      'Hi Sarah,',
+      "we've never spoken, so I'll keep it short. I'm looking for a founding engineer role at an early-stage startup.",
+      "If you're hiring, or know a founder who is, I'd love to hear about it.",
+      'Alex',
+      'P.S. I like cats.',
+    ])
+    // Each empty line takes the place of a space and is one character longer
+    expect(countCharacters(broken.text)).toBe(countCharacters(plain.text) + 2)
+    expect(broken.segments.map((segment) => segment.text).join('')).toBe(broken.text)
+  })
+
+  it('does not block copying because the P.S. is on with no lines', () => {
+    const noLines = buildPools(settings({ psOn: true }))
+    const base = reconcile(EMPTY_SELECTION, noLines, cycle(0))
+    const message = composeMessage({
+      name: 'Sarah',
+      signature: '',
+      openerOn: true,
+      signoffOn: false,
+      psOn: true,
+      pools: noLines,
+      picks: base.picks,
+    })
+    expect(message.complete).toBe(true)
+    expect(message.text).not.toContain('P.S.')
+  })
+})
+
+describe('shuffle', () => {
+  const trio = manualPools({
+    opener: { candidates: [candidate('o', 20), candidate('p', 20), candidate('q', 20)], note: '', unavailable: [] },
+  })
+
+  it('never picks the line that is shown while another exists', () => {
+    for (const value of [0, 0.2, 0.34, 0.5, 0.67, 0.99]) {
+      const result = shuffle(['opener'], shuffleContext(trio, { opener: 'p' }, 'dm'), cycle(value))
+      expect(result.selection.picks.opener).not.toBe('p')
+      expect(result.changed).toBe(true)
+    }
+  })
+
+  it('reaches every other line', () => {
+    const seen = new Set<string | null>()
+    for (const value of [0, 0.6]) {
+      seen.add(shuffle(['opener'], shuffleContext(trio, { opener: 'o' }, 'dm'), cycle(value)).selection.picks.opener)
+    }
+    expect(seen).toEqual(new Set(['p', 'q']))
+  })
+
+  it('keeps a part that has only one line and says so', () => {
+    const result = shuffle(['ask'], shuffleContext(trio, {}, 'dm'), cycle(0))
+    expect(result.changed).toBe(false)
+    expect(result.selection.picks.ask).toBe('a')
+    expect(result.notice).toBe('There is no other line to pick here.')
+  })
+
+  it('leaves the other parts and the locks alone', () => {
+    const context = shuffleContext(trio, { opener: 'o' }, 'dm')
+    const locked = { ...context, selection: { ...context.selection, locks: { ...EMPTY_SELECTION.locks, ask: true } } }
+    const result = shuffle(['opener'], locked, cycle(0))
+    expect(result.selection.picks.context).toBe('c')
+    expect(result.selection.picks.ask).toBe('a')
+    expect(result.selection.locks.ask).toBe(true)
+  })
+
+  it('shuffles all unlocked parts and skips locked ones', () => {
+    const pools = manualPools({
+      opener: { candidates: [candidate('o', 20), candidate('p', 20)], note: '', unavailable: [] },
+      context: { candidates: [candidate('c', 20), candidate('d', 20)], note: '', unavailable: [] },
+      ask: { candidates: [candidate('a', 20), candidate('b', 20)], note: '', unavailable: [] },
+    })
+    const base = shuffleContext(pools, {}, 'dm')
+    const locked: ShuffleContext = {
+      ...base,
+      selection: { ...base.selection, locks: { ...EMPTY_SELECTION.locks, opener: true } },
+    }
+    const targets = unlockedParts(locked.selection, { openerOn: true, signoffOn: false, psOn: false })
+    expect(targets).toEqual(['context', 'ask'])
+    const result = shuffle(targets, locked, cycle(0))
+    expect(result.selection.picks).toMatchObject({ opener: 'o', context: 'd', ask: 'b' })
+  })
+
+  describe('in a connection request', () => {
+    const roomy = (opener: Candidate[]) => manualPools({ opener: { candidates: opener, note: '', unavailable: [] } })
+
+    it('never picks a line that pushes the message over the limit while a shorter one exists', () => {
+      const pools = roomy([candidate('o', 20), candidate('p', 25), candidate('q', CONNECTION_REQUEST_LIMIT)])
+      for (const value of [0, 0.5, 0.99]) {
+        const result = shuffle(['opener'], shuffleContext(pools, { opener: 'o' }, 'request'), cycle(value))
+        expect(result.selection.picks.opener).toBe('p')
+        const text = composeMessage({
+          name: '',
+          signature: '',
+          openerOn: true,
+          signoffOn: false,
+          psOn: false,
+          pools,
+          picks: result.selection.picks,
+        }).text
+        expect(countCharacters(text)).toBeLessThanOrEqual(CONNECTION_REQUEST_LIMIT)
+      }
+    })
+
+    it('keeps the current line and says so when nothing else fits', () => {
+      const pools = roomy([candidate('o', 20), candidate('q', CONNECTION_REQUEST_LIMIT)])
+      const result = shuffle(['opener'], shuffleContext(pools, { opener: 'o' }, 'request'), cycle(0))
+      expect(result.changed).toBe(false)
+      expect(result.selection.picks.opener).toBe('o')
+      expect(result.notice).toBe('No other line fits in 300 characters.')
+    })
+
+    it('keeps an over-limit line when everything is over', () => {
+      const pools = roomy([candidate('o', 310), candidate('q', 320)])
+      const result = shuffle(['opener'], shuffleContext(pools, { opener: 'o' }, 'request'), cycle(0))
+      expect(result.changed).toBe(false)
+      expect(result.selection.picks.opener).toBe('o')
+    })
+
+    // Three 20-character lines plus a 20 or 40-character opener, three spaces and the greeting:
+    // the longer opener is only 20 characters more, so the name or sign-off decides whether it fits.
+    it('counts the name', () => {
+      const context: ShuffleContext = {
+        ...shuffleContext(roomy([candidate('o', 20), candidate('p', 40)]), { opener: 'o' }, 'request'),
+      }
+      const long = { ...context, name: 'N'.repeat(220) } // "o" gives 287 characters, "p" gives 307
+      expect(shuffle(['opener'], long, cycle(0)).changed).toBe(false)
+      expect(shuffle(['opener'], { ...context, name: 'N' }, cycle(0)).changed).toBe(true)
+    })
+
+    it('counts the empty lines', () => {
+      const context: ShuffleContext = {
+        ...shuffleContext(roomy([candidate('o', 20), candidate('p', 40)]), { opener: 'o' }, 'request'),
+        name: 'N'.repeat(213), // "p" gives exactly 300 characters, and 301 once the opener has an empty line before it
+      }
+      expect(shuffle(['opener'], context, cycle(0)).changed).toBe(true)
+      const broken = { ...context, breaks: { opener: true, context: false, ask: false } }
+      expect(shuffle(['opener'], broken, cycle(0)).changed).toBe(false)
+    })
+
+    it('counts the sign-off', () => {
+      const context: ShuffleContext = {
+        ...shuffleContext(roomy([candidate('o', 20), candidate('p', 40)]), { opener: 'o' }, 'request'),
+      }
+      const long = { ...context, name: 'N', signature: 'S'.repeat(220) } // "o" gives 290 characters, "p" gives 310
+      expect(shuffle(['opener'], long, cycle(0)).changed).toBe(false)
+      expect(shuffle(['opener'], { ...long, signature: 'S' }, cycle(0)).changed).toBe(true)
+    })
+
+    it('changes fewer parts when changing all of them cannot fit', () => {
+      const pools = manualPools({
+        opener: { candidates: [candidate('o', 20), candidate('p', 20)], note: '', unavailable: [] },
+        ask: { candidates: [candidate('a', 20), candidate('b', 280)], note: '', unavailable: [] },
+      })
+      const all = unlockedParts(EMPTY_SELECTION, { openerOn: true, signoffOn: false, psOn: false })
+      const result = shuffle(all, shuffleContext(pools, {}, 'request'), cycle(0))
+      expect(result.changed).toBe(true)
+      expect(result.selection.picks).toMatchObject({ opener: 'p', ask: 'a' })
+    })
+  })
+})

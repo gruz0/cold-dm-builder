@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest'
+import type { OwnLine } from './builder'
+import { applyReset, describeReset, NO_RESET, RESET_ITEMS, type ResetChoice, resetCounts, type Saved } from './reset'
+import { DEFAULT_PROFILE } from './storage'
+
+const own: OwnLine = { id: 'o1', purposeId: 'role', part: 'opener', relationship: 'new', text: 'hello there.' }
+
+const saved: Saved = {
+  profile: {
+    ...DEFAULT_PROFILE,
+    fields: { role: 'designer', companyType: 'a studio', company: 'Acme', signature: 'Alex' },
+    articleOverride: { word: 'ux', article: 'a' } as never,
+    purposeId: 'hiring',
+    relationship: 'known',
+    format: 'request',
+    openerOn: false,
+    signoffOn: false,
+    psOn: true,
+    lineBreaks: { opener: true, context: true, ask: true },
+    setupDone: true,
+  },
+  psLines: [{ id: 'p1', text: 'I like cats.' }],
+  signoffLines: [{ id: 's1', text: 'Warmly,' }],
+  ownLines: [own],
+}
+
+const only = (...items: (keyof ResetChoice)[]): ResetChoice => ({
+  ...NO_RESET,
+  ...Object.fromEntries(items.map((item) => [item, true])),
+})
+
+describe('applyReset', () => {
+  it('changes nothing when nothing is chosen', () => {
+    expect(applyReset(saved, NO_RESET)).toEqual(saved)
+  })
+
+  it('deletes only the lines that were chosen', () => {
+    expect(applyReset(saved, only('ownLines'))).toEqual({ ...saved, ownLines: [] })
+    expect(applyReset(saved, only('signoffLines'))).toEqual({ ...saved, signoffLines: [] })
+    expect(applyReset(saved, only('psLines'))).toEqual({ ...saved, psLines: [] })
+  })
+
+  it('deletes only the name, leaving the other details', () => {
+    const next = applyReset(saved, only('name'))
+    expect(next.profile.fields).toEqual({ ...saved.profile.fields, signature: '' })
+    expect(next.profile.articleOverride).toEqual(saved.profile.articleOverride)
+    expect(next.profile.setupDone).toBe(true)
+  })
+
+  it('deletes the role, company and kind of company with the a/an choice, but not the name', () => {
+    const next = applyReset(saved, only('details'))
+    expect(next.profile.fields).toEqual({ role: '', companyType: '', company: '', signature: 'Alex' })
+    expect(next.profile.articleOverride).toBeNull()
+  })
+
+  it('puts the choices back and asks the first questions again, keeping details and lines', () => {
+    const next = applyReset(saved, only('choices'))
+    expect(next.profile).toEqual({
+      ...DEFAULT_PROFILE,
+      fields: saved.profile.fields,
+      articleOverride: saved.profile.articleOverride,
+    })
+    expect(next.profile.setupDone).toBe(false)
+    expect(next.ownLines).toEqual(saved.ownLines)
+  })
+
+  it('leaves nothing behind when everything is chosen', () => {
+    const everything = Object.fromEntries(RESET_ITEMS.map((item) => [item, true])) as ResetChoice
+    expect(applyReset(saved, everything)).toEqual({
+      profile: DEFAULT_PROFILE,
+      psLines: [],
+      signoffLines: [],
+      ownLines: [],
+    })
+  })
+
+  it('does not change what it was given', () => {
+    const before = JSON.stringify(saved)
+    applyReset(saved, only('name', 'details', 'choices', 'ownLines'))
+    expect(JSON.stringify(saved)).toBe(before)
+  })
+})
+
+describe('resetCounts', () => {
+  it('counts what there is, so empty items can be disabled', () => {
+    expect(resetCounts(saved)).toEqual({ ownLines: 1, signoffLines: 1, psLines: 1, name: 1, details: 4, choices: 1 })
+    expect(resetCounts(applyReset(saved, only('ownLines', 'name', 'details')))).toMatchObject({
+      ownLines: 0,
+      name: 0,
+      details: 0,
+    })
+    expect(
+      resetCounts({ ...saved, profile: { ...saved.profile, fields: { ...saved.profile.fields, signature: '  ' } } })
+        .name,
+    ).toBe(0)
+  })
+})
+
+describe('describeReset', () => {
+  const counts = resetCounts(saved)
+
+  it('says what is about to go', () => {
+    expect(describeReset(only('name'), counts)).toBe('your name')
+    expect(describeReset(only('ownLines', 'name'), counts)).toBe(
+      '1 of your openers, context lines and asks and your name',
+    )
+    expect(describeReset(only('psLines', 'signoffLines', 'name'), counts)).toBe(
+      '1 of your sign-off lines, 1 of your P.S. lines and your name',
+    )
+    expect(describeReset(NO_RESET, counts)).toBe('')
+  })
+})
