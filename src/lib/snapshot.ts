@@ -99,9 +99,14 @@ export function parseSnapshot(text: string): LoadedSnapshot | { error: string } 
   } catch {
     return { error: 'That is not valid JSON. Paste the whole setup, from the first { to the last }.' }
   }
-  if (!isRecord(data) || data.app !== APP) return { error: 'That does not look like a setup copied from this app.' }
-  if (data.version !== VERSION) return { error: 'That setup comes from a different version of the app.' }
-  if (!isRecord(data.profile)) return { error: 'That setup has no details in it.' }
+  if (!isRecord(data) || data.app !== APP)
+    return { error: 'That does not look like a setup copied from this app. Use “Copy setup” and paste all of it here.' }
+  if (data.version !== VERSION)
+    return {
+      error: 'That setup comes from a different version of the app. Reload this page, then copy the setup again.',
+    }
+  if (!isRecord(data.profile))
+    return { error: 'That setup has no details in it. Copy it again and paste all of it here.' }
 
   const ps = readPsLines(data.psLines, 'P.S. line')
   const signoff = readPsLines(data.signoffLines, 'Sign-off line')

@@ -54,7 +54,7 @@ function ChoiceButton({
       aria-current={selected ? 'true' : undefined}
       onClick={onClick}
       className={cn(
-        'hover:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 text-left transition-colors outline-none focus-visible:ring-[3px]',
+        'hover:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-[3px]',
         selected && 'border-primary ring-primary ring-1',
       )}
     >

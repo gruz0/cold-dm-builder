@@ -30,7 +30,7 @@ function SegmentedControl<T extends string>({
         <RadioGroupPrimitive.Item
           key={option.value}
           value={option.value}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground cursor-pointer rounded-md px-3 py-2 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px]"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground cursor-pointer rounded-sm px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-[3px]"
         >
           {option.label}
         </RadioGroupPrimitive.Item>

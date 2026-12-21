@@ -16,7 +16,7 @@ export function ThemeToggle({ theme, onChange }: { theme: Theme; onChange: (them
         <Button
           key={value}
           type="button"
-          variant={theme === value ? 'default' : 'ghost'}
+          variant={theme === value ? 'on' : 'ghost'}
           size="icon-sm"
           aria-label={label}
           aria-pressed={theme === value}

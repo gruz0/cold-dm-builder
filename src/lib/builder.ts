@@ -157,13 +157,25 @@ export interface OwnLine {
   dmOnly?: boolean
 }
 
-// Why a user's own line cannot be used, or null when it can
+// The placeholders a purpose can use in its own lines, as they are typed
+export function placeholdersFor(purpose: Purpose): string[] {
+  return Object.entries(PLACEHOLDER_FIELDS)
+    .filter(([, field]) => purpose.fields.some((spec) => spec.id === field))
+    .map(([name]) => `{${name}}`)
+}
+
+// Why a user's own line cannot be used and what to do about it, or null when it can be used
 export function ownLineProblem(text: string, purpose: Purpose): string | null {
+  const known = placeholdersFor(purpose)
+  const fix =
+    known.length > 0
+      ? `Use ${known.slice(0, -1).join(', ')} or ${known[known.length - 1]} instead, or remove it.`
+      : 'Remove it, because this purpose has no placeholders.'
   for (const name of placeholdersIn(text)) {
     const field = fieldFor(name)
-    if (!field) return `{${name}} is not a placeholder this app knows.`
+    if (!field) return `{${name}} is not a placeholder this app knows. ${fix}`
     if (!purpose.fields.some((spec) => spec.id === field))
-      return `{${name}} needs a field that "${purpose.label}" does not have.`
+      return `{${name}} needs a field that “${purpose.label}” does not have. ${fix}`
   }
   return null
 }

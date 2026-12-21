@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { describeReset, NO_RESET, RESET_ITEMS, type ResetChoice, type ResetItem } from '../lib/reset'
+import { ConfirmPanel } from './confirm-panel'
 import { Button } from './ui/button'
 
 interface DangerZoneProps {
@@ -23,7 +24,8 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
   },
   choices: {
     label: 'My choices',
-    hint: () => 'Purpose, talked before, message type, which parts are on, new lines. The first questions come back.',
+    hint: () =>
+      'Purpose, talked before, message type, which parts are on, line breaks and locks. The first questions come back.',
   },
 }
 
@@ -33,6 +35,7 @@ export function DangerZone({ counts, onDelete }: DangerZoneProps) {
   const [confirming, setConfirming] = useState(false)
   const [deleted, setDeleted] = useState<string | null>(null)
   const result = useRef<HTMLParagraphElement>(null)
+  const deleteButton = useRef<HTMLButtonElement>(null)
 
   const available = RESET_ITEMS.filter((item) => counts[item] > 0)
   const chosen = available.filter((item) => choice[item])
@@ -114,24 +117,29 @@ export function DangerZone({ counts, onDelete }: DangerZoneProps) {
         </fieldset>
 
         {!confirming && (
-          <Button type="button" variant="outline" disabled={chosen.length === 0} onClick={() => setConfirming(true)}>
+          <Button
+            ref={deleteButton}
+            type="button"
+            variant="outline"
+            disabled={chosen.length === 0}
+            onClick={() => setConfirming(true)}
+          >
             <Trash2 />
             Delete selected
           </Button>
         )}
 
         {confirming && (
-          <div role="alert" className="border-destructive/40 space-y-3 rounded-lg border p-3">
-            <p className="text-sm">Delete {describeReset(effective, counts)}? This can’t be undone.</p>
-            <div className="flex gap-2">
-              <Button type="button" variant="destructive" onClick={remove}>
-                Delete
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
-                Keep them
-              </Button>
-            </div>
-          </div>
+          <ConfirmPanel
+            question={`Delete ${describeReset(effective, counts)}? This can’t be undone.`}
+            confirmLabel="Delete selected"
+            cancelLabel="Keep everything"
+            onConfirm={remove}
+            onCancel={() => {
+              setConfirming(false)
+              queueMicrotask(() => deleteButton.current?.focus())
+            }}
+          />
         )}
 
         <p ref={result} tabIndex={-1} role="status" className="text-muted-foreground text-sm outline-none">

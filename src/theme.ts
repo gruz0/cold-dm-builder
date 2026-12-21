@@ -21,6 +21,16 @@ function resolveTheme(theme: Theme): 'light' | 'dark' {
   return window.matchMedia(systemDark).matches ? 'dark' : 'light'
 }
 
+// Without this every colour on the page fades at its own pace when the theme changes
+function withoutTransitions(update: () => void) {
+  const style = document.createElement('style')
+  style.textContent = '*, *::before, *::after { transition: none !important; }'
+  document.head.append(style)
+  update()
+  void document.body.offsetHeight // applies the new colours while transitions are off
+  requestAnimationFrame(() => requestAnimationFrame(() => style.remove()))
+}
+
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(readStoredTheme)
   const [resolvedTheme, setResolvedTheme] = useState(() => resolveTheme(theme))
@@ -28,7 +38,7 @@ export function useTheme() {
   useEffect(() => {
     function apply() {
       const resolved = resolveTheme(theme)
-      document.documentElement.classList.toggle('dark', resolved === 'dark')
+      withoutTransitions(() => document.documentElement.classList.toggle('dark', resolved === 'dark'))
       setResolvedTheme(resolved)
     }
 

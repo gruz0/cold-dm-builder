@@ -36,7 +36,8 @@ export function LinePicker({ label, pool, pickedKey, isRequest, lengthIf, onPick
           Click a line to use it. Picking one locks this part, so shuffling leaves it alone until you unlock it.
         </p>
       </div>
-      <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
+      {/* The padding leaves room for the rings, which the scrolling edge would cut off */}
+      <ul className="-mx-1 max-h-72 space-y-2 overflow-y-auto p-1">
         {pool.candidates.map((candidate) => {
           const picked = candidate.key === pickedKey
           const length = isRequest ? lengthIf(candidate.key) : 0
@@ -48,7 +49,7 @@ export function LinePicker({ label, pool, pickedKey, isRequest, lengthIf, onPick
                 aria-pressed={picked}
                 onClick={() => onPick(candidate.key)}
                 className={cn(
-                  'bg-background hover:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-2 text-left text-sm transition-colors outline-none focus-visible:ring-[3px]',
+                  'bg-background hover:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-2 text-left text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-[3px]',
                   picked && 'border-primary ring-primary ring-1',
                 )}
               >
@@ -120,6 +121,7 @@ export function PartPanel({
   onEdit,
   onToggleDmOnly,
   onRemove,
+  onRestore,
 }: PartPanelProps) {
   const label = PART_LABELS[part].toLowerCase()
 
@@ -151,6 +153,7 @@ export function PartPanel({
           onEdit={onEdit}
           onToggleDmOnly={onToggleDmOnly}
           onRemove={onRemove}
+          onRestore={onRestore}
         />
       </div>
     </div>

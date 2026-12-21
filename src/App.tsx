@@ -17,7 +17,8 @@ export default function App() {
             <h1 className="text-2xl font-bold text-balance md:text-3xl lg:text-4xl">Cold DM Builder</h1>
             <p className="text-muted-foreground mx-auto max-w-2xl text-base text-pretty lg:text-lg">
               Short LinkedIn messages and connection requests, put together from lines a person wrote, not an AI. Pick
-              what the message is for, shuffle until it sounds like you, and copy it. Nothing leaves your browser.
+              what the message is for, shuffle until it sounds like you, and copy it. Nothing you type leaves your
+              browser.
             </p>
           </header>
 

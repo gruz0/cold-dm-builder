@@ -65,6 +65,14 @@ interface MessageCardProps {
   className?: string
 }
 
+// The row buttons are icons, and a title never shows on a touch screen. Screen readers hear each button's own name.
+const ICON_KEY = [
+  { icon: CornerDownLeft, text: 'Empty line before' },
+  { icon: Shuffle, text: 'Another line' },
+  { icon: LockOpen, text: 'Keep when shuffling' },
+  { icon: Settings, text: 'Choose or write' },
+]
+
 export function MessageCard({
   message,
   openerOn,
@@ -110,7 +118,9 @@ export function MessageCard({
         {/* In the heading, so a longer or shorter message never moves these buttons */}
         <div className="flex items-center justify-between gap-4">
           <CardTitle>
-            <h2 className="text-lg">Your message</h2>
+            <h2 id="your-message" tabIndex={-1} className="scroll-mt-10 text-lg outline-none">
+              Your message
+            </h2>
           </CardTitle>
           <div className="flex gap-2">
             <Button type="button" variant="outline" size="sm" onClick={onShuffleAll}>
@@ -127,7 +137,7 @@ export function MessageCard({
       </CardHeader>
       {/* Two columns: the text on one side, the controls on the other. A longer or shorter line only changes the
           text side, so no button moves under the pointer. */}
-      <CardContent className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
+      <CardContent className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
         <div className="space-y-4 lg:sticky lg:top-6">
           {/* Where the message is going decides the limit, so the choice sits beside the count. Above the text, so a
               longer or shorter message never moves it. */}
@@ -151,7 +161,7 @@ export function MessageCard({
               value={format}
               options={FORMATS}
               onValueChange={onFormatChange}
-              className="grid-cols-2 [&>button]:py-1.5 [&>button]:whitespace-nowrap"
+              className="w-full grid-cols-1 min-[23.4375rem]:w-auto min-[23.4375rem]:grid-cols-2 [&>button]:py-1.5 [&>button]:whitespace-nowrap"
             />
           </div>
 
@@ -174,7 +184,7 @@ export function MessageCard({
                     onClick={() => focusField(field)}
                     className={cn(
                       noteClass,
-                      'hover:text-foreground hover:border-foreground/60 focus-visible:ring-ring cursor-pointer text-left whitespace-normal outline-none focus-visible:ring-[3px]',
+                      'hover:text-foreground hover:border-foreground/60 focus-visible:ring-ring cursor-pointer text-left whitespace-normal focus-visible:outline-hidden focus-visible:ring-[3px]',
                     )}
                   >
                     {segment.text}
@@ -203,6 +213,15 @@ export function MessageCard({
         </div>
 
         <div className="space-y-4">
+          <ul aria-hidden className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            {ICON_KEY.map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-1.5">
+                <Icon className="size-3.5 shrink-0" />
+                {text}
+              </li>
+            ))}
+          </ul>
+
           <ul className="space-y-2">
             {ROWS.map((part) => {
               const label = PART_LABELS[part]
@@ -211,7 +230,7 @@ export function MessageCard({
               const switchable = part !== 'context' && part !== 'ask'
               const on = part === 'opener' ? openerOn : part === 'signoff' ? signoffOn : psOn
               const live = !switchable || on
-              // With no opener, the context always starts on a new line under the greeting
+              // With no opener, the context always starts on a new line under the greeting, so there is nothing to choose
               const forcedBreak = part === 'context' && !openerOn
               return (
                 <li key={part} className="space-y-2">
@@ -233,20 +252,15 @@ export function MessageCard({
                       <span className={cn(!live && 'text-muted-foreground')}>{label}</span>
                       {!live && <span className="text-muted-foreground text-xs font-normal">Off</span>}
                     </span>
-                    {!isBreakable(part) && <span aria-hidden className="size-8 shrink-0" />}
-                    {isBreakable(part) && live && (
+                    {(!isBreakable(part) || forcedBreak) && <span aria-hidden className="size-8 shrink-0" />}
+                    {isBreakable(part) && live && !forcedBreak && (
                       <Button
                         type="button"
-                        variant={breaks[part] || forcedBreak ? 'default' : 'outline'}
+                        variant={breaks[part] ? 'on' : 'outline'}
                         size="icon-sm"
-                        aria-pressed={breaks[part] || forcedBreak}
+                        aria-pressed={breaks[part]}
                         aria-label={`New line before ${label}`}
-                        disabled={forcedBreak}
-                        title={
-                          forcedBreak
-                            ? 'Already on its own line, because there is no opener'
-                            : `Leave an empty line before ${label}`
-                        }
+                        title={`Leave an empty line before ${label}`}
                         onClick={() => onToggleBreak(part)}
                       >
                         <CornerDownLeft />
@@ -267,7 +281,7 @@ export function MessageCard({
                         </Button>
                         <Button
                           type="button"
-                          variant={locks[part] ? 'default' : 'outline'}
+                          variant={locks[part] ? 'on' : 'outline'}
                           size="icon-sm"
                           disabled={!filled[part]}
                           aria-pressed={locks[part]}
@@ -281,7 +295,7 @@ export function MessageCard({
                     )}
                     <Button
                       type="button"
-                      variant={expanded ? 'default' : 'outline'}
+                      variant={expanded ? 'on' : 'outline'}
                       size="icon-sm"
                       aria-expanded={expanded}
                       aria-controls={`${panelId}-${part}`}

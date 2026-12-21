@@ -80,7 +80,7 @@ const LABELS: Record<ResetItem, (count: number) => string> = {
   psLines: (count) => `${count} of your P.S. lines`,
   name: () => 'your name',
   details: () => 'your role, company and kind of company',
-  choices: () => 'your choices (purpose, message type and which parts are on)',
+  choices: () => 'your choices (purpose, talked before, message type, which parts are on, line breaks and locks)',
 }
 
 // "your name and your role, company and kind of company", for the question before deleting
