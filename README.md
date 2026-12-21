@@ -1,0 +1,53 @@
+# Cold DM Builder
+
+Short LinkedIn messages and connection requests, put together from lines a person wrote, not an AI. Pick what the message is for, whether you've talked before, and fill in your details once. Then shuffle until it sounds like you, and copy it.
+
+[Open the builder](https://gruz0.github.io/cold-dm-builder/) · [View the source](https://github.com/gruz0/cold-dm-builder)
+
+![Cold DM Builder showing a short LinkedIn message, with controls to shuffle, lock and choose each part](public/og-image.png)
+
+## Why it exists
+
+While job hunting I wrote short messages to founders, CEOs and CTOs, including people already in my connections whom I had never talked to, or hadn't talked to in years. After many rounds of rewriting, what worked was:
+
+- three sentences at most: an opener, one line of context and one ask, then a sign-off and an optional P.S.
+- a plain ask, not clever wording
+- an opener that matches the relationship: "it's been a while" is wrong for a stranger, and "we've never spoken" is wrong for an old colleague
+- variety, because the same text sent to 30 people gets recognised as a template
+
+Most "LinkedIn message generators" are AI wrappers, and their output reads like AI. This one picks from lines written by hand and lets you mix them. The lines are in [`src/content.ts`](src/content.ts).
+
+## What it does
+
+- Three purposes: looking for a role, hiring, and reconnecting. A first visit asks one question at a time (your name, purpose, the recipient's name, talked before, your details) and then shows the builder. Reconnecting skips "talked before" and the details, since it only needs your name. A name entered first greets you in the next question ("Alex, what do you want to do?") and goes under your sign-off. After that, the card is headed by the purpose, and the pencil next to it asks the first question again
+- Never talked or talked before, which decides which openers can be picked (reconnecting always means talked before)
+- Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to LinkedIn's 300 characters, counted live including the name, the P.S. and the sign-off. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out
+- Shuffle one part (opener, context, ask, sign-off, P.S.) or all of them, and lock a part to keep it. The row buttons are icons, with a key above the rows: the arrow leaves an empty line before the opener, context or ask, if the message reads better broken up, the crossed arrows shuffle that part, and the padlock locks it
+- The opener, sign-off and P.S. each have an on/off switch at the top of their gear panel (a part that is off is dimmed and marked "Off" in its row). The opener can be switched off for a shorter message. The greeting then stands on its own line ("Hi Sarah," and an empty line), because the context and ask start with a capital letter
+- `a` or `an` guessed from the role, with a button to fix it (for "a UX designer" or "an MBA intern")
+- A sign-off row between the ask and the P.S., with a few closings ("Best regards,", "Best,", "Thanks," and more) and your own, picked, shuffled and locked like the other parts. Your name goes on the line under it. Without a name, the preview shows a note instead of a lone closing, and nothing of it is copied. Switch the sign-off off to leave just the name
+- Your own P.S. lines, under the P.S. row's gear, where you can also write, edit and delete them. Click one to use it, like the other parts. The app ships none, because a fun fact only works if it's yours
+- A gear next to each of opener, context and ask (and P.S.) opens every line you can use, built-in and your own, so you can click one instead of shuffling (picking locks that part). Lines that need a detail you haven't entered, or that are for direct messages only, are listed greyed out with the reason
+- Your own openers, context lines and asks, for each purpose, written in the same gear panel. They're picked together with the built-in ones, and can use placeholders like `{a:role}` for your details. An opener can be marked "direct messages only" if it assumes you're already connected. Deleting one of your own lines (or a sign-off or P.S. line) can be undone until you delete another or close the panel. The built-in lines can't be edited, because they live in the source
+- The "Danger zone" at the bottom, closed until you open it, deletes what you tick, after one confirmation: your own openers, context lines and asks, sign-off lines, P.S. lines, your name, your role and company details, or your choices (purpose, talked before, message type, which parts are on, line breaks and locks), which also brings the first questions back. "Everything" is a full reset. Items with nothing saved are greyed out.
+- Copy puts the plain text on the clipboard
+- "Reporting a problem?" at the bottom copies your whole setup (details, P.S. and sign-off lines, own lines, current picks and locks, and a diagnosis of why each own line is or isn't used) as JSON, and loads one back after asking once, because it replaces what is saved, so a problem can be reproduced. The recipient's name is left out
+
+## Data and privacy
+
+Everything runs in the browser. There is no backend, no account and no AI. Your details, P.S. lines and sign-off lines are kept in your browser's `localStorage` on your device only, and the recipient's name is never saved. The app works with storage blocked, it just doesn't remember.
+
+The app uses cookie-free Umami analytics on its production host for page visits and two fixed actions (a message shown, a message copied). Nothing you type is part of them.
+
+This is an independent project, not affiliated with LinkedIn. It makes no promises about replies.
+
+## Run locally
+
+```bash
+bun install
+bun run dev
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for project scripts, how to change the lines, and deployment notes.
