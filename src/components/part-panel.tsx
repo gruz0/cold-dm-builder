@@ -11,6 +11,7 @@ import {
   type Pool,
   placeholdersIn,
 } from '../lib/builder'
+import { keepInPlace } from '../lib/scroll'
 import type { LineUse } from '../lib/sent'
 import { cn } from '../lib/utils'
 import { goToField, LineField } from './line-field'
@@ -229,7 +230,7 @@ function LineRow({
           <button
             type="button"
             aria-pressed={picked}
-            onClick={() => onPick(candidate.key)}
+            onClick={(event) => keepInPlace(event.currentTarget, () => onPick(candidate.key))}
             className="hover:bg-accent focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer items-start justify-between gap-3 p-2 text-left text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-[3px]"
           >
             <span className="min-w-0 space-y-1">

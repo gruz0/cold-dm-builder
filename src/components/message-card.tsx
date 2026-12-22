@@ -12,6 +12,7 @@ import {
   PREMIUM_REQUEST_LIMIT,
   REQUEST_LIMIT,
 } from '../lib/builder'
+import { keepInPlace } from '../lib/scroll'
 import { cn } from '../lib/utils'
 import { focusField } from './setup-fields'
 import { Button } from './ui/button'
@@ -229,7 +230,8 @@ export function MessageCard({
         </div>
       </CardHeader>
       {/* Two columns: the text on one side, the controls on the other. A longer or shorter line only changes the
-          text side, so no button moves under the pointer. */}
+          text side, so no button moves under the pointer. In one column the rows are below the text, and keepInPlace does
+          the same for shuffling and choosing a line. */}
       <CardContent className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
         <div className="space-y-4 lg:sticky lg:top-6">
           {/* Where the message is going decides the limit, so the choice sits beside the count. Above the text, so a
@@ -403,7 +405,7 @@ export function MessageCard({
                           disabled={!filled[part] || locks[part]}
                           aria-label={`Shuffle ${label}`}
                           title={`Pick another ${inSentence}`}
-                          onClick={() => onShuffle(part)}
+                          onClick={(event) => keepInPlace(event.currentTarget, () => onShuffle(part))}
                         >
                           <Shuffle />
                         </Button>
