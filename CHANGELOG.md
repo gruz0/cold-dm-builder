@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.8.0](https://github.com/gruz0/cold-dm-builder/compare/v1.7.0...v1.8.0) (2026-12-22)
+
+
+### Features
+
+* hide built-in lines ([#30](https://github.com/gruz0/cold-dm-builder/issues/30)) ([4e118e3](https://github.com/gruz0/cold-dm-builder/commit/4e118e3d8953bc28ea4943d75f7c5d5943c045c0))
+* simplify the builder and correct the connection request limit ([#33](https://github.com/gruz0/cold-dm-builder/issues/33)) ([b59dc91](https://github.com/gruz0/cold-dm-builder/commit/b59dc91eac5b084d24e3e190be38e47fb86fcf54))
+
+
+### Bug Fixes
+
+* leave out own lines that repeat another line ([#32](https://github.com/gruz0/cold-dm-builder/issues/32)) ([29108f6](https://github.com/gruz0/cold-dm-builder/commit/29108f65b72e1f4f1dde9b9355a8e08d6fe48c07))
+
 ## [1.7.0](https://github.com/gruz0/cold-dm-builder/compare/v1.6.0...v1.7.0) (2026-12-22)
 
 
