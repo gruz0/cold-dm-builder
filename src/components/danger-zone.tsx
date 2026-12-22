@@ -25,7 +25,7 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
     label: 'Your copied messages',
     hint: (count) =>
       count
-        ? `${count} saved, with the lines used (even ones you’ve deleted since) and any replies you marked. “Copy setup” leaves these out.`
+        ? `${count} saved, with the lines used (even ones you’ve deleted since) and any replies you marked. “Save as a file” keeps them, “Copy setup” doesn’t.`
         : 'None yet',
   },
   name: { label: 'Your name', hint: (count) => (count ? 'The name under your sign-off' : 'Not entered') },
@@ -85,7 +85,7 @@ export function DangerZone({ counts, onDelete }: DangerZoneProps) {
           Danger zone: delete what is saved here
         </h3>
         <p className="text-muted-foreground max-w-md text-sm">
-          Choose what to delete from this browser. It can’t be undone. To keep a copy first, use “Copy setup”.
+          Choose what to delete from this browser. It can’t be undone. To keep a copy first, use “Save as a file”.
         </p>
       </div>
 

@@ -61,6 +61,7 @@ import {
   unlockedParts,
 } from '../lib/builder'
 import { copyText } from '../lib/clipboard'
+import { downloadText } from '../lib/download'
 import { applyExample, type Example, matchesExample, pickExample, showExampleLines } from '../lib/example'
 import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
@@ -70,8 +71,8 @@ import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { articleOverrideFor, fieldsFor, withDetail, withOtherArticle } from '../lib/role'
 import { scrollToShow } from '../lib/scroll'
-import { linesIn, lineUse, recentMixes, type SentMessage, writtenLine } from '../lib/sent'
-import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
+import { linesIn, lineUse, localDate, mergeSent, recentMixes, type SentMessage, writtenLine } from '../lib/sent'
+import { createSetup, createSetupFile, createSnapshot, parseSnapshot, type SetupSource } from '../lib/snapshot'
 import { firstStep, nextStep, previousStep, type Step, stepAfterExample } from '../lib/steps'
 import {
   loadHiddenLines,
@@ -776,17 +777,31 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     return setupPrompt(createSetup({ profile, psLines, signoffLines, ownLines, hiddenLines, selection }))
   }
 
-  // Replaces the saved details and lines with a pasted setup. Picks that no longer exist are picked again.
-  function loadSnapshot(text: string): LoadResult {
-    const parsed = parseSnapshot(text)
+  // Returns the name of the file, to look for it by
+  function saveFile(): string {
+    const name = `cold-dm-builder-${localDate(new Date())}.json`
+    const setup = { profile, psLines, signoffLines, ownLines, hiddenLines, selection }
+    downloadText(name, createSetupFile(setup, sent.messages), 'application/json')
+    return name
+  }
+
+  // Replaces the saved details and lines with a setup. Picks that no longer exist are picked again. Copied messages are
+  // added to the ones here, because they are a record and not a choice.
+  function loadSnapshot(text: string, source: SetupSource): LoadResult {
+    const parsed = parseSnapshot(text, source)
     if ('error' in parsed) return { error: parsed.error }
-    const { issues, ...loaded } = parsed
+    const { issues, copiedMessages, ...loaded } = parsed
+    const here = new Set(sent.messages.map(({ id }) => id))
+    const sentMessages = mergeSent(sent.messages, copiedMessages)
+    // Another tab may have copied more since
+    if (copiedMessages.length > 0) sent.update((current) => mergeSent(current, copiedMessages))
     // A loaded setup is a finished one
     const profile = { ...loaded.profile, setupDone: true }
     // The panel it was pasted into says how it went
     const next: State = {
       ...state,
       ...loaded,
+      sentMessages,
       profile,
       history: [],
       step: null,
@@ -797,7 +812,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     setLinesVersion(linesVersion + 1)
     setDrafts({})
     setState(withAllowedLines(next, loaded.selection))
-    return { issues }
+    return { issues, added: sentMessages.filter(({ id }) => !here.has(id)).length }
   }
 
   // Deletes what the Danger zone was asked to. Choosing "choices" starts the first questions again.
@@ -1131,6 +1146,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       <SavedSetup
         getSnapshot={snapshot}
         getPrompt={prompt}
+        onSaveFile={saveFile}
         onLoad={loadSnapshot}
         link={linkTo(window.location.origin + import.meta.env.BASE_URL, purpose, profile.relationship, settings.format)}
         counts={resetCounts({

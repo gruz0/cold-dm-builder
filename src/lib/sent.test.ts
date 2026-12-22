@@ -6,6 +6,7 @@ import {
   lineUse,
   localDate,
   MAX_SENT,
+  mergeSent,
   recentMixes,
   recordSent,
   type SentMessage,
@@ -192,6 +193,48 @@ describe('recentMixes', () => {
     expect(mixes).toHaveLength(10)
     expect(mixes.every(({ opener }) => opener === 'hello there.')).toBe(true)
     expect(recentMixes(list, 'intro', pools, userLines)).toEqual([])
+  })
+})
+
+describe('mergeSent', () => {
+  const ids = (list: SentMessage[]) => list.map(({ id }) => id)
+
+  it('restores everything into an empty list, in the same order', () => {
+    const saved = [message('b'), message('a'), message('c')]
+    expect(mergeSent([], saved)).toEqual(saved)
+  })
+
+  it('changes nothing when the file has nothing new', () => {
+    const list = [message('a'), message('b', { replied: true })]
+    expect(mergeSent(list, list)).toEqual(list)
+    expect(mergeSent(list, [])).toEqual(list)
+  })
+
+  it('puts them in order of date, with the ones from here last on the same day', () => {
+    const list = [message('here-1', { date: '2026-12-20' }), message('here-2', { date: '2026-12-22' })]
+    const loaded = [message('file-1', { date: '2026-12-21' }), message('file-2', { date: '2026-12-22' })]
+    expect(ids(mergeSent(list, loaded))).toEqual(['here-1', 'file-1', 'file-2', 'here-2'])
+  })
+
+  it('keeps a reply marked in either place', () => {
+    const marked = (id: string, replied: boolean) => message(id, { replied })
+    const merged = mergeSent([marked('a', true), marked('b', false)], [marked('a', false), marked('b', true)])
+    expect(merged.map(({ replied }) => replied)).toEqual([true, true])
+  })
+
+  it('keeps the message that got the reply, or else the one from here', () => {
+    const here = message('a', { lines: { ask: 'Here?' } })
+    const file = message('a', { lines: { ask: 'In the file?' } })
+    expect(mergeSent([here], [file])).toEqual([here])
+    expect(mergeSent([here], [{ ...file, replied: true }])).toEqual([{ ...file, replied: true }])
+  })
+
+  it('drops the oldest over the limit', () => {
+    const list = Array.from({ length: MAX_SENT }, (_, index) => message(`here-${index}`))
+    const merged = mergeSent(list, [message('old', { date: '2026-01-01' }), message('new', { date: '2026-12-23' })])
+    expect(merged).toHaveLength(MAX_SENT)
+    expect(ids(merged)).not.toContain('old')
+    expect(merged.at(-1)?.id).toBe('new')
   })
 })
 

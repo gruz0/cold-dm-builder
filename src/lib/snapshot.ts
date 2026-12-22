@@ -12,6 +12,7 @@ import {
   type Selection,
   type Settings,
 } from './builder'
+import type { SentMessage } from './sent'
 import {
   type LoadIssue,
   type Profile,
@@ -20,6 +21,7 @@ import {
   readOwnLines,
   readProfileIssues,
   readPsLines,
+  readSent,
   readSignoffLines,
 } from './storage'
 
@@ -52,6 +54,12 @@ function loadable({ profile, psLines, signoffLines, ownLines, hiddenLines, selec
 // The setup without the diagnosis, to hand to an AI that is asked to add to it
 export function createSetup(state: SnapshotState): string {
   return JSON.stringify(loadable(state), null, 2)
+}
+
+// The setup to keep as a file. It has the copied messages too, which are left out of the copies above because those go to
+// an AI or into a bug report.
+export function createSetupFile(state: SnapshotState, copiedMessages: SentMessage[]): string {
+  return JSON.stringify({ ...loadable(state), copiedMessages }, null, 2)
 }
 
 // Shows which of the unsaved fields were filled in, without saying what with
@@ -111,6 +119,8 @@ function parseSelection(value: unknown): Selection {
 
 // What a load left out or kept with a problem, so it can be shown and sent back to whoever wrote the setup
 export interface LoadedSnapshot extends SnapshotState {
+  // Only a saved file has them
+  copiedMessages: SentMessage[]
   issues: LoadIssue[]
 }
 
@@ -129,26 +139,57 @@ function notAList(name: string, value: unknown): LoadIssue[] {
     : [{ what: name, why: 'it must be a list, so all of it was ignored', skipped: true }]
 }
 
-export function parseSnapshot(text: string): LoadedSnapshot | { error: string } {
+// Copied messages that cannot be read. Nobody writes them by hand, so how many says enough.
+function lostMessages(saved: unknown, read: SentMessage[]): LoadIssue[] {
+  const lost = Array.isArray(saved) ? saved.length - read.length : 0
+  if (lost === 0) return []
+  return [
+    {
+      what: `${lost} copied ${lost === 1 ? 'message' : 'messages'}`,
+      why: 'incomplete, repeated or not known to this app',
+      skipped: true,
+    },
+  ]
+}
+
+// Where a setup came from decides what to do about a problem with it
+export type SetupSource = 'paste' | 'file'
+
+const ERRORS: Record<'json' | 'app' | 'version' | 'profile', Record<SetupSource, string>> = {
+  json: {
+    paste: 'That is not valid JSON. Paste the whole setup, from the first { to the last }.',
+    file: 'That file is not a setup saved from this app, or it is damaged. Choose another one.',
+  },
+  app: {
+    paste: 'That does not look like a setup copied from this app. Use “Copy setup” and paste all of it here.',
+    file: 'That file is not a setup saved from this app. Choose one that you saved with “Save as a file”.',
+  },
+  version: {
+    paste: 'That setup comes from a different version of the app. Reload this page, then copy the setup again.',
+    file: 'That file comes from a different version of the app. Reload this page, then choose it again.',
+  },
+  profile: {
+    paste: 'That setup has no details in it. Copy it again and paste all of it here.',
+    file: 'The setup in that file has no details in it. Choose another one.',
+  },
+}
+
+export function parseSnapshot(text: string, source: SetupSource = 'paste'): LoadedSnapshot | { error: string } {
   let data: unknown
   try {
     data = JSON.parse(unfence(text))
   } catch {
-    return { error: 'That is not valid JSON. Paste the whole setup, from the first { to the last }.' }
+    return { error: ERRORS.json[source] }
   }
-  if (!isRecord(data) || data.app !== APP)
-    return { error: 'That does not look like a setup copied from this app. Use “Copy setup” and paste all of it here.' }
-  if (data.version !== VERSION)
-    return {
-      error: 'That setup comes from a different version of the app. Reload this page, then copy the setup again.',
-    }
-  if (!isRecord(data.profile))
-    return { error: 'That setup has no details in it. Copy it again and paste all of it here.' }
+  if (!isRecord(data) || data.app !== APP) return { error: ERRORS.app[source] }
+  if (data.version !== VERSION) return { error: ERRORS.version[source] }
+  if (!isRecord(data.profile)) return { error: ERRORS.profile[source] }
 
   const ps = readPsLines(data.psLines, 'P.S. line')
   const hidden = readHiddenLines(data.hiddenLines)
   const signoff = readSignoffLines(data.signoffLines, hidden.lines)
   const own = readOwnLines(data.ownLines, hidden.lines)
+  const copiedMessages = readSent(data.copiedMessages)
 
   const profile = parseProfile(JSON.stringify(data.profile))
 
@@ -159,6 +200,7 @@ export function parseSnapshot(text: string): LoadedSnapshot | { error: string } 
     ownLines: own.lines,
     hiddenLines: hidden.lines,
     selection: parseSelection(data.selection),
+    copiedMessages,
     issues: [
       ...readProfileIssues(data.profile, profile),
       ...notAList('ownLines', data.ownLines),
@@ -169,6 +211,8 @@ export function parseSnapshot(text: string): LoadedSnapshot | { error: string } 
       ...ps.issues,
       ...notAList('hiddenLines', data.hiddenLines),
       ...hidden.issues,
+      ...notAList('copiedMessages', data.copiedMessages),
+      ...lostMessages(data.copiedMessages, copiedMessages),
     ],
   }
 }

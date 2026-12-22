@@ -22,7 +22,7 @@ const PS_KEY = 'cold-dm-builder:ps'
 const SIGNOFFS_KEY = 'cold-dm-builder:signoffs'
 const LINES_KEY = 'cold-dm-builder:lines'
 const HIDDEN_KEY = 'cold-dm-builder:hidden'
-// Not part of the setup that people copy, because it goes to an AI or into a bug report
+// Not part of the setup that people copy, because it goes to an AI or into a bug report. The setup saved as a file has it.
 const SENT_KEY = 'cold-dm-builder:copied'
 // Not part of the profile, which goes into the setup that people copy
 const SHARE_KEY = 'cold-dm-builder:share-asked'
@@ -379,8 +379,7 @@ export function parseHiddenLines(raw: string | null): string[] {
 const SENT_PARTS = ['opener', 'context', 'ask', 'signoff', 'ps'] as const
 
 // The messages that were copied. One that does not make sense is dropped.
-export function parseSent(raw: string | null): SentMessage[] {
-  const saved = parseJson(raw)
+export function readSent(saved: unknown): SentMessage[] {
   if (!Array.isArray(saved)) return []
   const ids = new Set<string>()
   return saved.flatMap((item): SentMessage[] => {
@@ -404,6 +403,10 @@ export function parseSent(raw: string | null): SentMessage[] {
       },
     ]
   })
+}
+
+export function parseSent(raw: string | null): SentMessage[] {
+  return readSent(parseJson(raw))
 }
 
 // Storage can throw in private windows or when site data is blocked. The app works without it, it just forgets.
