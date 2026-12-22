@@ -213,9 +213,9 @@ export const PURPOSES: Purpose[] = [
   {
     id: 'reconnect',
     label: 'Reconnecting',
-    description: 'No ask, only restarting the conversation with someone you have talked to.',
+    description: 'No favour, only restarting the conversation with someone you have talked to.',
     fields: [signature],
-    // No ask, only restarting the conversation, so it can only be for someone you have talked to
+    // No favour, only restarting the conversation, so it can only be for someone you have talked to
     relationship: 'known',
     openers: {
       new: [],

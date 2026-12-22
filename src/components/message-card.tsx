@@ -210,7 +210,7 @@ export function MessageCard({
               const active = activePart === segment.part
               const field = segment.field
               const noteClass = cn(
-                'text-muted-foreground border border-dashed px-1 font-sans text-sm italic',
+                'text-muted-foreground border border-dashed px-1 font-sans text-sm',
                 active && 'border-foreground/60',
               )
               if (segment.kind === 'note' && field) {

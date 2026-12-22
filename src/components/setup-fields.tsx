@@ -25,6 +25,7 @@ export function RecipientField({ value, onChange }: { value: string; onChange: (
       <Label htmlFor="recipient">Recipient’s first name (optional)</Label>
       <Input
         id="recipient"
+        name="recipient"
         value={value}
         placeholder="Sarah"
         autoComplete="off"
@@ -87,6 +88,7 @@ export function DetailsFields({ profile, fields, purpose, onFieldChange, onToggl
               )}
               <Input
                 id={id}
+                name={id}
                 value={fields[field.id]}
                 placeholder={field.placeholder}
                 autoComplete={AUTOCOMPLETE[field.id] ?? 'off'}

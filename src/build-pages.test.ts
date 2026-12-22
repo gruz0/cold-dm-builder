@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import template from '../index.html?raw'
 import { renderAt, renderFiles } from './build-pages'
-import { HOME, PAGES } from './pages'
+import { HOME, PAGES, pageLines } from './pages'
 
 const BASE = '/cold-dm-builder/'
 const SITE = 'https://gruz0.github.io/cold-dm-builder/'
@@ -36,6 +36,21 @@ describe('the built pages', () => {
       expect(html.match(/Hi Sarah,/g)).toHaveLength(2)
       for (const { slug } of PAGES) expect(html).toContain(`href="${BASE}${slug}/"`)
     }
+  })
+
+  it('lists every line of the purpose in the HTML', () => {
+    for (const page of PAGES) {
+      const html = files[`${page.slug}/index.html`]
+      const list = html.slice(
+        html.indexOf('id="all-lines"'),
+        html.indexOf('</section>', html.indexOf('id="all-lines"')),
+      )
+      const count = pageLines(page).reduce((total, { lines }) => total + lines.length, 0)
+      expect(list.match(/<li/g), page.slug).toHaveLength(count)
+      // It leads back to the question, which cannot be used before the app starts
+      expect(list).toMatch(/<div inert=""><button[^>]*>.*Write my message<\/button>/)
+    }
+    expect(files['index.html']).not.toContain('id="all-lines"')
   })
 
   it('keeps the home page as it is in index.html, with its heading and one example in the body', () => {

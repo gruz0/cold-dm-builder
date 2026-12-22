@@ -1,5 +1,6 @@
-import type { PurposeId } from './content'
-import { type Example, type ExampleLines, makeExample } from './lib/example'
+import { type Line, PURPOSES, type PurposeId, RELATIONSHIPS, type Relationship } from './content'
+import { fillLine, guessArticle } from './lib/builder'
+import { type Example, type ExampleLines, exampleFields, makeExample } from './lib/example'
 
 // Each purpose has an address of its own, with its own title and preview image: /cold-dm-builder/hiring/
 // The build writes them (see scripts/purpose-pages.ts), and the app reads the address to know where it is.
@@ -221,4 +222,32 @@ export function pageAt(pathname: string, base: string): PurposePage | null {
 
 export function pageExamples(page: PurposePage): Example[] {
   return page.examples.map((lines) => makeExample(page.purposeId, lines))
+}
+
+export interface LineGroup {
+  title: string
+  // Filled in with the same made-up details as the examples
+  lines: { text: string; note: string | null }[]
+}
+
+function onlyFor(relationship: Relationship): string {
+  return `${RELATIONSHIPS.find(({ value }) => value === relationship)?.label} only`
+}
+
+// Every built-in line of the page's purpose, to read before answering anything
+export function pageLines(page: PurposePage): LineGroup[] {
+  const purpose = PURPOSES.find(({ id }) => id === page.purposeId) ?? PURPOSES[0]
+  const fields = exampleFields(purpose)
+  const group = (title: string, lines: Line[]): LineGroup => ({
+    title,
+    lines: lines.map(({ text, only, dmOnly }) => ({
+      text: fillLine(text, fields, guessArticle(fields.role)) ?? text,
+      // A purpose for direct messages only has nothing to tell apart
+      note: only ? onlyFor(only) : dmOnly && purpose.format !== 'dm' ? 'Direct messages only' : null,
+    })),
+  })
+  const openers = purpose.relationship
+    ? [group('Openers', purpose.openers[purpose.relationship])]
+    : RELATIONSHIPS.map(({ value, label }) => group(`Openers: ${label.toLowerCase()}`, purpose.openers[value]))
+  return [...openers, group('Context lines', purpose.context), group('Asks', purpose.ask)]
 }

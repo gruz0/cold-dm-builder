@@ -15,8 +15,9 @@ const buttonVariants = cva(
         default: `border border-primary bg-primary text-primary-foreground hover:bg-primary/90 ${SOLID_FOCUS}`,
         destructive: `border border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90 ${SOLID_FOCUS}`,
         outline: 'border bg-transparent hover:bg-accent',
-        // A toggle that is on. The solid fill is kept for the main action.
-        on: 'border border-primary bg-transparent text-primary inset-ring-1 inset-ring-primary hover:bg-accent',
+        // A toggle that is on. The solid fill is kept for the main action. The thicker line is a border, not a ring,
+        // because high-contrast (forced colours) mode removes rings.
+        on: 'border-2 border-primary bg-transparent text-primary hover:bg-accent',
         ghost: 'hover:bg-accent',
       },
       size: {

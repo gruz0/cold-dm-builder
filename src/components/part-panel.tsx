@@ -29,7 +29,7 @@ export function LinePicker({ label, pool, pickedKey, isRequest, lengthIf, onPick
   return (
     <section aria-labelledby={`${id}-pick`} className="space-y-2">
       <div>
-        <h3 id={`${id}-pick`} className="text-sm font-medium">
+        <h3 id={`${id}-pick`} className="text-base font-semibold">
           Choose the {label}
         </h3>
         <p className="text-muted-foreground text-sm">

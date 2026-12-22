@@ -2,6 +2,7 @@ import { GuidedStep } from './components/guided-step'
 import { ExampleCard, HOME_COLUMNS } from './components/home-example'
 import { PageExamples } from './components/page-examples'
 import { PageHeader } from './components/page-header'
+import { PageLines } from './components/page-lines'
 import { PurposeLinks } from './components/purpose-links'
 import { EMPTY_MESSAGE_FIELDS, PURPOSES } from './content'
 import { FIRST_EXAMPLE } from './lib/example'
@@ -56,6 +57,7 @@ export function StaticPage({ page, base }: { page: PurposePage | null; base: str
             <div className="space-y-8 [.set-up_&]:hidden">
               <FirstQuestion page={page} />
               <PageExamples page={page} used={null} onUse={null} />
+              <PageLines page={page} onStart={null} />
             </div>
           ) : (
             <div className={cn(HOME_COLUMNS, '[.from-link_&]:hidden [.set-up_&]:hidden')}>

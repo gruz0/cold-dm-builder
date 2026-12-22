@@ -70,11 +70,12 @@ import type { PurposePage } from '../pages'
 import { AiSetup } from './ai-setup'
 import { BatchCard, type BatchNotice } from './batch-card'
 import { DangerZone } from './danger-zone'
-import { GuidedStep } from './guided-step'
+import { focusQuestion, GuidedStep } from './guided-step'
 import { HOME_COLUMNS, HomeExample } from './home-example'
 import { MessageCard } from './message-card'
 import type { OwnLinesHandlers } from './own-lines-editor'
 import { PageExamples } from './page-examples'
+import { PageLines } from './page-lines'
 import { PartPanel } from './part-panel'
 import { SetupCard } from './setup-card'
 import type { LoadResult } from './setup-loader'
@@ -107,7 +108,7 @@ interface State {
   answered: Step[]
   // They came from a link that fills in the builder, so they know what it is for
   fromLink: boolean
-  // They have pressed something that leads to a question, so the question gets the keyboard
+  // They have done something that leads to a question, so the question gets the keyboard. Not so on arrival.
   asked: boolean
   // The example they pressed "Use this one" on. Its lines go in the message after the last question.
   example: Example | null
@@ -267,7 +268,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     const onHashChange = () => {
       const next = takeLink()
       if (Object.keys(next).length === 0) return
-      setState((current) => openLink(current, linkOnPage(next, page)))
+      setState((current) => openLink({ ...current, asked: true }, linkOnPage(next, page)))
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
@@ -342,7 +343,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   // The next first-visit question, or the builder itself after the last one
   function advance(next: State, step: Step | null) {
     if (step) {
-      setState({ ...next, step })
+      setState({ ...next, step, asked: true })
       return
     }
     focusNext.current = 'your-message'
@@ -604,8 +605,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     return (
       <div className={showExample ? HOME_COLUMNS : 'space-y-8'}>
         <GuidedStep
-          // On arrival at the home page, start at its top, so that a screen reader reads what this is first
-          takeFocus={state.asked || !showExample}
+          // On arrival, start at the top of the page, so that a screen reader reads what this is first
+          takeFocus={state.asked}
           step={step}
           profile={profile}
           fields={settings.fields}
@@ -630,7 +631,12 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onFinish={() => advance(state, null)}
         />
         {showExample && <HomeExample used={state.example} onUse={chooseExample} />}
-        {page && !profile.setupDone && <PageExamples page={page} used={state.example} onUse={chooseExample} />}
+        {page && !profile.setupDone && (
+          <>
+            <PageExamples page={page} used={state.example} onUse={chooseExample} />
+            <PageLines page={page} onStart={focusQuestion} />
+          </>
+        )}
       </div>
     )
   }

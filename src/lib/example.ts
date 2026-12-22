@@ -42,10 +42,15 @@ export interface Example {
 const FIRST_NAME = 'Sarah'
 const NAMES = [FIRST_NAME, 'Omar', 'Priya', 'Daniel', 'Lena', 'Kenji', 'Aisha', 'Lucas', 'Nadia', 'Tom']
 
-// The details are the ones shown as placeholders in the form
-function exampleContext(purpose: Purpose, relationship: Relationship, name: string): ShuffleContext {
+// Made-up details: the ones shown as placeholders in the form
+export function exampleFields(purpose: Purpose): Fields {
   const fields: Fields = { role: '', companyType: '', company: '', service: '', signature: '', ...EMPTY_MESSAGE_FIELDS }
   for (const field of purpose.fields) fields[field.id] = field.placeholder
+  return fields
+}
+
+function exampleContext(purpose: Purpose, relationship: Relationship, name: string): ShuffleContext {
+  const fields = exampleFields(purpose)
   const switches = { openerOn: true, signoffOn: true, psOn: false }
   const format = effectiveFormat(purpose, 'dm')
   const pools = buildPools({
