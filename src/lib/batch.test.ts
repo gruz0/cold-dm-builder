@@ -3,6 +3,7 @@ import { type Fields, PURPOSES, type PurposeId } from '../content'
 import {
   type BatchRow,
   countDifferent,
+  hasOtherLines,
   makeBatch,
   parseNames,
   refreshBatch,
@@ -257,6 +258,25 @@ describe('refreshBatch', () => {
     for (const row of refreshBatch(rows, context, seeded())) {
       expect(countCharacters(rowMessage(row, context).text)).toBeLessThanOrEqual(REQUEST_LIMIT)
     }
+  })
+})
+
+describe('hasOtherLines', () => {
+  const recommend = (fields: Partial<Fields> = {}) => contextFor('recommend', { fields: { ...FILLED, ...fields } })
+
+  it('says no while everyone keeps their lines, even when the details in them change', () => {
+    const rows = make(people(5), recommend())
+    expect(hasOtherLines(rows, refreshBatch(rows, recommend({ project: 'the merger' })))).toBe(false)
+  })
+
+  it('says yes when a detail that someone’s line needs is cleared', () => {
+    const rows = make(people(8), recommend())
+    expect(rows.some((row) => row.picks.context?.includes('{project}'))).toBe(true)
+    expect(hasOtherLines(rows, refreshBatch(rows, recommend({ project: '' }), seeded()))).toBe(true)
+  })
+
+  it('does not count people who were not on the list before', () => {
+    expect(hasOtherLines([], make(people(3), recommend()))).toBe(false)
   })
 })
 

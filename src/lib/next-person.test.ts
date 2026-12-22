@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { EMPTY_MESSAGE_FIELDS, PURPOSES } from '../content'
 import { EMPTY_SELECTION, type Locks, messageLength, type Pool, type ShuffleContext } from './builder'
-import { detailsForNextPerson, nextPerson } from './next-person'
+import { clearsDetails, detailsForNextPerson, nextPerson } from './next-person'
 
 function pool(...texts: string[]): Pool {
   return { candidates: texts.map((text) => ({ key: text, text })), unavailable: [], hidden: [], note: '' }
@@ -42,6 +43,21 @@ describe('detailsForNextPerson', () => {
         highlight: 'the launch',
       }),
     ).toEqual({ target: 'Maria', reason: 'billing', topic: '', project: '', highlight: '' })
+  })
+})
+
+describe('clearsDetails', () => {
+  const purposeOf = (id: string) => PURPOSES.find((purpose) => purpose.id === id) as (typeof PURPOSES)[number]
+  const fields = { ...EMPTY_MESSAGE_FIELDS, target: 'Maria', project: 'the redesign' }
+
+  it('is true only when something typed for this purpose goes', () => {
+    expect(clearsDetails(purposeOf('recommend'), fields)).toBe(true)
+    expect(clearsDetails(purposeOf('recommend'), { ...fields, project: ' ' })).toBe(false)
+  })
+
+  it('is false for an intro, which keeps its details, and for details of another purpose', () => {
+    expect(clearsDetails(purposeOf('intro'), fields)).toBe(false)
+    expect(clearsDetails(purposeOf('role'), fields)).toBe(false)
   })
 })
 

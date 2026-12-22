@@ -254,7 +254,7 @@ export function nothingFits(limit: number): string {
   return `No other line fits in ${limit} characters. ${FIT_ADVICE}`
 }
 
-function join(items: string[]): string {
+export function join(items: string[]): string {
   if (items.length < 2) return items.join('')
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }

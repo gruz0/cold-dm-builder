@@ -97,7 +97,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 
 ### Write to more than one person
 
-- **Next person.** After you copy, it clears the name and picks other lines. Your details and locked parts stay.
+- **Next person.** After you copy, it clears the name and picks other lines. Your saved details and locked parts stay. What you talked about in a call or worked on together is cleared, because it was about that person, and a locked line that needs it is replaced.
 - **Several people at once.** Paste up to 100 first names and get a message for each. Everyone gets a different mix until the mixes run out, and then it tells you.
 - **Fewer repeats.** New messages stay away from the last 10 you copied for the same purpose, and a note says when that wasn't possible.
 - **Copied messages.** Mark the ones that got a reply, and see how often you copied each line and how many replies it got.
