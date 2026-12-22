@@ -6,6 +6,7 @@ import {
   EMPTY_SELECTION,
   effectiveRelationship,
   explainOwnLines,
+  explainSignoffLines,
   type OwnLine,
   type PsLine,
   type Selection,
@@ -19,6 +20,7 @@ import {
   readOwnLines,
   readProfileIssues,
   readPsLines,
+  readSignoffLines,
 } from './storage'
 
 // A copy of everything that decides what the builder shows, so a problem can be reproduced somewhere else.
@@ -83,6 +85,7 @@ export function createSnapshot({ settings, ...state }: SnapshotInput): string {
         characters: countCharacters(message.text),
         linesToPickFrom: Object.fromEntries(PARTS.map((part) => [part, pools[part].candidates.length])),
         ownLines: explainOwnLines(settings),
+        signoffLines: explainSignoffLines(settings),
       },
     },
     null,
@@ -143,9 +146,9 @@ export function parseSnapshot(text: string): LoadedSnapshot | { error: string } 
     return { error: 'That setup has no details in it. Copy it again and paste all of it here.' }
 
   const ps = readPsLines(data.psLines, 'P.S. line')
-  const signoff = readPsLines(data.signoffLines, 'Sign-off line')
-  const own = readOwnLines(data.ownLines)
   const hidden = readHiddenLines(data.hiddenLines)
+  const signoff = readSignoffLines(data.signoffLines, hidden.lines)
+  const own = readOwnLines(data.ownLines, hidden.lines)
 
   const profile = parseProfile(JSON.stringify(data.profile))
 

@@ -1,7 +1,14 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type RefObject, useId, useState } from 'react'
 import type { Purpose, Relationship } from '../content'
-import { type OwnLine, type OwnLinePart, ownLineProblem, placeholdersFor } from '../lib/builder'
+import {
+  type OwnLine,
+  type OwnLinePart,
+  ownLineProblem,
+  placeholdersFor,
+  REPEAT_NOTES,
+  type Repeat,
+} from '../lib/builder'
 import { LineField } from './line-field'
 import { useLineUndo } from './line-undo'
 import { Button } from './ui/button'
@@ -49,7 +56,10 @@ const PART_CONFIG: Record<OwnLinePart, PartConfig> = {
 }
 
 export interface OwnLinesHandlers {
-  onAdd: (part: OwnLinePart, relationship: Scope, text: string, dmOnly: boolean) => void
+  // Saves the line, or gives back why it cannot be saved
+  onAdd: (part: OwnLinePart, relationship: Scope, text: string, dmOnly: boolean) => string | null
+  // What a saved line says again, which keeps it out of the message
+  repeatOf: (line: OwnLine) => Repeat | null
   onEdit: (id: string, text: string) => void
   onToggleDmOnly: (id: string, dmOnly: boolean) => void
   onRemove: (id: string) => void
@@ -115,6 +125,7 @@ export function OwnLinesEditor({
   relationship,
   lines,
   onAdd,
+  repeatOf,
   onEdit,
   onToggleDmOnly,
   onRemove,
@@ -127,6 +138,7 @@ export function OwnLinesEditor({
   relationship: Relationship
   lines: OwnLine[]
   onAdd: OwnLinesHandlers['onAdd']
+  repeatOf: OwnLinesHandlers['repeatOf']
   onEdit: OwnLinesHandlers['onEdit']
   onToggleDmOnly: OwnLinesHandlers['onToggleDmOnly']
   onRemove: OwnLinesHandlers['onRemove']
@@ -152,12 +164,11 @@ export function OwnLinesEditor({
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!draft.trim()) return
-    const problem = ownLineProblem(draft, purpose)
+    const problem = onAdd(config.part, chosen, draft, canBeDmOnly && dmOnly)
     if (problem) {
       setError(problem)
       return
     }
-    onAdd(config.part, chosen, draft, canBeDmOnly && dmOnly)
     setDraft('')
     setError(null)
     setDmOnly(false)
@@ -179,7 +190,8 @@ export function OwnLinesEditor({
         <ul className="space-y-2">
           {lines.map((line, index) => {
             const problem = ownLineProblem(line.text, purpose)
-            const problemId = `${id}-problem-${index}`
+            const repeat = problem ? null : repeatOf(line)
+            const noteId = `${id}-note-${index}`
             return (
               <li key={line.id} className="space-y-1">
                 <div className="flex gap-2">
@@ -188,7 +200,7 @@ export function OwnLinesEditor({
                     value={line.text}
                     aria-label={`Your own ${config.singular}, line ${index + 1}`}
                     aria-invalid={problem ? true : undefined}
-                    aria-describedby={problem ? problemId : undefined}
+                    aria-describedby={problem || repeat ? noteId : undefined}
                     onChange={(text) => onEdit(line.id, text)}
                   />
                   <Button
@@ -201,8 +213,13 @@ export function OwnLinesEditor({
                     <Trash2 />
                   </Button>
                 </div>
+                {repeat && (
+                  <p id={noteId} className="text-sm">
+                    {REPEAT_NOTES[repeat]}
+                  </p>
+                )}
                 {problem ? (
-                  <p id={problemId} className="text-destructive text-sm break-words">
+                  <p id={noteId} className="text-destructive text-sm break-words">
                     {problem} This line is not used until you fix it.
                   </p>
                 ) : (
@@ -237,7 +254,11 @@ export function OwnLinesEditor({
               label={`Who your new ${config.singular} is for`}
               scopes={config.scopes}
               value={chosen}
-              onChange={setScope}
+              onChange={(next) => {
+                setScope(next)
+                // The line may be new for these people
+                setError(null)
+              }}
             />
           )}
           <LineField
@@ -262,7 +283,10 @@ export function OwnLinesEditor({
         {canBeDmOnly && (
           <DmOnlyCheckbox
             checked={dmOnly}
-            onChange={setDmOnly}
+            onChange={(checked) => {
+              setDmOnly(checked)
+              setError(null)
+            }}
             label="Direct messages only (it assumes you’re already connected)"
           />
         )}

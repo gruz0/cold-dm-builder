@@ -9,6 +9,10 @@ import {
   type OwnLinePart,
   ownLineProblem,
   type PsLine,
+  REPEAT_REASONS,
+  type Repeat,
+  repeatOf,
+  signoffRepeatOf,
 } from './builder'
 
 // Everything here lives in the visitor's own browser. The recipient's name is never stored, and neither is
@@ -149,7 +153,16 @@ export function readProfileIssues(saved: Record<string, unknown>, parsed: Profil
   })
 }
 
-export function readPsLines(saved: unknown, label = 'P.S. line'): { lines: PsLine[]; issues: LoadIssue[] } {
+function repeatIssue(what: string, repeat: Repeat): LoadIssue {
+  return { what, why: `${REPEAT_REASONS[repeat]}, so it is not used`, skipped: false }
+}
+
+export function readPsLines(
+  saved: unknown,
+  label = 'P.S. line',
+  // What a line repeats, given the ones before it
+  repeats: (line: PsLine, earlier: PsLine[]) => Repeat | null = () => null,
+): { lines: PsLine[]; issues: LoadIssue[] } {
   const lines: PsLine[] = []
   const issues: LoadIssue[] = []
   if (!Array.isArray(saved)) return { lines, issues }
@@ -171,9 +184,16 @@ export function readPsLines(saved: unknown, label = 'P.S. line'): { lines: PsLin
       issues.push({ what, why: problems.join('; '), skipped: true })
       return
     }
-    lines.push({ id: item.id as string, text: item.text as string })
+    const line = { id: item.id as string, text: item.text as string }
+    const repeat = repeats(line, lines)
+    if (repeat) issues.push(repeatIssue(what, repeat))
+    lines.push(line)
   })
   return { lines, issues }
+}
+
+export function readSignoffLines(saved: unknown, hiddenLines: string[]) {
+  return readPsLines(saved, 'Sign-off line', (line, earlier) => signoffRepeatOf(line, earlier, hiddenLines))
 }
 
 export function parsePsLines(raw: string | null): PsLine[] {
@@ -184,9 +204,11 @@ const OWN_PARTS: OwnLinePart[] = ['opener', 'context', 'ask']
 const OWN_KEYS = ['id', 'purposeId', 'part', 'relationship', 'text', 'dmOnly']
 const RELATIONSHIPS_SAVED = ['new', 'known', 'both'] as const
 
-export function readOwnLines(saved: unknown): { lines: OwnLine[]; issues: LoadIssue[] } {
+export function readOwnLines(saved: unknown, hiddenLines: string[] = []): { lines: OwnLine[]; issues: LoadIssue[] } {
   const lines: OwnLine[] = []
   const issues: LoadIssue[] = []
+  // What the report calls each line that is kept
+  const names: string[] = []
   if (!Array.isArray(saved)) return { lines, issues }
 
   saved.forEach((item, index) => {
@@ -232,6 +254,7 @@ export function readOwnLines(saved: unknown): { lines: OwnLine[]; issues: LoadIs
     ]
     if (warnings.length > 0) issues.push({ what, why: warnings.join('; '), skipped: false })
 
+    names.push(what)
     lines.push({
       id: item.id as string,
       purposeId: purpose.id,
@@ -240,6 +263,13 @@ export function readOwnLines(saved: unknown): { lines: OwnLine[]; issues: LoadIs
       text: item.text as string,
       ...(item.dmOnly === true ? { dmOnly: true } : {}),
     })
+  })
+
+  // After all of them are read, because a line can repeat one that comes later
+  lines.forEach((line, index) => {
+    const purpose = PURPOSES.find((candidate) => candidate.id === line.purposeId)
+    const repeat = purpose && repeatOf(line, { purpose, ownLines: lines, hiddenLines })
+    if (repeat) issues.push(repeatIssue(names[index], repeat))
   })
   return { lines, issues }
 }

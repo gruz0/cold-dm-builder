@@ -3,6 +3,7 @@ import {
   type FieldId,
   type Fields,
   type Format,
+  type Line,
   PLACEHOLDER_FIELDS,
   type Purpose,
   type PurposeId,
@@ -229,6 +230,103 @@ function join(items: string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }
 
+// Whether two lines would read the same: spaces, capitals and the kind of apostrophe do not make another line
+export function isSameLine(a: string, b: string): boolean {
+  const plain = (text: string) => text.replace(/\s+/g, ' ').replace(/[‘’]/g, "'").trim().toLowerCase()
+  return plain(a) === plain(b)
+}
+
+// What a user's own line says again: a built-in line, one they hid, or another line of their own. The repeat is left
+// out, because the same line twice would be picked twice as often, and a hidden one would keep coming back.
+export type Repeat = 'built-in' | 'hidden' | 'own'
+
+// For the diagnosis and the report of a load
+export const REPEAT_REASONS: Record<Repeat, string> = {
+  'built-in': 'it is the same as a built-in line',
+  hidden: 'it is the same as a built-in line that is hidden',
+  own: 'it is the same as another own line',
+}
+
+// Beside a line that is saved already
+export const REPEAT_NOTES: Record<Repeat, string> = {
+  'built-in': 'Same as a built-in line, so it isn’t used.',
+  hidden: 'You hid this line, so it isn’t used.',
+  own: 'Same as another of your lines, so it isn’t used.',
+}
+
+// Instead of saving a new one
+const REPEAT_PROBLEMS: Record<Repeat, string> = {
+  'built-in': 'You already have this line. Change it a bit more.',
+  hidden: 'You hid this line. Show it again instead, or change yours a bit more.',
+  own: 'You already have this line. Change it a bit more.',
+}
+
+// A line that may not be saved yet
+type Draft<L extends { id: string }> = Omit<L, 'id'> & { id?: string }
+
+type RepeatSettings = Pick<Settings, 'purpose' | 'ownLines' | 'hiddenLines'>
+
+function builtInLines(part: OwnLinePart, purpose: Purpose, relationship: Relationship): Line[] {
+  const lines = part === 'opener' ? purpose.openers[relationship] : purpose[part]
+  return lines.filter((line) => !line.only || line.only === relationship)
+}
+
+function relationshipsOf(line: Draft<OwnLine>, purpose: Purpose): Relationship[] {
+  if (purpose.relationship) return [purpose.relationship]
+  return line.relationship === 'both' ? ['new', 'known'] : [line.relationship]
+}
+
+// What an own line repeats when this relationship is selected. Of two own lines that say the same, the first one is
+// used, unless only the other can go in a connection request too.
+function repeatIn(
+  relationship: Relationship,
+  line: Draft<OwnLine>,
+  { purpose, ownLines, hiddenLines }: RepeatSettings,
+): Repeat | null {
+  if (!line.text.trim() || ownLineProblem(line.text, purpose)) return null
+  const builtIn = builtInLines(line.part, purpose, relationship).find(({ text }) => isSameLine(text, line.text))
+  if (builtIn) return hiddenLines.includes(builtIn.text) ? 'hidden' : 'built-in'
+
+  const index = ownLines.findIndex(({ id }) => id === line.id)
+  const isRepeat = ownLines.some((other, otherIndex) => {
+    if (other.id === line.id || other.purposeId !== purpose.id || other.part !== line.part) return false
+    if (!isSameLine(other.text, line.text) || !relationshipsOf(other, purpose).includes(relationship)) return false
+    // Capitals matter in a placeholder, so the other one can be broken while this one works
+    if (ownLineProblem(other.text, purpose)) return false
+    return !!other.dmOnly === !!line.dmOnly ? index < 0 || otherIndex < index : !!line.dmOnly
+  })
+  return isRepeat ? 'own' : null
+}
+
+// What an own line of this purpose repeats wherever it could be used, or null when there is a place for it
+export function repeatOf(line: Draft<OwnLine>, settings: RepeatSettings): Repeat | null {
+  const repeats = relationshipsOf(line, settings.purpose).map((relationship) => repeatIn(relationship, line, settings))
+  return repeats.includes(null) ? null : repeats[0]
+}
+
+// The same for a sign-off, which has no purpose or relationship
+export function signoffRepeatOf(line: Draft<PsLine>, lines: PsLine[], hiddenLines: string[]): Repeat | null {
+  if (!line.text.trim()) return null
+  const builtIn = SIGNOFFS.find((text) => isSameLine(text, line.text))
+  if (builtIn) return hiddenLines.includes(builtIn) ? 'hidden' : 'built-in'
+  const index = lines.findIndex(({ id }) => id === line.id)
+  const earlier = index < 0 ? lines : lines.slice(0, index)
+  return earlier.some(({ text }) => isSameLine(text, line.text)) ? 'own' : null
+}
+
+// Why a new line cannot be saved, or null when it can
+export function newLineProblem(line: Draft<OwnLine>, settings: RepeatSettings): string | null {
+  const problem = ownLineProblem(line.text, settings.purpose)
+  if (problem) return problem
+  const repeat = repeatOf(line, settings)
+  return repeat && REPEAT_PROBLEMS[repeat]
+}
+
+export function newSignoffProblem(text: string, lines: PsLine[], hiddenLines: string[]): string | null {
+  const repeat = signoffRepeatOf({ text }, lines, hiddenLines)
+  return repeat && REPEAT_PROBLEMS[repeat]
+}
+
 // Why one of the user's own lines is not in play right now, or null when it is
 function ownLineSkipReason(line: OwnLine, settings: Settings): string | null {
   const { purpose } = settings
@@ -241,7 +339,8 @@ function ownLineSkipReason(line: OwnLine, settings: Settings): string | null {
   if (!purpose.relationship && line.relationship !== 'both' && line.relationship !== relationship) {
     return `it is for "${line.relationship}" but "${relationship}" is selected`
   }
-  return null
+  const repeat = repeatIn(relationship, line, settings)
+  return repeat && REPEAT_REASONS[repeat]
 }
 
 function ownLineBlockedByFormat(line: OwnLine, settings: Settings): boolean {
@@ -266,6 +365,18 @@ export function explainOwnLines(settings: Settings): OwnLineReport[] {
   })
 }
 
+// The same for the sign-offs
+export function explainSignoffLines({
+  signoffLines,
+  hiddenLines,
+}: Pick<Settings, 'signoffLines' | 'hiddenLines'>): Omit<OwnLineReport, 'part'>[] {
+  return signoffLines.map((line) => {
+    const repeat = signoffRepeatOf(line, signoffLines, hiddenLines)
+    const reason = line.text.trim() ? repeat && REPEAT_REASONS[repeat] : 'it is empty'
+    return { id: line.id, used: reason === null, reason }
+  })
+}
+
 interface Source {
   key: string
   text: string
@@ -277,15 +388,12 @@ interface Source {
 
 function lineSources(part: OwnLinePart, settings: Settings): Source[] {
   const relationship = effectiveRelationship(settings.purpose, settings.relationship)
-  const builtIn = part === 'opener' ? settings.purpose.openers[relationship] : settings.purpose[part]
-  const sources: Source[] = builtIn
-    .filter((line) => !line.only || line.only === relationship)
-    .map((line) => ({
-      key: line.text,
-      text: line.text,
-      blocked: !!line.dmOnly && settings.format === 'request',
-      hidden: settings.hiddenLines.includes(line.text),
-    }))
+  const sources: Source[] = builtInLines(part, settings.purpose, relationship).map((line) => ({
+    key: line.text,
+    text: line.text,
+    blocked: !!line.dmOnly && settings.format === 'request',
+    hidden: settings.hiddenLines.includes(line.text),
+  }))
 
   for (const line of settings.ownLines) {
     if (line.part === part && ownLineSkipReason(line, settings) === null) {
@@ -300,22 +408,13 @@ function lineSources(part: OwnLinePart, settings: Settings): Source[] {
   return sources
 }
 
-// Whether two lines would read the same: spaces, capitals and the kind of apostrophe do not make another line
-export function isSameLine(a: string, b: string): boolean {
-  const plain = (text: string) => text.replace(/\s+/g, ' ').replace(/[‘’]/g, "'").trim().toLowerCase()
-  return plain(a) === plain(b)
-}
-
 // Why an edited copy of a built-in line cannot be saved, or null when it can
 export function copyProblem(part: OwnLinePart, text: string, settings: Settings): string | null {
   const problem = ownLineProblem(text, settings.purpose)
   if (problem) return problem
-  // The same line twice would be picked twice as often
-  const same = lineSources(part, settings).filter((line) => isSameLine(line.text, text))
-  if (same.length === 0) return null
-  return same.every((line) => line.hidden)
-    ? 'You hid this line. Show it again instead, or change yours a bit more.'
-    : 'You already have this line. Change it a bit more.'
+  const same = lineSources(part, settings).find((line) => isSameLine(line.text, text))
+  if (!same) return null
+  return REPEAT_PROBLEMS[same.hidden ? 'hidden' : isOwnKey(same.key) ? 'own' : 'built-in']
 }
 
 // The user's own version of a built-in line. It can be used where the original can. Null when there is no such line.
@@ -401,6 +500,7 @@ function signoffPool(settings: Settings): Pool {
   const isHidden = ({ key }: Candidate) => settings.hiddenLines.includes(key)
   const candidates = builtIn.filter((line) => !isHidden(line))
   for (const line of settings.signoffLines) {
+    if (signoffRepeatOf(line, settings.signoffLines, settings.hiddenLines)) continue
     const text = line.text.replace(/\s+/g, ' ').trim()
     if (text) candidates.push({ key: `own:${line.id}`, text })
   }

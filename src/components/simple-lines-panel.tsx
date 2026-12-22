@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { type FormEvent, type ReactNode, useRef, useState } from 'react'
-import type { Pool, PsLine } from '../lib/builder'
+import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react'
+import { type Pool, type PsLine, REPEAT_NOTES, type Repeat } from '../lib/builder'
 import { goToField, LineField } from './line-field'
 import { useLineUndo } from './line-undo'
 import { type Hiding, LinePicker } from './part-panel'
@@ -26,7 +26,10 @@ interface SimpleLinesPanelProps {
   onPick: (key: string) => void
   // For a part with built-in lines
   hiding?: Hiding
-  onAdd: (text: string) => void
+  // Saves the line, or gives back why it cannot be saved
+  onAdd: (text: string) => string | null
+  // What a saved line says again, which keeps it out of the message
+  repeatOf: (line: PsLine) => Repeat | null
   onEdit: (id: string, text: string) => void
   onRemove: (id: string) => void
   onRestore: (line: PsLine, beforeId: string | null) => void
@@ -50,11 +53,14 @@ export function SimpleLinesPanel({
   onPick,
   hiding,
   onAdd,
+  repeatOf,
   onEdit,
   onRemove,
   onRestore,
 }: SimpleLinesPanelProps) {
+  const id = useId()
   const [draft, setDraft] = useState('')
+  const [error, setError] = useState<string | null>(null)
   const [added, setAdded] = useState(false)
   const draftField = useRef<HTMLTextAreaElement>(null)
   const { fieldProps, remove, bar } = useLineUndo({ lines, onRemove, onRestore })
@@ -62,7 +68,11 @@ export function SimpleLinesPanel({
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!draft.trim()) return
-    onAdd(draft)
+    const problem = onAdd(draft)
+    if (problem) {
+      setError(problem)
+      return
+    }
     setDraft('')
     setAdded(true)
     // An empty field disables "Add", which would drop the keyboard if it was there
@@ -92,25 +102,37 @@ export function SimpleLinesPanel({
 
         {lines.length > 0 ? (
           <ul className="space-y-2">
-            {lines.map((line, index) => (
-              <li key={line.id} className="flex gap-2">
-                <LineField
-                  {...fieldProps(line)}
-                  value={line.text}
-                  aria-label={`${noun} line ${index + 1}`}
-                  onChange={(text) => onEdit(line.id, text)}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${noun} line ${index + 1}`}
-                  onClick={() => remove(line)}
-                >
-                  <Trash2 />
-                </Button>
-              </li>
-            ))}
+            {lines.map((line, index) => {
+              const repeat = repeatOf(line)
+              const noteId = `${id}-note-${index}`
+              return (
+                <li key={line.id} className="space-y-1">
+                  <div className="flex gap-2">
+                    <LineField
+                      {...fieldProps(line)}
+                      value={line.text}
+                      aria-label={`${noun} line ${index + 1}`}
+                      aria-describedby={repeat ? noteId : undefined}
+                      onChange={(text) => onEdit(line.id, text)}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete ${noun} line ${index + 1}`}
+                      onClick={() => remove(line)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                  {repeat && (
+                    <p id={noteId} className="text-sm">
+                      {REPEAT_NOTES[repeat]}
+                    </p>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         ) : (
           examples.length > 0 && (
@@ -133,8 +155,11 @@ export function SimpleLinesPanel({
             value={draft}
             aria-label={`New ${noun} line`}
             placeholder={placeholder}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
             onChange={(text) => {
               setDraft(text)
+              setError(null)
               setAdded(false)
             }}
           />
@@ -143,6 +168,11 @@ export function SimpleLinesPanel({
             Add
           </Button>
         </form>
+        {error && (
+          <p id={`${id}-error`} role="alert" className="text-destructive text-sm break-words">
+            {error}
+          </p>
+        )}
         <p role="status" className="sr-only">
           {added ? 'Line added.' : ''}
         </p>
