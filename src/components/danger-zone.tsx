@@ -12,29 +12,29 @@ interface DangerZoneProps {
 
 const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string }> = {
   ownLines: {
-    label: 'My openers, context lines and asks',
+    label: 'Your openers, context lines and asks',
     hint: (count) => (count ? `${count} you wrote, for all purposes` : 'None yet'),
   },
-  signoffLines: { label: 'My sign-off lines', hint: (count) => (count ? `${count} you wrote` : 'None yet') },
-  psLines: { label: 'My P.S. lines', hint: (count) => (count ? `${count} you wrote` : 'None yet') },
+  signoffLines: { label: 'Your sign-off lines', hint: (count) => (count ? `${count} you wrote` : 'None yet') },
+  psLines: { label: 'Your P.S. lines', hint: (count) => (count ? `${count} you wrote` : 'None yet') },
   hiddenLines: {
-    label: 'My hidden lines',
+    label: 'Your hidden lines',
     hint: (count) => (count ? `${count} hidden. Deleting this list brings back every line on it.` : 'None yet'),
   },
   sentMessages: {
-    label: 'My copied messages',
+    label: 'Your copied messages',
     hint: (count) =>
       count
         ? `${count} with the lines they used, also lines you deleted since, and which got a reply. “Copy setup” leaves these out.`
         : 'None yet',
   },
-  name: { label: 'My name', hint: (count) => (count ? 'The name under your sign-off' : 'Not entered') },
+  name: { label: 'Your name', hint: (count) => (count ? 'The name under your sign-off' : 'Not entered') },
   details: {
-    label: 'My role, company, kind of company and what I do',
+    label: 'Your role, company, kind of company and what you do',
     hint: (count) => (count ? 'And the a/an choice for the role' : 'Not entered'),
   },
   choices: {
-    label: 'My choices',
+    label: 'Your choices',
     hint: () =>
       'Purpose, talked before, message type, LinkedIn Premium, which parts are on, line breaks and locks. The first questions come back.',
   },

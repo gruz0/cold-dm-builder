@@ -17,7 +17,8 @@ const Switch = React.forwardRef<
   >
     <SwitchPrimitives.Thumb
       className={cn(
-        'bg-background pointer-events-none block h-4 w-4 ring-0 motion-safe:transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0',
+        // High-contrast (forced colours) mode paints over the fill, and then on and off would look the same
+        'bg-background forced-colors:bg-[ButtonText] pointer-events-none block h-4 w-4 ring-0 motion-safe:transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0',
       )}
     />
   </SwitchPrimitives.Root>

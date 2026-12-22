@@ -105,7 +105,9 @@ export function SentCard({ messages, onUpdate }: { messages: SentMessage[]; onUp
 
   return (
     <details className="rule-top">
-      <summary className="label-caps cursor-pointer py-4">Copied messages</summary>
+      <summary className="label-caps cursor-pointer py-4">
+        <h2 className="inline">Copied messages</h2>
+      </summary>
       <div className="space-y-4 pb-4">
         <p className="text-muted-foreground max-w-md text-sm">
           Mark the ones that got a reply. “Choose” then shows how often you copied each line and how many replies it
@@ -136,7 +138,7 @@ export function SentCard({ messages, onUpdate }: { messages: SentMessage[]; onUp
               return (
                 <li key={message.id} className="bg-card min-w-0 space-y-2 border p-3">
                   <p className="text-muted-foreground text-sm">{about(message)}</p>
-                  <p className="font-typed leading-relaxed break-words">{text}</p>
+                  <p className="font-typed max-w-2xl leading-relaxed break-words">{text}</p>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Button
                       id={`sent-${message.id}`}

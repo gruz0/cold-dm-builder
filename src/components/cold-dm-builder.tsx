@@ -587,7 +587,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   function makeMessages() {
     const all = parseNames(state.names)
     if (all.length === 0) {
-      setState({ ...state, batchNotice: { rowId: null, text: 'Add at least one name first.' }, status: '' })
+      setState({
+        ...state,
+        batchNotice: { rowId: null, text: 'Add at least one name first.', error: true },
+        status: '',
+      })
       return
     }
     const names = all.slice(0, MAX_RECIPIENTS)
@@ -897,7 +901,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   key={`${part}-${linesVersion}`}
                   noun={isPs ? 'P.S.' : 'sign-off'}
                   heading={isPs ? 'Your P.S. lines' : 'Your own sign-offs'}
-                  placeholder={isPs ? 'Write your own P.S. line' : 'Write your own, such as “Warmly,”'}
+                  placeholder={isPs ? PS_EXAMPLES[0] : 'Write your own, such as “Warmly,”'}
                   introOn={
                     isPs
                       ? 'The app has no P.S. lines of its own, because a fun fact only works if it’s yours. Short, true, specific and easy to reply to is what works. Saved in this browser.'

@@ -30,7 +30,14 @@ export function CopyLink({ link }: { link: string }) {
         The link opens the builder with the purpose, talked before and message type you chose. Names and your details
         are not in it.
       </p>
-      <Button type="button" variant="outline" size="sm" onClick={copy}>
+      {/* Wraps for someone with large text on a narrow screen */}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-auto min-h-8 py-1 whitespace-normal"
+        onClick={copy}
+      >
         {justCopied ? <Check /> : <Link />}
         Copy a link with these choices
       </Button>

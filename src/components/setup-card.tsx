@@ -69,7 +69,7 @@ export function SetupCard({
 
           {!purpose.relationship && (
             <div className="space-y-2">
-              <p id="relationship-label" className="text-sm leading-none font-semibold">
+              <p id="relationship-label" className="text-sm leading-snug font-semibold">
                 Have you talked before?
               </p>
               <SegmentedControl

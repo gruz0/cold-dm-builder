@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react'
 import type { FieldId } from '../content'
 import { type BatchRow, MAX_RECIPIENTS } from '../lib/batch'
 import { countCharacters, FIT_ADVICE, type Message } from '../lib/builder'
+import { cn } from '../lib/utils'
 import { focusField } from './setup-fields'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
@@ -12,6 +13,8 @@ export interface BatchNotice {
   // The person it is about, or null for the whole list
   rowId: string | null
   text: string
+  // The names have to be changed first
+  error?: boolean
 }
 
 interface BatchCardProps {
@@ -50,6 +53,7 @@ export function BatchCard({
   const [open, setOpen] = useState(names.trim() !== '' || rows.length > 0)
   const id = useId()
   const field = useRef<HTMLTextAreaElement>(null)
+  const namesError = notice?.rowId === null && notice.error === true
   const copied = rows.filter((row) => row.copiedText !== null).length
 
   function make() {
@@ -59,7 +63,9 @@ export function BatchCard({
 
   return (
     <details className="rule-top" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="label-caps cursor-pointer py-4">Several people at once</summary>
+      <summary className="label-caps cursor-pointer py-4">
+        <h2 className="inline">Several people at once</h2>
+      </summary>
       {open && (
         <div className="space-y-6 pb-4">
           <div className="space-y-2">
@@ -76,7 +82,8 @@ export function BatchCard({
               placeholder={'Sarah\nOmar\nLena'}
               autoComplete="off"
               spellCheck={false}
-              aria-describedby={`${id}-hint`}
+              aria-invalid={namesError ? true : undefined}
+              aria-describedby={namesError ? `${id}-notice ${id}-hint` : `${id}-hint`}
               onChange={(event) => onNamesChange(event.target.value)}
             />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -101,7 +108,11 @@ export function BatchCard({
                 )}
               </p>
             )}
-            <p role="status" className="text-muted-foreground text-sm">
+            <p
+              id={`${id}-notice`}
+              role="status"
+              className={cn('text-sm', namesError ? 'text-destructive' : 'text-muted-foreground')}
+            >
               {notice?.rowId === null && notice.text}
             </p>
           </div>
