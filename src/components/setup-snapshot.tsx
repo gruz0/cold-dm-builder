@@ -1,4 +1,4 @@
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, Download } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { copyText } from '../lib/clipboard'
 import { Button } from './ui/button'
@@ -8,11 +8,14 @@ import { Textarea } from './ui/textarea'
 interface SetupSnapshotProps {
   // Built on demand, so it is always current when the panel is open
   getSnapshot: () => string
+  // Returns the name of the file
+  onSaveFile: () => string
 }
 
-// The setup as text: to keep, or to send with a bug report
-export function SetupSnapshot({ getSnapshot }: SetupSnapshotProps) {
+// The setup as a file, to keep, and as text, to send with a bug report
+export function SetupSnapshot({ getSnapshot, onSaveFile }: SetupSnapshotProps) {
   const [done, setDone] = useState<'copied' | 'copy-failed' | null>(null)
+  const [file, setFile] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -28,10 +31,28 @@ export function SetupSnapshot({ getSnapshot }: SetupSnapshotProps) {
       <h3 id="copy-setup" className="text-base font-semibold">
         Keep a copy
       </h3>
-      <p id="snapshot-hint" className="text-muted-foreground max-w-md text-sm">
-        Your details, choices and lines, and why each of your own lines is or isn’t used. Reporting a problem? Send this
-        with it. The recipient’s name is left out, and so are the details of an intro or a call. Nothing is sent
-        anywhere: you choose where to paste it.
+      <p id="file-hint" className="text-muted-foreground max-w-md text-sm">
+        The file has your details, choices and lines, and your copied messages with the replies you marked. Load it
+        below to get them back, here or in another browser. The recipient’s name is left out, and so are the details of
+        an intro or a call.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-describedby="file-hint"
+        onClick={() => setFile(onSaveFile())}
+      >
+        <Download />
+        Save as a file
+      </Button>
+      {/* The app cannot see whether it was saved */}
+      <p role="status" className={file ? 'text-muted-foreground max-w-md text-sm break-words' : 'sr-only'}>
+        {file && `Look for “${file}” in your downloads. If it isn’t there, use “Copy setup” instead.`}
+      </p>
+      <p id="snapshot-hint" className="text-muted-foreground max-w-md pt-4 text-sm">
+        Or copy it as text. Reporting a problem? Send this with it: it also says why each of your own lines is or isn’t
+        used. Your copied messages are left out too. Nothing is sent anywhere: you choose where to paste it.
       </p>
       <Label htmlFor="snapshot-current" className="sr-only">
         This setup

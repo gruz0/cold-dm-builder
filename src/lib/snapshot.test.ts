@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_MESSAGE_FIELDS, PURPOSES } from '../content'
 import { buildPools, EMPTY_SELECTION, type OwnLine, type PsLine, reconcile, type Settings } from './builder'
-import { createSetup, createSnapshot, describeIssues, parseSnapshot } from './snapshot'
+import type { SentMessage } from './sent'
+import { createSetup, createSetupFile, createSnapshot, describeIssues, parseSnapshot } from './snapshot'
 import { DEFAULT_PROFILE } from './storage'
 
 const purpose = PURPOSES[2] // reconnecting: always "talked before"
@@ -183,6 +184,7 @@ describe('parseSnapshot', () => {
     const { text, profile, selection } = snapshotOf([stuck])
     expect(parseSnapshot(text)).toEqual({
       profile,
+      copiedMessages: [],
       psLines: [{ id: 'p1', text: 'Hello.' }],
       signoffLines: [],
       ownLines: [stuck],
@@ -476,5 +478,62 @@ describe('what a load reports', () => {
       ].join('\n'),
     )
     expect(describeIssues([])).toBe('')
+  })
+})
+
+describe('createSetupFile', () => {
+  const copied: SentMessage = {
+    id: 'sent-1',
+    date: '2026-12-22',
+    purposeId: 'hiring',
+    relationship: 'new',
+    format: 'request',
+    lines: { opener: 'hello there.', ask: 'Interested?' },
+    replied: true,
+  }
+  const state = {
+    profile: { ...DEFAULT_PROFILE, premium: true, setupDone: true },
+    psLines: [{ id: 'p1', text: 'I like cats.', onlyWhenChosen: true }],
+    signoffLines: [{ id: 's1', text: 'Warmly,' }],
+    ownLines: [wrong],
+    hiddenLines: ["it's been a while."],
+    selection: { ...EMPTY_SELECTION, picks: { ...EMPTY_SELECTION.picks, ps: 'p1' } },
+  }
+
+  it('gives back everything that was saved, copied messages too', () => {
+    const loaded = parseSnapshot(createSetupFile(state, [copied]), 'file')
+    expect(loaded).toMatchObject({ ...state, copiedMessages: [copied] })
+  })
+
+  it('is the only copy with the copied messages in it', () => {
+    expect(createSetup(state)).not.toContain('copiedMessages')
+    expect(snapshotOf([]).text).not.toContain('copiedMessages')
+    expect(parseSnapshot(createSetup(state))).toMatchObject({ copiedMessages: [], issues: [] })
+  })
+
+  it('says how many copied messages it left out', () => {
+    const file = JSON.parse(createSetupFile(state, [copied, copied]))
+    file.copiedMessages.push({ id: 'sent-2' }, null)
+    const loaded = parseSnapshot(JSON.stringify(file), 'file')
+    if ('error' in loaded) throw new Error(loaded.error)
+    expect(loaded.copiedMessages).toEqual([copied])
+    expect(loaded.issues).toEqual([expect.objectContaining({ what: '3 copied messages', skipped: true })])
+  })
+
+  it('ignores copied messages that are not a list', () => {
+    const loaded = parseSnapshot(JSON.stringify({ ...JSON.parse(createSetup(state)), copiedMessages: 'all' }), 'file')
+    if ('error' in loaded) throw new Error(loaded.error)
+    expect(loaded.copiedMessages).toEqual([])
+    expect(loaded.issues.map(({ what }) => what)).toEqual(['copiedMessages'])
+  })
+
+  it('talks about the file when it cannot be loaded, not about pasting', () => {
+    const half = createSetupFile(state, []).slice(0, 80)
+    for (const text of [half, '', '[]', '{"app":"other"}', '{"app":"cold-dm-builder","version":2}']) {
+      const result = parseSnapshot(text, 'file')
+      if (!('error' in result)) throw new Error('It loaded')
+      expect(result.error).toContain('file')
+      expect(result.error).not.toMatch(/paste|copy/i)
+    }
   })
 })

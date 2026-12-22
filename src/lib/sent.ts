@@ -70,6 +70,21 @@ export function recordSent(list: SentMessage[], message: SentMessage): SentMessa
   return [...list.filter((other) => other !== earlier), message].slice(-MAX_SENT)
 }
 
+// Puts copied messages from a saved file together with the ones here. The same one is kept once, as it is here, unless
+// only the one in the file got a reply: then that is the one they answered.
+export function mergeSent(list: SentMessage[], loaded: SentMessage[]): SentMessage[] {
+  const inFile = new Map(loaded.map((message) => [message.id, message]))
+  const here = new Set(list.map(({ id }) => id))
+  const kept = list.map((message) => {
+    const other = inFile.get(message.id)
+    return other?.replied && !message.replied ? other : message
+  })
+  // Only the day is known. On the same day the ones from here count as the latest, because this is where they write now.
+  return [...loaded.filter(({ id }) => !here.has(id)), ...kept]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .slice(-MAX_SENT)
+}
+
 export function setReplied(list: SentMessage[], id: string, replied: boolean): SentMessage[] {
   return list.map((message) => (message.id === id ? { ...message, replied } : message))
 }

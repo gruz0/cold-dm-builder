@@ -111,7 +111,9 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 
 ### Keep, move or delete your setup
 
-- **Copy and load.** "Copy setup" gives you your details, lines and choices as text, to keep or to load in another browser. It leaves out the recipient's name and your copied messages.
+- **Save it as a file.** "Save as a file" keeps your details, lines and choices, and your copied messages with the replies you marked. The recipient's name is left out.
+- **Load it back.** Load the file in this browser or another one. It replaces your details, lines and choices, and adds the copied messages that aren't there yet.
+- **Copy it as text.** "Copy setup" is for your own AI or for reporting a problem. It leaves out your copied messages as well.
 - **Delete what you want.** The "Danger zone" clears only what you tick, or everything.
 
 ## A page for each purpose
@@ -151,7 +153,7 @@ Your own browser history still keeps the link as you opened it, with the name. T
 
 ## Data and privacy
 
-Everything runs in the browser. There is no backend, no account and no AI. The prompt for your own AI holds your details and lines, and goes only where you paste it. Your details, your own lines and the list of lines you hid are kept in your browser's `localStorage` on your device only, and the recipients' names, who you want to be introduced to and why, what you talked about in a call, and what you worked on with someone are never saved. The list of copied messages is kept there too: the date, the purpose, talked before, the message type, which got a reply, and the lines as they are written, with `{role}` and not your role. So it has no names, unless you typed one into a line of your own. The app works with storage blocked, it just doesn't remember.
+Everything runs in the browser. There is no backend, no account and no AI. The prompt for your own AI holds your details and lines, and goes only where you paste it. Your details, your own lines and the list of lines you hid are kept in your browser's `localStorage` on your device only, and the recipients' names, who you want to be introduced to and why, what you talked about in a call, and what you worked on with someone are never saved. The list of copied messages is kept there too: the date, the purpose, talked before, the message type, which got a reply, and the lines as they are written, with `{role}` and not your role. So it has no names, unless you typed one into a line of your own. A setup you save as a file has all of that except the recipients' names and the other things that are never saved. It goes only where your browser saves it. The app works with storage blocked, it just doesn't remember.
 
 The app uses cookie-free Umami analytics on its production host for page visits and four fixed actions (an example used, a message shown, a message copied, the link to the app copied from the line under the message). That link ends in `?utm_source=share`, the same for everyone, so visits from it can be counted. Nothing you type is part of them.
 

@@ -1,66 +1,110 @@
-import { Check, Copy, Upload } from 'lucide-react'
-import { type ReactNode, useId, useRef, useState } from 'react'
+import { Check, Copy, FolderOpen, Upload } from 'lucide-react'
+import { type ChangeEvent, type ReactNode, useId, useRef, useState } from 'react'
 import { copyText } from '../lib/clipboard'
-import { describeIssues, parseSnapshot } from '../lib/snapshot'
+import { describeIssues, parseSnapshot, type SetupSource } from '../lib/snapshot'
 import type { LoadIssue } from '../lib/storage'
 import { ConfirmPanel } from './confirm-panel'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
 import { Textarea } from './ui/textarea'
 
-export type LoadResult = { error: string } | { issues: LoadIssue[] }
+// `added` is how many copied messages came with it that were not here yet
+export type LoadResult = { error: string } | { issues: LoadIssue[]; added: number }
+
+// Something that can be loaded, waiting for a yes
+interface Pending {
+  text: string
+  source: SetupSource
+  question: string
+}
+
+// A setup with 500 copied messages is well under 1 MB. Anything this big was chosen by mistake, and reading it could
+// freeze the page.
+const MAX_FILE_BYTES = 5_000_000
+
+function plural(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
+}
 
 interface SetupLoaderProps {
   label: string
   // What loading will replace, said before it happens
   hint: ReactNode
   // Says why the setup could not be loaded, or what it left out or loaded with a problem
-  onLoad: (text: string) => LoadResult
+  onLoad: (text: string, source: SetupSource) => LoadResult
 }
 
-// The box a setup is pasted into, with what came of loading it
+// The box a setup is pasted into, and the button to choose one from a file, with what came of loading it
 export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
   const id = useId()
   const [pasted, setPasted] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; source: SetupSource } | null>(null)
   const [issues, setIssues] = useState<LoadIssue[]>([])
   const [reportCopied, setReportCopied] = useState(false)
-  const [loaded, setLoaded] = useState(false)
+  const [loaded, setLoaded] = useState<{ added: number } | null>(null)
   // Loading replaces what is saved, so it is asked once
-  const [confirming, setConfirming] = useState(false)
+  const [pending, setPending] = useState<Pending | null>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const loadButton = useRef<HTMLButtonElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const fileButton = useRef<HTMLButtonElement>(null)
   const resultText = useRef<HTMLParagraphElement>(null)
 
-  // The keyboard goes to what has to be changed
-  function reject(problem: string) {
-    setError(problem)
+  function forgetResult() {
+    setError(null)
     setIssues([])
-    field.current?.focus()
+    setLoaded(null)
+    setPending(null)
+  }
+
+  // The keyboard goes to what has to be changed
+  function reject(problem: string, source: SetupSource) {
+    forgetResult()
+    setError({ text: problem, source })
+    ;(source === 'file' ? fileButton : field).current?.focus()
   }
 
   // A setup that cannot be loaded says so at once, before anything is asked
-  function askToLoad() {
-    const parsed = parseSnapshot(pasted)
+  function askToLoad(text: string, source: SetupSource, name = '') {
+    const parsed = parseSnapshot(text, source)
     if ('error' in parsed) {
-      reject(parsed.error)
+      reject(parsed.error, source)
       return
     }
-    setConfirming(true)
+    const messages = parsed.copiedMessages.length
+    const question = [
+      `Replace your details, choices and lines with ${source === 'file' ? `the setup in “${name}”` : 'this setup'}? This can’t be undone.`,
+      messages > 0 && `It also has ${plural(messages, 'copied message')}, and any that aren’t here yet will be added.`,
+    ]
+    forgetResult()
+    setPending({ text, source, question: question.filter(Boolean).join(' ') })
   }
 
-  function load() {
-    setConfirming(false)
-    const result = onLoad(pasted)
+  async function chooseFile(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+    if (file.size > MAX_FILE_BYTES) reject('That file is too big to be a setup. Choose another one.', 'file')
+    else {
+      const text = await file.text().catch(() => null)
+      if (text === null) reject('Could not read that file. Choose it again.', 'file')
+      else askToLoad(text, 'file', file.name)
+    }
+    // Otherwise choosing the same file again, after a change to it, does nothing
+    input.value = ''
+  }
+
+  function load({ text, source }: Pending) {
+    const result = onLoad(text, source)
     setReportCopied(false)
     if ('error' in result) {
-      reject(result.error)
+      reject(result.error, source)
       return
     }
-    setError(null)
+    forgetResult()
     setIssues(result.issues)
-    setPasted('')
-    setLoaded(true)
+    if (source === 'paste') setPasted('')
+    setLoaded({ added: result.added })
     // The button that was clicked is gone, so the keyboard goes to the result
     queueMicrotask(() => resultText.current?.focus())
   }
@@ -83,44 +127,63 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
         rows={4}
         value={pasted}
         placeholder='{ "app": "cold-dm-builder", … }'
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error ${id}-hint` : `${id}-hint`}
+        aria-invalid={error?.source === 'paste' ? true : undefined}
+        aria-describedby={error?.source === 'paste' ? `${id}-error ${id}-hint` : `${id}-hint`}
         className="font-mono md:text-xs"
         onChange={(event) => {
           setPasted(event.target.value)
-          setError(null)
-          setIssues([])
-          setLoaded(false)
-          setConfirming(false)
+          forgetResult()
         }}
       />
-      {confirming ? (
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".json,application/json"
+        aria-label="Setup file"
+        hidden
+        onChange={chooseFile}
+      />
+      {pending ? (
         <ConfirmPanel
-          question="Replace everything saved here with this setup? This can’t be undone."
+          question={pending.question}
           confirmLabel="Replace my setup"
           cancelLabel="Keep my setup"
-          onConfirm={load}
+          onConfirm={() => load(pending)}
           onCancel={() => {
-            setConfirming(false)
-            queueMicrotask(() => loadButton.current?.focus())
+            const button = pending.source === 'file' ? fileButton : loadButton
+            setPending(null)
+            queueMicrotask(() => button.current?.focus())
           }}
         />
       ) : (
-        <Button
-          ref={loadButton}
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!pasted.trim()}
-          onClick={askToLoad}
-        >
-          <Upload />
-          Load setup
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={loadButton}
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!pasted.trim()}
+            onClick={() => askToLoad(pasted, 'paste')}
+          >
+            <Upload />
+            Load setup
+          </Button>
+          <Button
+            ref={fileButton}
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-describedby={error?.source === 'file' ? `${id}-error ${id}-hint` : `${id}-hint`}
+            onClick={() => fileInput.current?.click()}
+          >
+            <FolderOpen />
+            Choose a file
+          </Button>
+        </div>
       )}
       {error && (
         <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
-          {error}
+          {error.text}
         </p>
       )}
       {/* Always there, so that a screen reader hears the report arrive */}
@@ -154,7 +217,8 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
         )}
       </div>
       <p ref={resultText} tabIndex={-1} role="status" className="text-muted-foreground text-sm outline-none">
-        {loaded && 'Setup loaded.'}
+        {loaded &&
+          (loaded.added > 0 ? `Setup loaded, with ${plural(loaded.added, 'copied message')} added.` : 'Setup loaded.')}
       </p>
     </div>
   )
