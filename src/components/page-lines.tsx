@@ -1,5 +1,6 @@
 import { ArrowUp } from 'lucide-react'
 import { type PurposePage, pageLines } from '../pages'
+import { SuggestNote } from './suggest-line'
 import { Button } from './ui/button'
 
 // Every line the builder can pick for a purpose, for someone who wants to read them before answering anything.
@@ -37,6 +38,9 @@ export function PageLines({
             </ul>
           </div>
         ))}
+      </div>
+      <div inert={!onStart}>
+        <SuggestNote>Wrote one of your own?</SuggestNote>
       </div>
       <div inert={!onStart}>
         <Button type="button" variant="outline" onClick={onStart ?? undefined}>

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { ColdDmBuilder } from './components/cold-dm-builder'
 import { PageHeader } from './components/page-header'
 import { PurposeLinks } from './components/purpose-links'
+import { SuggestLink } from './components/suggest-line'
 import { ThemeToggle } from './components/theme-toggle'
 import type { LinkValues } from './lib/link'
 import { AUTHOR_URL, REPOSITORY_URL, SAY42_URL } from './lib/site'
@@ -44,7 +45,8 @@ export default function App({ link, initialPage }: { link: LinkValues; initialPa
           ·{' '}
           <a href={REPOSITORY_URL} className="text-foreground underline underline-offset-2">
             Source on GitHub
-          </a>
+          </a>{' '}
+          · <SuggestLink />
         </p>
         <p className="mt-2">
           Also by Alexander:{' '}
