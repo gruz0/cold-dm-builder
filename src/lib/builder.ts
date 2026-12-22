@@ -437,7 +437,7 @@ export function greeting(name: string): string {
   return trimmed ? `Hi ${trimmed},` : 'Hi,'
 }
 
-function textFor(part: Part, pools: Pools, picks: Picks): string | null {
+export function textFor(part: Part, pools: Pools, picks: Picks): string | null {
   return pools[part].candidates.find((candidate) => candidate.key === picks[part])?.text ?? null
 }
 
@@ -574,8 +574,8 @@ function pickCombination<T>(lists: T[][], accept: (combination: T[]) => boolean,
   return accepted.length > 0 ? randomItem(accepted, random) : null
 }
 
-export function messageLength(context: ShuffleContext, picks: Picks): number {
-  const { text } = composeMessage({
+export function messageFor(context: ShuffleContext, picks: Picks): Message {
+  return composeMessage({
     name: context.name,
     signature: context.signature,
     openerOn: context.openerOn,
@@ -585,7 +585,10 @@ export function messageLength(context: ShuffleContext, picks: Picks): number {
     picks,
     breaks: context.breaks,
   })
-  return countCharacters(text)
+}
+
+export function messageLength(context: ShuffleContext, picks: Picks): number {
+  return countCharacters(messageFor(context, picks).text)
 }
 
 // Picks another line for each of `targets`: never the line shown now when there is another one, and in a
