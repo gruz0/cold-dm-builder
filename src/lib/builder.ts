@@ -93,12 +93,12 @@ function hasUnknownPlaceholder(text: string): boolean {
   return placeholdersIn(text).some((name) => !fieldFor(name))
 }
 
-// As it reads inside a line. Lines put their own "I" before the service and "about" before the reason, so one typed
-// with it would say it twice. The reason can also be followed by a comma, so it loses its own full stop.
+// As it reads inside a line. Lines put their own "I" before the service and "about" before the reason and the topic, so
+// one typed with it would say it twice. Those two can also be followed by a comma, so they lose their own full stop.
 function fieldValue(field: FieldId, fields: Fields): string {
   const value = fields[field].trim()
   if (field === 'service') return value.replace(/^I\s+/i, '')
-  if (field === 'reason') return value.replace(/^about\s+/i, '').replace(/[.!?]+$/, '')
+  if (field === 'reason' || field === 'topic') return value.replace(/^about\s+/i, '').replace(/[.!?]+$/, '')
   return value
 }
 
@@ -180,7 +180,7 @@ export function ownLineProblem(text: string, purpose: Purpose): string | null {
   const known = placeholdersFor(purpose)
   const fix =
     known.length > 0
-      ? `Use ${known.slice(0, -1).join(', ')} or ${known[known.length - 1]} instead, or remove it.`
+      ? `Use ${[known.slice(0, -1).join(', '), known[known.length - 1]].filter(Boolean).join(' or ')} instead, or remove it.`
       : 'Remove it, because this purpose has no placeholders.'
   for (const name of placeholdersIn(text)) {
     const field = fieldFor(name)

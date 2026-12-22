@@ -1,9 +1,16 @@
+import type { MessageFields } from '../content'
 import { type Random, type Selection, type ShuffleContext, shuffle, unlockedParts } from './builder'
 
 interface NextPerson {
   selection: Selection
   // Why the lines are the same as before, or null when they are not, or when every part is locked on purpose
   notice: string | null
+}
+
+// What stays of the unsaved details. People ask several contacts for the same intro, but every call is about something
+// else, and the last one's topic must not end up in a message to someone who was not there.
+export function detailsForNextPerson(fields: MessageFields): MessageFields {
+  return { ...fields, topic: '' }
 }
 
 // Other lines for the next person, after copying a message for this one. The context still has this person's name: the

@@ -3,17 +3,17 @@
 
 export type Relationship = 'new' | 'known'
 export type Format = 'dm' | 'request'
-export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services' | 'followup' | 'connected' | 'intro'
+export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services' | 'followup' | 'connected' | 'intro' | 'thanks'
 // Kept in the browser between visits
 type SavedFieldId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
-// Typed for each message and never saved, because they can name someone else
-export type MessageFieldId = 'target' | 'reason'
+// Typed for each message and never saved, because they can name someone else or say what was talked about
+export type MessageFieldId = 'target' | 'reason' | 'topic'
 export type FieldId = SavedFieldId | MessageFieldId
 export type SavedFields = Record<SavedFieldId, string>
 export type MessageFields = Record<MessageFieldId, string>
 export type Fields = SavedFields & MessageFields
 
-export const EMPTY_MESSAGE_FIELDS: MessageFields = { target: '', reason: '' }
+export const EMPTY_MESSAGE_FIELDS: MessageFields = { target: '', reason: '', topic: '' }
 
 export function isMessageField(field: FieldId): field is MessageFieldId {
   return Object.hasOwn(EMPTY_MESSAGE_FIELDS, field)
@@ -59,6 +59,7 @@ export const PLACEHOLDER_FIELDS: Record<string, FieldId> = {
   service: 'service',
   target: 'target',
   reason: 'reason',
+  topic: 'topic',
 }
 
 export const RELATIONSHIPS: { value: Relationship; label: string; description: string }[] = [
@@ -82,6 +83,7 @@ export const FIELD_NOTE_NAMES: Record<FieldId, string> = {
   service: 'what you do',
   target: 'who you want to meet',
   reason: 'what you want to talk about',
+  topic: 'what you talked about',
   signature: 'your name for the sign-off',
 }
 
@@ -383,6 +385,50 @@ export const PURPOSES: Purpose[] = [
       t('Could you put us in touch, or would you rather not?'),
       t('If you know them well enough, would you mind introducing us?'),
       t('Would you be comfortable introducing us, or is there a better way to go about it?'),
+    ],
+  },
+  {
+    id: 'thanks',
+    label: 'Thanks after a call',
+    description: 'For thanking someone after a call or a job interview.',
+    fields: [
+      {
+        id: 'topic',
+        label: 'What you talked about (optional)',
+        placeholder: 'how your team handles onboarding',
+        hint: 'Finishes the sentence “I enjoyed talking about …”. Never saved.',
+      },
+      signature,
+    ],
+    // You have just talked
+    relationship: 'known',
+    // You can already write to them, so there is no request to send
+    format: 'dm',
+    // The app does not know when you talked, or whether it was a call or an interview, so no line says
+    openers: {
+      new: [],
+      known: [
+        t('thanks for taking the time to talk to me.'),
+        t('thanks for the good conversation.'),
+        t('I wanted to say a proper thank you for your time.'),
+        t('thank you for being so open with me.'),
+      ],
+    },
+    // Some of these have to work without {topic}, because it is optional
+    context: [
+      t('I enjoyed talking about {topic}.'),
+      t('What you said about {topic} stuck with me.'),
+      t('What you told me about {topic} was really useful.'),
+      t('It was good to hear how you see things.'),
+      t('I came away with plenty to think about.'),
+      t('I learned a lot from talking to you.'),
+    ],
+    ask: [
+      t("If there's anything else you need from me, just ask."),
+      t("If any questions come up on your side, I'm happy to answer them."),
+      t('What would be a good next step from here?'),
+      t("I'd be glad to pick this up again whenever it suits you."),
+      t('No need to reply, I just wanted to say thanks.'),
     ],
   },
 ]

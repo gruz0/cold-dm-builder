@@ -53,7 +53,7 @@ import { applyExample, type Example, matchesExample, pickExample } from '../lib/
 import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
 import { applyLink, type LinkValues, linkOnPage, linkTo, takeLink } from '../lib/link'
-import { nextPerson } from '../lib/next-person'
+import { detailsForNextPerson, nextPerson } from '../lib/next-person'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { scrollToShow } from '../lib/scroll'
@@ -464,16 +464,17 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     copiedTimer.current = setTimeout(() => setCopied(false), 2000)
   }
 
-  // The same purpose, details and locks, for someone else. What an intro is about stays too: people ask several contacts
-  // for the same one.
+  // The same purpose, details and locks, for someone else. What you talked about goes, and a line that needs it goes too,
+  // even when it was locked.
   function startNextPerson() {
     if (!canMoveOn) return
-    const { selection: next, notice } = nextPerson(context)
+    const cleared = withAllowedLines({ ...state, messageFields: detailsForNextPerson(state.messageFields) }, selection)
+    const { selection: next, notice } = nextPerson(derive(cleared).context)
     clearTimeout(copiedTimer.current)
     setCopied(false)
     share.send('close')
     // Going back would show what the last person got
-    setState({ ...state, selection: next, history: [], recipient: '', copiedFor: null, notice, status: '' })
+    setState({ ...cleared, selection: next, history: [], recipient: '', copiedFor: null, notice, status: '' })
     focusRecipient()
   }
 
@@ -573,7 +574,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   // Deletes what the Danger zone was asked to. Choosing "choices" starts the first questions again.
   function deleteSaved(choice: ResetChoice) {
     const next = applyReset({ profile, psLines, signoffLines, ownLines }, choice)
-    // Picks and locks go with the choices, and nothing about the recipient or an intro is kept for a new start
+    // Picks and locks go with the choices, and nothing about the recipient, an intro or a call is kept for a new start
     const base: State = choice.choices
       ? {
           ...state,

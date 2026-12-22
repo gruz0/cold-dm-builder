@@ -40,6 +40,7 @@ const FILLED: Fields = {
   signature: 'Alex',
   target: 'someone on the payments team at Acme',
   reason: 'how they handle merchant onboarding',
+  topic: 'how your team handles onboarding',
 }
 
 function settings(overrides: Partial<Settings> & { purposeId?: PurposeId } = {}): Settings {
@@ -1084,5 +1085,41 @@ describe('asking for an intro', () => {
         }
       }
     }
+  })
+})
+
+describe('thanks after a call', () => {
+  const thanks = (overrides: Partial<Settings> = {}) => buildPools(settings({ purposeId: 'thanks', ...overrides }))
+
+  it('is a direct message to someone you have talked to, whatever is saved', () => {
+    const { purpose } = settings({ purposeId: 'thanks' })
+    expect(effectiveFormat(purpose, 'request')).toBe('dm')
+    for (const relationship of ['new', 'known'] as const) {
+      expect(thanks({ relationship }).opener.candidates).toHaveLength(purpose.openers.known.length)
+    }
+  })
+
+  it('has more than one line for every part without what you talked about', () => {
+    const pools = thanks({ fields: { ...FILLED, topic: '' } })
+    for (const part of ['opener', 'context', 'ask'] as const) {
+      expect(pools[part].candidates.length, part).toBeGreaterThan(1)
+    }
+    // And the topic is worth filling in
+    expect(thanks().context.candidates.length).toBeGreaterThan(pools.context.candidates.length)
+  })
+
+  it('reads well when the topic is typed with "about" or a full stop', () => {
+    for (const topic of ['about your roadmap', ' About  your roadmap. ', 'your roadmap?']) {
+      expect(fillLine('I enjoyed talking about {topic}, by the way.', { ...FILLED, topic }, 'a'), topic).toBe(
+        'I enjoyed talking about your roadmap, by the way.',
+      )
+    }
+  })
+
+  it('names its only placeholder when one of your own lines has another', () => {
+    const { purpose } = settings({ purposeId: 'thanks' })
+    expect(ownLineProblem('We talked at {company}.', purpose)).toBe(
+      '{company} needs a field that “Thanks after a call” does not have. Use {topic} instead, or remove it.',
+    )
   })
 })

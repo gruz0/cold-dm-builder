@@ -11,7 +11,7 @@ import {
 } from './builder'
 
 // Everything here lives in the visitor's own browser. The recipient's name is never stored, and neither is
-// who they are asked to introduce or why (see MessageFields).
+// who they are asked to introduce, why, or what you talked about (see MessageFields).
 const PROFILE_KEY = 'cold-dm-builder:profile'
 const PS_KEY = 'cold-dm-builder:ps'
 const SIGNOFFS_KEY = 'cold-dm-builder:signoffs'

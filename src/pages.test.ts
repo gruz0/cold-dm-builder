@@ -21,6 +21,7 @@ describe('the pages', () => {
       'following-up',
       'just-connected',
       'asking-for-an-intro',
+      'thank-you-after-interview',
     ])
   })
 
