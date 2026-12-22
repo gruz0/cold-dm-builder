@@ -24,6 +24,17 @@ const saved: Saved = {
   signoffLines: [{ id: 's1', text: 'Warmly,' }],
   ownLines: [own],
   hiddenLines: ['long time no talk.', 'Cheers,'],
+  sentMessages: [
+    {
+      id: 'm1',
+      date: '2026-12-22',
+      purposeId: 'hiring',
+      relationship: 'known',
+      format: 'dm',
+      lines: { ask: 'Should I send you the details?' },
+      replied: true,
+    },
+  ],
 }
 
 const only = (...items: (keyof ResetChoice)[]): ResetChoice => ({
@@ -41,6 +52,7 @@ describe('applyReset', () => {
     expect(applyReset(saved, only('signoffLines'))).toEqual({ ...saved, signoffLines: [] })
     expect(applyReset(saved, only('psLines'))).toEqual({ ...saved, psLines: [] })
     expect(applyReset(saved, only('hiddenLines'))).toEqual({ ...saved, hiddenLines: [] })
+    expect(applyReset(saved, only('sentMessages'))).toEqual({ ...saved, sentMessages: [] })
   })
 
   it('deletes only the name, leaving the other details', () => {
@@ -76,6 +88,7 @@ describe('applyReset', () => {
       signoffLines: [],
       ownLines: [],
       hiddenLines: [],
+      sentMessages: [],
     })
   })
 
@@ -93,6 +106,7 @@ describe('resetCounts', () => {
       signoffLines: 1,
       psLines: 1,
       hiddenLines: 2,
+      sentMessages: 1,
       name: 1,
       details: 5,
       choices: 1,
@@ -121,6 +135,7 @@ describe('describeReset', () => {
       '1 of your sign-off lines, 1 of your P.S. lines and your name',
     )
     expect(describeReset(only('hiddenLines'), counts)).toBe('your list of hidden lines')
+    expect(describeReset(only('sentMessages'), counts)).toBe('your list of copied messages')
     expect(describeReset(NO_RESET, counts)).toBe('')
   })
 })

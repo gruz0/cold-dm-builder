@@ -14,6 +14,7 @@ import {
   repeatOf,
   signoffRepeatOf,
 } from './builder'
+import type { SentMessage } from './sent'
 
 // Everything here lives in the visitor's own browser. The recipient's name is never stored, and neither is
 // who they are asked to introduce, why, or what you talked about (see MessageFields).
@@ -22,6 +23,8 @@ const PS_KEY = 'cold-dm-builder:ps'
 const SIGNOFFS_KEY = 'cold-dm-builder:signoffs'
 const LINES_KEY = 'cold-dm-builder:lines'
 const HIDDEN_KEY = 'cold-dm-builder:hidden'
+// Not part of the setup that people copy, because it goes to an AI or into a bug report
+const SENT_KEY = 'cold-dm-builder:copied'
 // Not part of the profile, which goes into the setup that people copy
 const SHARE_KEY = 'cold-dm-builder:share-asked'
 
@@ -313,6 +316,36 @@ export function parseHiddenLines(raw: string | null): string[] {
   return readHiddenLines(parseJson(raw)).lines
 }
 
+const SENT_PARTS = ['opener', 'context', 'ask', 'signoff', 'ps'] as const
+
+// The messages that were copied. One that does not make sense is dropped.
+export function parseSent(raw: string | null): SentMessage[] {
+  const saved = parseJson(raw)
+  if (!Array.isArray(saved)) return []
+  const ids = new Set<string>()
+  return saved.flatMap((item): SentMessage[] => {
+    if (!isRecord(item) || !isRecord(item.lines)) return []
+    const { id, date, lines } = item
+    const purpose = PURPOSES.find((candidate) => candidate.id === item.purposeId)
+    if (!purpose || typeof id !== 'string' || !id || ids.has(id)) return []
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return []
+    ids.add(id)
+    return [
+      {
+        id,
+        date,
+        purposeId: purpose.id,
+        relationship: item.relationship === 'known' ? 'known' : 'new',
+        format: item.format === 'request' ? 'request' : 'dm',
+        lines: Object.fromEntries(
+          SENT_PARTS.flatMap((part) => (typeof lines[part] === 'string' ? [[part, lines[part]]] : [])),
+        ),
+        replied: item.replied === true,
+      },
+    ]
+  })
+}
+
 // Storage can throw in private windows or when site data is blocked. The app works without it, it just forgets.
 export function loadProfile(): Profile {
   try {
@@ -392,6 +425,29 @@ export function saveHiddenLines(lines: string[]) {
   } catch {
     // Nothing to do: the hidden lines will be back after a reload
   }
+}
+
+// Null when nothing was saved, or when it cannot be read
+export function loadSent(): SentMessage[] | null {
+  try {
+    const raw = localStorage.getItem(SENT_KEY)
+    return raw === null ? null : parseSent(raw)
+  } catch {
+    return null
+  }
+}
+
+export function saveSent(messages: SentMessage[]) {
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify(messages))
+  } catch {
+    // Nothing to do: the copied messages will not survive a reload
+  }
+}
+
+// Another tab changed the copied messages, or cleared everything
+export function isSentChange(event: StorageEvent): boolean {
+  return event.key === SENT_KEY || event.key === null
 }
 
 export function loadShareAsked(): boolean {

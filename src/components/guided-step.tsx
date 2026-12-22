@@ -212,7 +212,7 @@ export function GuidedStep(props: GuidedStepProps) {
           {note && <p className="text-sm">{note}</p>}
         </div>
 
-        <form ref={body} onSubmit={submit} className="space-y-6">
+        <form ref={body} aria-labelledby="question" onSubmit={submit} className="space-y-6">
           {content}
 
           {(onBack || canCancel || hasForm) && (

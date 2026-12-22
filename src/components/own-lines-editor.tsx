@@ -293,6 +293,11 @@ export function OwnLinesEditor({
             Add
           </Button>
         </div>
+        {error && (
+          <p id={`${id}-error`} role="alert" className="text-destructive text-sm break-words">
+            {error}
+          </p>
+        )}
         <p id={`${id}-details`} className="text-muted-foreground text-sm">
           {placeholderHint(purpose)}
         </p>
@@ -305,11 +310,6 @@ export function OwnLinesEditor({
             }}
             label="Direct messages only (it assumes you’re already connected)"
           />
-        )}
-        {error && (
-          <p id={`${id}-error`} role="alert" className="text-destructive text-sm break-words">
-            {error}
-          </p>
         )}
         <p role="status" className="sr-only">
           {added ? 'Line added.' : ''}

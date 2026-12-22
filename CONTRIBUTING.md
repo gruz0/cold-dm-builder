@@ -24,7 +24,7 @@ bun run dev
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
 | `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines, and what "Use this one" does with them |
 | `src/lib/batch.ts` | A message for each of several people: reading the list of names, and giving everyone a different mix of lines that fits |
-| `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines, own lines and hidden lines in `localStorage`, guarded for blocked storage |
+| `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines, own lines, hidden lines and copied messages in `localStorage`, guarded for blocked storage |
 | `src/lib/snapshot.ts` | The copyable setup, for bug reports and for the user's AI: create it, parse it back, and explain why own lines are or aren't used |
 | `src/lib/prompt.ts` | The prompt the user pastes into their AI: `public/SETUP.md`, the built-in lines from `content.ts` and their setup |
 | `public/SETUP.md`, `public/AGENTS.md` | Served next to the app: how an AI writes a setup, and a short pointer to that for agents |
@@ -32,11 +32,12 @@ bun run dev
 | `src/lib/history.ts` | The Back button: earlier messages, and which of them can still be used |
 | `src/lib/next-person.ts` | The Next person button: other lines, with room left for another name, and which unsaved details stay |
 | `src/lib/link.ts` | Links that fill in the builder: read one, clear it from the address bar, and make one to share |
+| `src/lib/sent.ts` | The copied messages: what is kept of each, which got a reply, and how often a line was copied and answered |
 | `src/lib/share.ts` | When to ask, once, to pass the app on: after a copied message, once the person has left and come back |
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/scroll.ts` | How far to scroll to the message after the last first-visit question |
 | `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
-| `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `saved-setup.tsx` is everything about what is saved: `setup-snapshot.tsx` (the copy to keep or to report a bug with), `ai-setup.tsx` (the prompt for the user's AI), `setup-loader.tsx` (the paste box for both), `copy-link.tsx` and `danger-zone.tsx`, which deletes what you tick (logic in `src/lib/reset.ts`). `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's "Choose"; `batch-card.tsx` is the list for several people |
+| `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `saved-setup.tsx` is everything about what is saved: `setup-snapshot.tsx` (the copy to keep or to report a bug with), `ai-setup.tsx` (the prompt for the user's AI), `setup-loader.tsx` (the paste box for both), `copy-link.tsx` and `danger-zone.tsx`, which deletes what you tick (logic in `src/lib/reset.ts`). `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's "Choose"; `batch-card.tsx` is the list for several people, and `sent-card.tsx` the list of copied messages |
 | `src/components/ui` | Buttons, fields, cards and toggles (started from shadcn/ui and restyled), plus the segmented control |
 | `src/styles.css` | Colours, fonts and the few shared styles (see [Design](#design)) |
 | `src/analytics.ts` | Umami loader and the fixed event list |
@@ -121,6 +122,7 @@ Ask for the setup from "Your saved setup" at the bottom of the page (**Copy setu
 
 - Keep everything in the browser. No backend, no accounts, no AI or API calls.
 - Never save a recipient's name, including the list for several people, who they are asked to introduce and why, or what was talked about in a call. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
+- Copied messages are saved with their lines as written, placeholders and all, never the finished text, because that has names in it. They stay out of the copied setup, which goes to AIs and into bug reports. Counts are shown as counts: no percentages and no "best line", because one person's messages are a small sample.
 - Links carry their values after the `#`, never after a `?`, because a recipient's name must not reach a server. `takeLink()` clears them and has to run before `initAnalytics()` in `src/main.tsx`. A link must not set saved details, because anyone can make one.
 - Choosing another purpose on a purpose's page goes to the home page's address, not to the new purpose's. Analytics reports the address, and what someone picks is not its business.
 - Analytics events are fixed names with no properties (`example-used`, `message-generated`, `message-copied`, `share-link-copied`). Never send message text, names or saved fields.

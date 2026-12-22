@@ -5,14 +5,17 @@ import {
   loadOwnLines,
   loadProfile,
   loadPsLines,
+  loadSent,
   parseHiddenLines,
   parseOwnLines,
   parseProfile,
   parsePsLines,
+  parseSent,
   saveHiddenLines,
   saveOwnLines,
   saveProfile,
   savePsLines,
+  saveSent,
 } from './storage'
 
 describe('parseProfile', () => {
@@ -212,5 +215,46 @@ describe('details that can name someone else', () => {
     expect(profile.purposeId).toBe('thanks')
     expect(profile.fields).toEqual(DEFAULT_PROFILE.fields)
     expect(profile.fields).not.toHaveProperty('topic')
+  })
+})
+
+describe('parseSent', () => {
+  const message = {
+    id: 'm1',
+    date: '2026-12-22',
+    purposeId: 'hiring',
+    relationship: 'known',
+    format: 'request',
+    lines: { opener: "it's been a while.", ask: 'Should I send you the details?' },
+    replied: true,
+  }
+
+  it('reads back what was saved', () => {
+    expect(parseSent(JSON.stringify([message]))).toEqual([message])
+  })
+
+  it('drops what makes no sense and keeps the rest', () => {
+    const broken = [
+      null,
+      { ...message, id: '' },
+      { ...message, id: 'm2', purposeId: 'spam' },
+      { ...message, id: 'm3', date: 'yesterday' },
+      { ...message, id: 'm4', lines: null },
+      message,
+      message,
+    ]
+    expect(parseSent(JSON.stringify(broken))).toEqual([message])
+    expect(parseSent('not json')).toEqual([])
+    expect(parseSent('{}')).toEqual([])
+  })
+
+  it('keeps nothing it does not know, such as a name', () => {
+    const extra = { ...message, name: 'Sarah', lines: { ...message.lines, name: 'Sarah', context: 7 } }
+    expect(parseSent(JSON.stringify([extra]))).toEqual([message])
+  })
+
+  it('says when there is nothing to read, so that this tab keeps what it has', () => {
+    expect(loadSent()).toBeNull()
+    expect(() => saveSent([])).not.toThrow()
   })
 })

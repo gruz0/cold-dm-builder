@@ -28,8 +28,10 @@ import {
   countCharacters,
   EMPTY_SELECTION,
   effectiveFormat,
+  effectiveRelationship,
   isBreakable,
   limitFor,
+  type Message,
   messageFor,
   messageLength,
   newLineProblem,
@@ -61,6 +63,7 @@ import { detailsForNextPerson, nextPerson } from '../lib/next-person'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { scrollToShow } from '../lib/scroll'
+import { linesIn, lineUse, writtenLine } from '../lib/sent'
 import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
 import { firstStep, nextStep, previousStep, type Step, stepAfterExample } from '../lib/steps'
 import {
@@ -86,6 +89,7 @@ import { PageExamples } from './page-examples'
 import { PageLines } from './page-lines'
 import { type Hiding, PartPanel } from './part-panel'
 import { SavedSetup } from './saved-setup'
+import { SentCard, useSent } from './sent-card'
 import { SetupCard } from './setup-card'
 import { focusRecipient } from './setup-fields'
 import type { LoadResult } from './setup-loader'
@@ -282,6 +286,9 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   // Lines that are typed but not added yet, by where they are typed, so closing a panel does not lose them
   const [drafts, setDrafts] = useState<Record<string, LineDraft | undefined>>({})
   const share = useShare()
+  const sent = useSent(() => newId('sent'))
+  // Who the last copied message was for. The number tells two people with the same name, or without one, apart.
+  const person = useRef({ number: 0, name: '' })
 
   const { profile, psLines, signoffLines, ownLines, hiddenLines, selection } = state
   const { purpose, settings, pools, context } = derive(state)
@@ -528,6 +535,16 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     })
   }
 
+  // Remembers which lines were copied, for the list of copied messages. Never for whom.
+  function recordCopy(who: string, named: boolean, copiedMessage: Message, picks: Selection['picks']) {
+    sent.record(who, named, {
+      purposeId: purpose.id,
+      relationship: effectiveRelationship(purpose, settings.relationship),
+      format: settings.format,
+      lines: linesIn(copiedMessage, picks, { ownLines, signoffLines, psLines }),
+    })
+  }
+
   async function copy() {
     const { recipient } = state
     // Emptied first, so that copying again is said again
@@ -540,6 +557,9 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     }
     trackEvent('message-copied')
     share.send('copy')
+    const name = recipient.trim()
+    if (name !== person.current.name) person.current = { number: person.current.number + 1, name }
+    recordCopy(`message-${person.current.number}`, name !== '', message, selection.picks)
     setCopied(true)
     setState((current) => ({ ...current, notice: null, status: 'Message copied.', copiedFor: recipient }))
     clearTimeout(copiedTimer.current)
@@ -558,6 +578,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     clearTimeout(copiedTimer.current)
     setCopied(false)
     share.send('close')
+    person.current = { number: person.current.number + 1, name: '' }
     // Going back would show what the last person got
     setState({ ...cleared, selection: next, history: [], recipient: '', copiedFor: null, notice, status: '' })
     focusRecipient()
@@ -566,7 +587,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   function makeMessages() {
     const all = parseNames(state.names)
     if (all.length === 0) {
-      setState({ ...state, batchNotice: { rowId: null, text: 'Add at least one name first.' }, status: '' })
+      setState({
+        ...state,
+        batchNotice: { rowId: null, text: 'Add at least one name first.', error: true },
+        status: '',
+      })
       return
     }
     const names = all.slice(0, MAX_RECIPIENTS)
@@ -599,7 +624,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   }
 
   async function copyFor(row: BatchRow) {
-    const { text } = rowMessage(row, context)
+    const copiedMessage = rowMessage(row, context)
+    const { text } = copiedMessage
     setState((current) => ({ ...current, status: '' }))
     if (!(await copyText(text))) {
       const batchNotice = { rowId: row.id, text: 'Could not copy. Select the message and copy it yourself.' }
@@ -608,6 +634,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     }
     trackEvent('message-copied')
     share.send('copy-in-list')
+    recordCopy(row.id, true, copiedMessage, row.picks)
     setState((current) => ({
       ...current,
       batch: current.batch.map((candidate) =>
@@ -657,7 +684,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
   // Deletes what the Danger zone was asked to. Choosing "choices" starts the first questions again.
   function deleteSaved(choice: ResetChoice) {
-    const next = applyReset({ profile, psLines, signoffLines, ownLines, hiddenLines }, choice)
+    const { sentMessages, ...next } = applyReset(
+      { profile, psLines, signoffLines, ownLines, hiddenLines, sentMessages: sent.messages },
+      choice,
+    )
+    if (choice.sentMessages) sent.update(() => sentMessages)
     // Picks and locks go with the choices, and nothing about the recipient, an intro or a call is kept for a new start
     const base: State = choice.choices
       ? {
@@ -853,6 +884,13 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onShowPanel={showPanel}
           renderPanel={(part) => {
             const lengthIf = (key: string) => messageLength(context, { ...selection.picks, [part]: key })
+            const usageOf = (key: string) =>
+              lineUse(
+                sent.messages,
+                part,
+                writtenLine(part, key, { ownLines, signoffLines, psLines }) ?? '',
+                purpose.id,
+              )
             if (part === 'ps' || part === 'signoff') {
               const isPs = part === 'ps'
               const lines = isPs ? psLines : signoffLines
@@ -863,7 +901,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   key={`${part}-${linesVersion}`}
                   noun={isPs ? 'P.S.' : 'sign-off'}
                   heading={isPs ? 'Your P.S. lines' : 'Your own sign-offs'}
-                  placeholder={isPs ? 'Write your own P.S. line' : 'Write your own, such as “Warmly,”'}
+                  placeholder={isPs ? PS_EXAMPLES[0] : 'Write your own, such as “Warmly,”'}
                   introOn={
                     isPs
                       ? 'The app has no P.S. lines of its own, because a fun fact only works if it’s yours. Short, true, specific and easy to reply to is what works. Saved in this browser.'
@@ -883,6 +921,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   pickedKey={selection.picks[part]}
                   limit={limit}
                   lengthIf={lengthIf}
+                  usageOf={usageOf}
                   onPick={(key) => pickLine(part, key)}
                   hiding={isPs ? undefined : hidingFor(part)}
                   // The same lines for every purpose
@@ -909,6 +948,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 pickedKey={selection.picks[part]}
                 limit={limit}
                 lengthIf={lengthIf}
+                usageOf={usageOf}
                 purpose={purpose}
                 relationship={profile.relationship}
                 ownLines={ownLines}
@@ -948,6 +988,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onShuffle={shuffleFor}
           onCopy={copyFor}
         />
+
+        <SentCard key={linesVersion} messages={sent.messages} onUpdate={sent.update} />
       </div>
 
       <SavedSetup
@@ -955,7 +997,14 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
         getPrompt={prompt}
         onLoad={loadSnapshot}
         link={linkTo(window.location.origin + import.meta.env.BASE_URL, purpose, profile.relationship, settings.format)}
-        counts={resetCounts({ profile, psLines, signoffLines, ownLines, hiddenLines })}
+        counts={resetCounts({
+          profile,
+          psLines,
+          signoffLines,
+          ownLines,
+          hiddenLines,
+          sentMessages: sent.messages,
+        })}
         onDelete={deleteSaved}
       />
     </div>

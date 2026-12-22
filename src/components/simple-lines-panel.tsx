@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react'
 import { type Pool, type PsLine, REPEAT_NOTES, type Repeat } from '../lib/builder'
+import type { LineUse } from '../lib/sent'
 import { goToField, LineField } from './line-field'
 import { useLineUndo } from './line-undo'
 import type { DraftProps } from './own-lines-editor'
@@ -25,6 +26,7 @@ interface SimpleLinesPanelProps extends DraftProps {
   // Of a connection request, or null when the length does not matter
   limit: number | null
   lengthIf: (key: string) => number
+  usageOf: (key: string) => LineUse
   onPick: (key: string) => void
   // For a part with built-in lines
   hiding?: Hiding
@@ -52,6 +54,7 @@ export function SimpleLinesPanel({
   pickedKey,
   limit,
   lengthIf,
+  usageOf,
   onPick,
   hiding,
   draft,
@@ -91,6 +94,7 @@ export function SimpleLinesPanel({
           pickedKey={pickedKey}
           limit={limit}
           lengthIf={lengthIf}
+          usageOf={usageOf}
           onPick={onPick}
           hiding={hiding}
           onWrite={() => goToField(draftField.current)}

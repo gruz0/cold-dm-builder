@@ -1,8 +1,17 @@
 import type { OwnLine, PsLine } from './builder'
+import type { SentMessage } from './sent'
 import { DEFAULT_PROFILE, type Profile } from './storage'
 
 // Everything the app saves in the browser, split the way a person thinks about it
-export type ResetItem = 'ownLines' | 'signoffLines' | 'psLines' | 'hiddenLines' | 'name' | 'details' | 'choices'
+export type ResetItem =
+  | 'ownLines'
+  | 'signoffLines'
+  | 'psLines'
+  | 'hiddenLines'
+  | 'sentMessages'
+  | 'name'
+  | 'details'
+  | 'choices'
 
 export type ResetChoice = Record<ResetItem, boolean>
 
@@ -11,6 +20,7 @@ export const NO_RESET: ResetChoice = {
   signoffLines: false,
   psLines: false,
   hiddenLines: false,
+  sentMessages: false,
   name: false,
   details: false,
   choices: false,
@@ -21,6 +31,7 @@ export const RESET_ITEMS: ResetItem[] = [
   'signoffLines',
   'psLines',
   'hiddenLines',
+  'sentMessages',
   'name',
   'details',
   'choices',
@@ -32,6 +43,7 @@ export interface Saved {
   signoffLines: PsLine[]
   ownLines: OwnLine[]
   hiddenLines: string[]
+  sentMessages: SentMessage[]
 }
 
 // What there is to delete for each item, to disable the ones that are already empty
@@ -42,6 +54,7 @@ export function resetCounts(saved: Saved): Record<ResetItem, number> {
     signoffLines: saved.signoffLines.length,
     psLines: saved.psLines.length,
     hiddenLines: saved.hiddenLines.length,
+    sentMessages: saved.sentMessages.length,
     name: fields.signature.trim() ? 1 : 0,
     details:
       [fields.role, fields.companyType, fields.company, fields.service].filter((value) => value.trim()).length +
@@ -85,6 +98,7 @@ export function applyReset(saved: Saved, choice: ResetChoice): Saved {
     signoffLines: choice.signoffLines ? [] : saved.signoffLines,
     psLines: choice.psLines ? [] : saved.psLines,
     hiddenLines: choice.hiddenLines ? [] : saved.hiddenLines,
+    sentMessages: choice.sentMessages ? [] : saved.sentMessages,
   }
 }
 
@@ -93,6 +107,7 @@ const LABELS: Record<ResetItem, (count: number) => string> = {
   signoffLines: (count) => `${count} of your sign-off lines`,
   psLines: (count) => `${count} of your P.S. lines`,
   hiddenLines: () => 'your list of hidden lines',
+  sentMessages: () => 'your list of copied messages',
   name: () => 'your name',
   details: () => 'your role, company, kind of company and what you do',
   choices: () =>
