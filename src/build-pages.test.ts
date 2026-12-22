@@ -74,6 +74,16 @@ describe('the built pages', () => {
     expect(files['index.html'].match(/Hi Sarah,/g)).toHaveLength(1)
   })
 
+  it('says why to try it and answers questions on the home page only', () => {
+    for (const { title, text } of [...HOME.reasons, ...HOME.questions]) {
+      expect(files['index.html']).toContain(`${title}</h3>`)
+      expect(files['index.html']).toContain(text)
+      for (const { slug } of ALL_PAGES) expect(files[`${slug}/index.html`]).not.toContain(`${title}</h3>`)
+    }
+    // The button leads back to the question, which cannot be used before the app starts
+    expect(files['index.html']).toMatch(/<div inert=""><button[^>]*>.*Write my message<\/button>/)
+  })
+
   it('shows the first question before the app starts, but not as something to use yet', () => {
     const questions = {
       'index.html': 'What do you want to do?',

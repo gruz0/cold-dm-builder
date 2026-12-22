@@ -86,6 +86,7 @@ import {
 import { type Page, pageFits } from '../pages'
 import { BatchCard, type BatchNotice } from './batch-card'
 import { focusQuestion, GuidedStep } from './guided-step'
+import { HomeAbout } from './home-about'
 import { HOME_COLUMNS, HomeExample } from './home-example'
 import { focusChoose, MessageCard } from './message-card'
 import type { DraftProps, LineDraft, OwnLinesHandlers } from './own-lines-editor'
@@ -803,44 +804,48 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     const step = state.step
     // Someone changing the purpose later is not going back through the questions
     const previous = profile.setupDone ? null : previousStep(step, purpose, state.answered)
-    const showExample = step === 'purpose' && !page && !profile.setupDone && !state.fromLink
+    // The example and the reasons to try it, for someone who has just arrived on the home page
+    const showIntroduction = step === 'purpose' && !page && !profile.setupDone && !state.fromLink
     return (
-      <div className={showExample ? HOME_COLUMNS : 'space-y-8'}>
-        <GuidedStep
-          // On arrival, start at the top of the page, so that a screen reader reads what this is first
-          takeFocus={state.asked}
-          step={step}
-          profile={profile}
-          fields={settings.fields}
-          purpose={purpose}
-          answered={state.answered}
-          recipient={state.recipient}
-          usingExample={state.example !== null}
-          requestsOnly={page?.purposeId === null}
-          homeUrl={import.meta.env.BASE_URL}
-          canCancel={profile.setupDone}
-          onChoosePurpose={choosePurpose}
-          onChooseRelationship={chooseRelationship}
-          onRecipientChange={(recipient) => setState({ ...state, recipient, notice: null, status: '' })}
-          onFieldChange={changeField}
-          onToggleArticle={() =>
-            updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
-          }
-          onNext={() => go(nextStep(step, purpose, state.answered))}
-          onBack={previous ? () => go(previous) : null}
-          onCancel={() => {
-            focusNext.current = 'change-purpose'
-            go(null)
-          }}
-          onFinish={() => advance(state, null)}
-        />
-        {showExample && <HomeExample used={state.example} onUse={chooseExample} />}
-        {page && !profile.setupDone && (
-          <>
-            <PageExamples page={page} used={state.example} onUse={chooseExample} />
-            {page.purposeId && <PageLines page={page} onStart={focusQuestion} />}
-          </>
-        )}
+      <div className="space-y-8">
+        <div className={showIntroduction ? HOME_COLUMNS : 'space-y-8'}>
+          <GuidedStep
+            // On arrival, start at the top of the page, so that a screen reader reads what this is first
+            takeFocus={state.asked}
+            step={step}
+            profile={profile}
+            fields={settings.fields}
+            purpose={purpose}
+            answered={state.answered}
+            recipient={state.recipient}
+            usingExample={state.example !== null}
+            requestsOnly={page?.purposeId === null}
+            homeUrl={import.meta.env.BASE_URL}
+            canCancel={profile.setupDone}
+            onChoosePurpose={choosePurpose}
+            onChooseRelationship={chooseRelationship}
+            onRecipientChange={(recipient) => setState({ ...state, recipient, notice: null, status: '' })}
+            onFieldChange={changeField}
+            onToggleArticle={() =>
+              updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
+            }
+            onNext={() => go(nextStep(step, purpose, state.answered))}
+            onBack={previous ? () => go(previous) : null}
+            onCancel={() => {
+              focusNext.current = 'change-purpose'
+              go(null)
+            }}
+            onFinish={() => advance(state, null)}
+          />
+          {showIntroduction && <HomeExample used={state.example} onUse={chooseExample} />}
+          {page && !profile.setupDone && (
+            <>
+              <PageExamples page={page} used={state.example} onUse={chooseExample} />
+              {page.purposeId && <PageLines page={page} onStart={focusQuestion} />}
+            </>
+          )}
+        </div>
+        {showIntroduction && <HomeAbout onStart={focusQuestion} />}
       </div>
     )
   }

@@ -35,7 +35,48 @@ export const HOME = {
   title: 'Cold DM Builder: short LinkedIn messages, no AI',
   heading: 'Cold DM Builder',
   intro:
-    'Short LinkedIn messages and connection requests, put together from ready-made lines, with no AI in the app. Pick what the message is for, shuffle, change any line until it sounds like you, and copy it. Nothing you type leaves your browser.',
+    'You know who to write to, but not how to start. Get a short LinkedIn message from ready-made lines, shuffle and change it until it sounds like you, and copy it. It’s free, there’s no AI in the app, and nothing you type leaves your browser.',
+  // Follows "I’m Alex Kadyrov.", which has a link in it: see src/components/home-about.tsx
+  story:
+    'I made this for my own job search, and then added the other messages that are easy to put off: a follow-up, a thank-you, a hello after years of silence.',
+  reasons: [
+    {
+      title: 'You don’t start from an empty chat',
+      text: 'The first line is the hardest one to write. Here you get a whole message straight away, and changing a line is easier than inventing it.',
+    },
+    {
+      title: 'You choose every line',
+      text: 'Nothing is generated. You read each line before you use it, swap the ones you’d never say, and rewrite the rest in your own words.',
+    },
+    {
+      title: 'It stays short',
+      text: 'A hello, one line about what you want, and one question. It’s quick to read on a phone, and easy to answer, even with a no.',
+    },
+  ],
+  questions: [
+    { title: 'Is it free?', text: 'Yes. There’s no account, and the source is open.' },
+    {
+      title: 'Does it use AI?',
+      text: 'Not in the app. It picks from a list of ready-made lines and fills in your details.',
+    },
+    {
+      title: 'Does it send messages for me?',
+      text: 'No. You copy the message and send it yourself on LinkedIn.',
+    },
+    {
+      title: 'What happens to what I type?',
+      text: 'It stays in your browser. Your details and your own lines are saved there for next time, but not the names of the people you write to. The site counts visits and a few clicks, never what you type.',
+    },
+    {
+      title: 'Won’t everyone send the same message?',
+      // src/pages.test.ts checks the number
+      text: 'The built-in lines make 2,142 different messages, and new ones stay away from the last 10 you copied. You can also add lines of your own, which nobody else has.',
+    },
+    {
+      title: 'Will I get more replies?',
+      text: 'I don’t know, and I have no numbers to show you. It helps you write the message. The answer is up to them.',
+    },
+  ],
 }
 
 export const PAGES: PurposePage[] = [

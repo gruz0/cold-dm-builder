@@ -1,4 +1,5 @@
 import { GuidedStep } from './components/guided-step'
+import { HomeAbout } from './components/home-about'
 import { ExampleCard, HOME_COLUMNS } from './components/home-example'
 import { PageExamples } from './components/page-examples'
 import { PageHeader } from './components/page-header'
@@ -8,7 +9,6 @@ import { EMPTY_MESSAGE_FIELDS, PURPOSES } from './content'
 import { FIRST_EXAMPLE } from './lib/example'
 import { firstStep, type Step } from './lib/steps'
 import { DEFAULT_PROFILE } from './lib/storage'
-import { cn } from './lib/utils'
 import type { Page } from './pages'
 
 const nothing = () => {}
@@ -54,7 +54,7 @@ export function StaticPage({ page, base }: { page: Page | null; base: string }) 
         <div className="space-y-8">
           <PageHeader page={page} base={base} action={null} />
           {/* index.html adds "set-up" for someone who has answered the questions, who gets the builder instead, and
-              "from-link" for someone with a link that fills it in, who gets no example on the home page */}
+              "from-link" for someone with a link that fills it in, who gets only the builder on the home page */}
           {page ? (
             <div className="space-y-8 [.set-up_&]:hidden">
               <FirstQuestion page={page} base={base} />
@@ -62,9 +62,12 @@ export function StaticPage({ page, base }: { page: Page | null; base: string }) 
               {page.purposeId && <PageLines page={page} onStart={null} />}
             </div>
           ) : (
-            <div className={cn(HOME_COLUMNS, '[.from-link_&]:hidden [.set-up_&]:hidden')}>
-              <FirstQuestion page={null} base={base} />
-              <ExampleCard example={FIRST_EXAMPLE} action={null} used={false} onUse={null} />
+            <div className="space-y-8 [.from-link_&]:hidden [.set-up_&]:hidden">
+              <div className={HOME_COLUMNS}>
+                <FirstQuestion page={null} base={base} />
+                <ExampleCard example={FIRST_EXAMPLE} action={null} used={false} onUse={null} />
+              </div>
+              <HomeAbout onStart={null} />
             </div>
           )}
         </div>
