@@ -87,7 +87,7 @@ Ask for the setup from "Reporting a problem?" at the bottom of the page. Paste i
 ## Product and privacy conventions
 
 - Keep everything in the browser. No backend, no accounts, no AI or API calls.
-- Never save a recipient's name, including the list for several people. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
+- Never save a recipient's name, including the list for several people, or who they are asked to introduce and why. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
 - Analytics events are fixed names with no properties (`message-generated`, `message-copied`). Never send message text, names or saved fields.
 - Don't claim reply rates or results, and don't state other LinkedIn limits: they change and can't be checked here.
 

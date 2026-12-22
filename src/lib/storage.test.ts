@@ -171,3 +171,12 @@ describe('with storage blocked', () => {
     expect(() => saveOwnLines([])).not.toThrow()
   })
 })
+
+describe('details that can name someone else', () => {
+  it('are not read into the profile that gets saved', () => {
+    const profile = parseProfile(JSON.stringify({ purposeId: 'intro', fields: { target: 'Maria', reason: 'billing' } }))
+    expect(profile.purposeId).toBe('intro')
+    expect(profile.fields).toEqual(DEFAULT_PROFILE.fields)
+    expect(profile.fields).not.toHaveProperty('target')
+  })
+})

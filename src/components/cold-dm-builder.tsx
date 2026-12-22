@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { trackEvent } from '../analytics'
 import {
+  EMPTY_MESSAGE_FIELDS,
   type FieldId,
   type Format,
+  isMessageField,
+  type MessageFields,
   PS_EXAMPLES,
   PURPOSES,
   type Purpose,
@@ -78,6 +81,8 @@ interface State {
   ownLines: OwnLine[]
   // Typed for each message and never saved
   recipient: string
+  // The same, for the details that can name someone else
+  messageFields: MessageFields
   // The same, for writing to several people at once: the names as typed, and a message for each
   names: string
   batch: BatchRow[]
@@ -109,7 +114,7 @@ function derive(state: State): Derived {
     purpose,
     relationship: profile.relationship,
     format,
-    fields: profile.fields,
+    fields: { ...profile.fields, ...state.messageFields },
     articleOverride: profile.articleOverride,
     openerOn: profile.openerOn,
     psOn: profile.psOn,
@@ -142,6 +147,7 @@ function initialState(): State {
     signoffLines: loadSignoffLines(),
     ownLines: loadOwnLines(),
     recipient: '',
+    messageFields: EMPTY_MESSAGE_FIELDS,
     names: '',
     batch: [],
     batchNotice: null,
@@ -160,10 +166,16 @@ function withAllowedLines(state: State, selection: Selection): State {
   return { ...next, batch: refreshBatch(state.batch, derive(next).context) }
 }
 
-// Applies a change to the saved details or the P.S. lines
+// Applies a change to the details or the lines
 function change(
   state: State,
-  changes: { profile?: Profile; psLines?: PsLine[]; signoffLines?: PsLine[]; ownLines?: OwnLine[] },
+  changes: {
+    profile?: Profile
+    messageFields?: MessageFields
+    psLines?: PsLine[]
+    signoffLines?: PsLine[]
+    ownLines?: OwnLine[]
+  },
 ): State {
   return withAllowedLines({ ...state, ...changes, notice: null, batchNotice: null, status: '' }, state.selection)
 }
@@ -389,7 +401,7 @@ export function ColdDmBuilder() {
   }
 
   function snapshot() {
-    return createSnapshot({ profile, psLines, signoffLines, ownLines, selection, settings, pools })
+    return createSnapshot({ profile, psLines, signoffLines, ownLines, selection, settings })
   }
 
   function prompt() {
@@ -422,9 +434,17 @@ export function ColdDmBuilder() {
   // Deletes what the Danger zone was asked to. Choosing "choices" starts the first questions again.
   function deleteSaved(choice: ResetChoice) {
     const next = applyReset({ profile, psLines, signoffLines, ownLines }, choice)
-    // Picks and locks go with the choices, and no recipient is kept for a new start
+    // Picks and locks go with the choices, and nothing about the recipient or an intro is kept for a new start
     const base: State = choice.choices
-      ? { ...state, selection: EMPTY_SELECTION, history: [], recipient: '', names: '', batch: [] }
+      ? {
+          ...state,
+          selection: EMPTY_SELECTION,
+          history: [],
+          recipient: '',
+          messageFields: EMPTY_MESSAGE_FIELDS,
+          names: '',
+          batch: [],
+        }
       : state
     const after = change(base, next)
     setLinesVersion(linesVersion + 1)
@@ -432,6 +452,10 @@ export function ColdDmBuilder() {
   }
 
   function changeField(field: FieldId, value: string) {
+    if (isMessageField(field)) {
+      setState(change(state, { messageFields: { ...state.messageFields, [field]: value } }))
+      return
+    }
     updateProfile({ fields: { ...profile.fields, [field]: value } })
   }
 
@@ -492,6 +516,7 @@ export function ColdDmBuilder() {
       <GuidedStep
         step={step}
         profile={profile}
+        fields={settings.fields}
         purpose={purpose}
         recipient={state.recipient}
         canCancel={profile.setupDone}
@@ -518,6 +543,7 @@ export function ColdDmBuilder() {
       <div className="space-y-6">
         <SetupCard
           profile={profile}
+          fields={settings.fields}
           purpose={purpose}
           recipient={state.recipient}
           onChangePurpose={() => go('purpose')}

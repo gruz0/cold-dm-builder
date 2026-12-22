@@ -1,6 +1,15 @@
 import { ArrowLeft, Check } from 'lucide-react'
 import { type FormEvent, type ReactNode, useEffect, useRef } from 'react'
-import { type FieldId, PURPOSES, type Purpose, type PurposeId, RELATIONSHIPS, type Relationship } from '../content'
+import {
+  type FieldId,
+  type Fields,
+  isMessageField,
+  PURPOSES,
+  type Purpose,
+  type PurposeId,
+  RELATIONSHIPS,
+  type Relationship,
+} from '../content'
 import { nextStep, type Step, stepsFor } from '../lib/steps'
 import type { Profile } from '../lib/storage'
 import { cn } from '../lib/utils'
@@ -11,6 +20,7 @@ import { Card, CardContent } from './ui/card'
 interface GuidedStepProps {
   step: Step
   profile: Profile
+  fields: Fields
   purpose: Purpose
   recipient: string
   // Someone who is already set up and only wants another purpose can back out
@@ -35,6 +45,16 @@ const QUESTIONS: Record<Step, { title: string; hint?: string }> = {
   },
   relationship: { title: 'Have you talked before?', hint: 'This decides how the message opens.' },
   details: { title: 'A few details about you', hint: 'Saved in this browser as you type. Nowhere else.' },
+}
+
+// For a purpose whose details are about someone else, and not saved
+const UNSAVED_DETAILS = { title: 'A few details about the intro', hint: 'For this message only. Never saved.' }
+
+function questionFor(step: Step, purpose: Purpose, name: string): { title: string; hint?: string } {
+  // The name greets you where it reads naturally, and is left out when it was skipped
+  if (step === 'purpose' && name) return { ...QUESTIONS.purpose, title: `${name}, what do you want to do?` }
+  if (step === 'details' && purpose.fields.some((field) => isMessageField(field.id))) return UNSAVED_DETAILS
+  return QUESTIONS[step]
 }
 
 function ChoiceButton({
@@ -72,9 +92,7 @@ export function GuidedStep(props: GuidedStepProps) {
   const steps = stepsFor(purpose)
   const position = steps.indexOf(step) + 1
   const name = profile.fields.signature.trim()
-  // The name greets you where it reads naturally, and is left out when it was skipped
-  const question =
-    step === 'purpose' && name ? { ...QUESTIONS.purpose, title: `${name}, what do you want to do?` } : QUESTIONS[step]
+  const question = questionFor(step, purpose, name)
   const isLast = nextStep(step, purpose) === null
   const body = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -131,6 +149,7 @@ export function GuidedStep(props: GuidedStepProps) {
     content = (
       <DetailsFields
         profile={profile}
+        fields={props.fields}
         purpose={purpose}
         skip={['signature']}
         onFieldChange={props.onFieldChange}

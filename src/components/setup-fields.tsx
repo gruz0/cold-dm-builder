@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { FieldId, Purpose } from '../content'
+import type { FieldId, Fields, Purpose } from '../content'
 import { type Article, resolveArticle } from '../lib/builder'
 import type { Profile } from '../lib/storage'
 import { Button } from './ui/button'
@@ -60,6 +60,7 @@ export function NameField({ value, onChange }: { value: string; onChange: (name:
 
 interface DetailsFieldsProps {
   profile: Profile
+  fields: Fields
   purpose: Purpose
   // Fields asked somewhere else, such as the name on the first screen
   skip?: FieldId[]
@@ -67,8 +68,15 @@ interface DetailsFieldsProps {
   onToggleArticle: () => void
 }
 
-// The saved details this purpose needs
-export function DetailsFields({ profile, purpose, skip = [], onFieldChange, onToggleArticle }: DetailsFieldsProps) {
+// The details this purpose needs. Most are saved; the ones that can name someone else are not.
+export function DetailsFields({
+  profile,
+  fields,
+  purpose,
+  skip = [],
+  onFieldChange,
+  onToggleArticle,
+}: DetailsFieldsProps) {
   const role = profile.fields.role.trim()
   const article: Article = resolveArticle(profile.fields.role, profile.articleOverride)
   const otherArticle: Article = article === 'a' ? 'an' : 'a'
@@ -97,7 +105,7 @@ export function DetailsFields({ profile, purpose, skip = [], onFieldChange, onTo
               <div className="flex gap-2">
                 <Input
                   id={id}
-                  value={profile.fields[field.id]}
+                  value={fields[field.id]}
                   placeholder={field.placeholder}
                   autoComplete={AUTOCOMPLETE[field.id] ?? 'off'}
                   aria-describedby={hint ? hintId : undefined}

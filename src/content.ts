@@ -3,9 +3,21 @@
 
 export type Relationship = 'new' | 'known'
 export type Format = 'dm' | 'request'
-export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services' | 'followup' | 'connected'
-export type FieldId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
-export type Fields = Record<FieldId, string>
+export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services' | 'followup' | 'connected' | 'intro'
+// Kept in the browser between visits
+type SavedFieldId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
+// Typed for each message and never saved, because they can name someone else
+export type MessageFieldId = 'target' | 'reason'
+export type FieldId = SavedFieldId | MessageFieldId
+export type SavedFields = Record<SavedFieldId, string>
+export type MessageFields = Record<MessageFieldId, string>
+export type Fields = SavedFields & MessageFields
+
+export const EMPTY_MESSAGE_FIELDS: MessageFields = { target: '', reason: '' }
+
+export function isMessageField(field: FieldId): field is MessageFieldId {
+  return Object.hasOwn(EMPTY_MESSAGE_FIELDS, field)
+}
 
 export interface Line {
   text: string
@@ -45,6 +57,8 @@ export const PLACEHOLDER_FIELDS: Record<string, FieldId> = {
   company_type: 'companyType',
   company: 'company',
   service: 'service',
+  target: 'target',
+  reason: 'reason',
 }
 
 export const RELATIONSHIPS: { value: Relationship; label: string; description: string }[] = [
@@ -66,6 +80,8 @@ export const FIELD_NOTE_NAMES: Record<FieldId, string> = {
   companyType: 'the kind of company',
   company: 'your company',
   service: 'what you do',
+  target: 'who you want to meet',
+  reason: 'what you want to talk about',
   signature: 'your name for the sign-off',
 }
 
@@ -318,6 +334,55 @@ export const PURPOSES: Purpose[] = [
       t('What are you working on these days?'),
       t('How did you end up doing what you do?'),
       t("If there's anything I can help with, just ask."),
+    ],
+  },
+  {
+    id: 'intro',
+    label: 'Asking for an intro',
+    description: 'For asking someone to introduce you to a person they may know.',
+    fields: [
+      {
+        id: 'target',
+        label: 'Who you want to meet',
+        placeholder: 'someone on the payments team at Acme',
+        hint: 'Finishes the sentence “I’d love to talk to …”. Never saved.',
+      },
+      {
+        id: 'reason',
+        label: 'What you want to talk to them about',
+        placeholder: 'how they handle merchant onboarding',
+        hint: 'Finishes the sentence “I’d love to talk to them about …”. Never saved.',
+      },
+      signature,
+    ],
+    openers: {
+      new: [
+        t("we're connected here but have never actually talked.", { dmOnly: true }),
+        t("we've never spoken, so I'll keep it short."),
+        t("this is a cold message, but at least it's a short one."),
+        t("we've never spoken, so feel free to say no to this."),
+      ],
+      known: [
+        t("it's been a while."),
+        t('long time no talk.'),
+        t("I hope you don't mind a quick favour after all this time."),
+        // Says nothing about time, for someone you talked to recently
+        t('I have a small favour to ask.'),
+      ],
+    },
+    // A connection on LinkedIn may be a stranger, so no line says that they know the person
+    context: [
+      t("I'd love to talk to {target} about {reason}."),
+      t("I'm trying to reach {target}, and I noticed you might know them."),
+      t('I want to ask {target} about {reason}, and I thought you might know them.'),
+    ],
+    // No context line asks for the intro, so every one of these has to
+    ask: [
+      t('If you think it makes sense, would you be up for a quick intro?'),
+      t("If you're comfortable with it, an intro would mean a lot, and I can send a short note you can forward."),
+      t('Could you put us in touch, or would you rather not?'),
+      t('If you know them well enough, would you mind introducing us?'),
+      t('Would you be comfortable introducing us, or is there a better way to go about it?'),
     ],
   },
 ]
