@@ -3,7 +3,7 @@ import { EMPTY_SELECTION, type Locks, type Picks, type Pool, type ShuffleContext
 import { type History, remember, stepBack } from './history'
 
 function pool(...texts: string[]): Pool {
-  return { candidates: texts.map((text) => ({ key: text, text })), unavailable: [], note: '' }
+  return { candidates: texts.map((text) => ({ key: text, text })), unavailable: [], hidden: [], note: '' }
 }
 
 function picks(opener: string | null, context: string, ask: string): Picks {

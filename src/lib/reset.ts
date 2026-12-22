@@ -2,7 +2,7 @@ import type { OwnLine, PsLine } from './builder'
 import { DEFAULT_PROFILE, type Profile } from './storage'
 
 // Everything the app saves in the browser, split the way a person thinks about it
-export type ResetItem = 'ownLines' | 'signoffLines' | 'psLines' | 'name' | 'details' | 'choices'
+export type ResetItem = 'ownLines' | 'signoffLines' | 'psLines' | 'hiddenLines' | 'name' | 'details' | 'choices'
 
 export type ResetChoice = Record<ResetItem, boolean>
 
@@ -10,18 +10,28 @@ export const NO_RESET: ResetChoice = {
   ownLines: false,
   signoffLines: false,
   psLines: false,
+  hiddenLines: false,
   name: false,
   details: false,
   choices: false,
 }
 
-export const RESET_ITEMS: ResetItem[] = ['ownLines', 'signoffLines', 'psLines', 'name', 'details', 'choices']
+export const RESET_ITEMS: ResetItem[] = [
+  'ownLines',
+  'signoffLines',
+  'psLines',
+  'hiddenLines',
+  'name',
+  'details',
+  'choices',
+]
 
 export interface Saved {
   profile: Profile
   psLines: PsLine[]
   signoffLines: PsLine[]
   ownLines: OwnLine[]
+  hiddenLines: string[]
 }
 
 // What there is to delete for each item, to disable the ones that are already empty
@@ -31,6 +41,7 @@ export function resetCounts(saved: Saved): Record<ResetItem, number> {
     ownLines: saved.ownLines.length,
     signoffLines: saved.signoffLines.length,
     psLines: saved.psLines.length,
+    hiddenLines: saved.hiddenLines.length,
     name: fields.signature.trim() ? 1 : 0,
     details:
       [fields.role, fields.companyType, fields.company, fields.service].filter((value) => value.trim()).length +
@@ -72,6 +83,7 @@ export function applyReset(saved: Saved, choice: ResetChoice): Saved {
     ownLines: choice.ownLines ? [] : saved.ownLines,
     signoffLines: choice.signoffLines ? [] : saved.signoffLines,
     psLines: choice.psLines ? [] : saved.psLines,
+    hiddenLines: choice.hiddenLines ? [] : saved.hiddenLines,
   }
 }
 
@@ -79,6 +91,7 @@ const LABELS: Record<ResetItem, (count: number) => string> = {
   ownLines: (count) => `${count} of your openers, context lines and asks`,
   signoffLines: (count) => `${count} of your sign-off lines`,
   psLines: (count) => `${count} of your P.S. lines`,
+  hiddenLines: () => 'your list of hidden lines (they come back)',
   name: () => 'your name',
   details: () => 'your role, company, kind of company and what you do',
   choices: () => 'your choices (purpose, talked before, message type, which parts are on, line breaks and locks)',

@@ -1,5 +1,5 @@
 import { ArrowRight, Check, Copy, CornerDownLeft, Lock, LockOpen, Settings, Shuffle, Undo2 } from 'lucide-react'
-import { type ReactNode, useId, useState } from 'react'
+import { type ReactNode, useId } from 'react'
 import { FORMATS, type Format } from '../content'
 import {
   CONNECTION_REQUEST_LIMIT,
@@ -71,6 +71,11 @@ interface MessageCardProps {
   onNextPerson: () => void
   // Asks to pass the app on, under the message
   sharePrompt: ReactNode
+  // The row whose gear is open, or null
+  openPart: Part | null
+  onOpenPartChange: (part: Part | null) => void
+  // Opens a row's gear and takes the keyboard there
+  onShowPanel: (part: Part) => void
   // What opens under a row's gear: the lines to choose from and the user's own lines
   renderPanel: (part: Part) => ReactNode
   className?: string
@@ -83,6 +88,15 @@ const ICON_KEY = [
   { icon: LockOpen, text: 'Keep when shuffling' },
   { icon: Settings, text: 'Choose or write' },
 ]
+
+function gearId(part: Part) {
+  return `choose-${part}`
+}
+
+// Takes the keyboard to a row's gear, scrolling it into view
+export function focusGear(part: Part) {
+  document.getElementById(gearId(part))?.focus()
+}
 
 export function MessageCard({
   message,
@@ -115,6 +129,9 @@ export function MessageCard({
   canMoveOn,
   onNextPerson,
   sharePrompt,
+  openPart,
+  onOpenPartChange,
+  onShowPanel,
   renderPanel,
   className,
 }: MessageCardProps) {
@@ -127,7 +144,6 @@ export function MessageCard({
     ps: { label: 'Add a P.S. to the message', onChange: onPsOnChange },
   }
   const panelId = useId()
-  const [openPart, setOpenPart] = useState<Part | null>(null)
 
   return (
     <Card className={className}>
@@ -232,18 +248,18 @@ export function MessageCard({
               const key = `${index}-${segment.kind}-${segment.part ?? ''}`
               if (segment.kind === 'plain' || !segment.part) return <span key={key}>{segment.text}</span>
               const active = activePart === segment.part
-              const field = segment.field
+              const { part, field } = segment
               const noteClass = cn(
                 'text-muted-foreground border border-dashed px-1 font-sans text-sm',
                 active && 'border-foreground/60',
               )
-              if (segment.kind === 'note' && field) {
-                // The note says what is missing, so it also takes you to the place to add it
+              if (segment.kind === 'note' && (field || segment.allHidden)) {
+                // The note says what is missing, so it also takes you to the place to add it or show it again
                 return (
                   <button
                     key={key}
                     type="button"
-                    onClick={() => focusField(field)}
+                    onClick={() => (field ? focusField(field) : onShowPanel(part))}
                     className={cn(
                       noteClass,
                       'hover:text-foreground hover:border-foreground/60 focus-visible:ring-ring cursor-pointer text-left whitespace-normal focus-visible:outline-hidden focus-visible:ring-[3px]',
@@ -360,6 +376,7 @@ export function MessageCard({
                       </>
                     )}
                     <Button
+                      id={gearId(part)}
                       type="button"
                       variant={expanded ? 'on' : 'outline'}
                       size="icon-sm"
@@ -367,7 +384,7 @@ export function MessageCard({
                       aria-controls={`${panelId}-${part}`}
                       aria-label={`Choose or write ${inSentence} lines${ownCount > 0 ? ` (you have ${ownCount})` : ''}`}
                       title="Choose a line, or write your own"
-                      onClick={() => setOpenPart(expanded ? null : part)}
+                      onClick={() => onOpenPartChange(expanded ? null : part)}
                     >
                       <Settings />
                     </Button>

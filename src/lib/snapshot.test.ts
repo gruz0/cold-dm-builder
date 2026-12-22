@@ -9,7 +9,7 @@ const purpose = PURPOSES[2] // reconnecting: always "talked before"
 const stuck: OwnLine = { id: 'own-1', purposeId: 'reconnect', part: 'opener', relationship: 'known', text: 'zxc' }
 const wrong: OwnLine = { id: 'own-2', purposeId: 'hiring', part: 'opener', relationship: 'new', text: 'abc' }
 
-function snapshotOf(ownLines: OwnLine[], signoffLines: PsLine[] = []) {
+function snapshotOf(ownLines: OwnLine[], signoffLines: PsLine[] = [], hiddenLines: string[] = []) {
   const profile = { ...DEFAULT_PROFILE, purposeId: 'reconnect' as const, relationship: 'known' as const }
   const settings: Settings = {
     purpose,
@@ -23,6 +23,7 @@ function snapshotOf(ownLines: OwnLine[], signoffLines: PsLine[] = []) {
     signoffOn: false,
     signoffLines,
     ownLines,
+    hiddenLines,
   }
   const pools = buildPools(settings)
   const selection = reconcile(EMPTY_SELECTION, pools, () => 0)
@@ -31,6 +32,7 @@ function snapshotOf(ownLines: OwnLine[], signoffLines: PsLine[] = []) {
     psLines: [{ id: 'p1', text: 'Hello.' }],
     signoffLines,
     ownLines,
+    hiddenLines,
     selection,
     settings,
   })
@@ -60,10 +62,19 @@ describe('createSnapshot', () => {
       signoffOn: false,
       signoffLines: [],
       ownLines: [],
+      hiddenLines: [],
     }
     const copyOf = (settings: Settings) => {
       const selection = reconcile(EMPTY_SELECTION, buildPools(settings), () => 0)
-      return createSnapshot({ profile, psLines: [], signoffLines: [], ownLines: [], selection, settings })
+      return createSnapshot({
+        profile,
+        psLines: [],
+        signoffLines: [],
+        ownLines: [],
+        hiddenLines: [],
+        selection,
+        settings,
+      })
     }
 
     const text = copyOf(base)
@@ -92,10 +103,19 @@ describe('createSnapshot', () => {
       signoffOn: false,
       signoffLines: [],
       ownLines: [own],
+      hiddenLines: [],
     }
     const picks = { ...EMPTY_SELECTION.picks, context: `own:${own.id}` }
     const selection = reconcile({ ...EMPTY_SELECTION, picks }, buildPools(settings), () => 0)
-    const text = createSnapshot({ profile, psLines: [], signoffLines: [], ownLines: [own], selection, settings })
+    const text = createSnapshot({
+      profile,
+      psLines: [],
+      signoffLines: [],
+      ownLines: [own],
+      hiddenLines: [],
+      selection,
+      settings,
+    })
     expect(text).not.toContain('merger')
     expect(JSON.parse(text).diagnostics.messageWithoutName).toContain('We talked about {topic}.')
   })
@@ -120,6 +140,7 @@ describe('parseSnapshot', () => {
       psLines: [{ id: 'p1', text: 'Hello.' }],
       signoffLines: [],
       ownLines: [stuck],
+      hiddenLines: [],
       selection,
       issues: [],
     })
@@ -130,10 +151,42 @@ describe('parseSnapshot', () => {
     expect(parseSnapshot(text)).toMatchObject({ signoffLines: [{ id: 's1', text: 'Warmly,' }] })
   })
 
+  it('carries the hidden lines, and leaves them out of what can be picked', () => {
+    const { text } = snapshotOf([], [], ['long time no talk.'])
+    expect(JSON.parse(text).diagnostics.linesToPickFrom.opener).toBe(purpose.openers.known.length - 1)
+    expect(parseSnapshot(text)).toMatchObject({ hiddenLines: ['long time no talk.'], issues: [] })
+  })
+
+  it('hides nothing for a setup from before lines could be hidden', () => {
+    const { hiddenLines, ...old } = JSON.parse(snapshotOf([stuck]).text)
+    expect(hiddenLines).toEqual([])
+    expect(parseSnapshot(JSON.stringify(old))).toMatchObject({ hiddenLines: [], issues: [] })
+  })
+
+  it('reports hidden lines it cannot use', () => {
+    const data = JSON.parse(snapshotOf([]).text)
+    const load = (hiddenLines: unknown) => parseSnapshot(JSON.stringify({ ...data, hiddenLines }))
+    expect(load(['Cheers,', 'no such line.', 7])).toMatchObject({
+      hiddenLines: ['Cheers,'],
+      issues: [
+        { what: 'Hidden line 2 ("no such line.")', skipped: true },
+        { what: 'Hidden line 3', why: 'it must be the text of a line', skipped: true },
+      ],
+    })
+    expect(load('Cheers,')).toMatchObject({ hiddenLines: [], issues: [{ what: 'hiddenLines', skipped: true }] })
+  })
+
   it('gives back a setup made for an AI, which has no diagnosis', () => {
     const { text, profile, selection } = snapshotOf([stuck])
     const { diagnostics, ...rest } = JSON.parse(text)
-    const setup = createSetup({ profile, selection, psLines: rest.psLines, signoffLines: [], ownLines: [stuck] })
+    const setup = createSetup({
+      profile,
+      selection,
+      psLines: rest.psLines,
+      signoffLines: [],
+      ownLines: [stuck],
+      hiddenLines: [],
+    })
     expect(JSON.parse(setup)).toEqual(rest)
     expect(parseSnapshot(setup)).toMatchObject({ ownLines: [stuck], issues: [] })
   })

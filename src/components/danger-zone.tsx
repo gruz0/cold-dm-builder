@@ -17,6 +17,10 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
   },
   signoffLines: { label: 'My sign-off lines', hint: (count) => (count ? `${count} you wrote` : 'None yet') },
   psLines: { label: 'My P.S. lines', hint: (count) => (count ? `${count} you wrote` : 'None yet') },
+  hiddenLines: {
+    label: 'My hidden lines',
+    hint: (count) => (count ? `${count} of the app’s own lines, which come back` : 'None yet'),
+  },
   name: { label: 'My name', hint: (count) => (count ? 'The name under your sign-off' : 'Not entered') },
   details: {
     label: 'My role, company, kind of company and what I do',

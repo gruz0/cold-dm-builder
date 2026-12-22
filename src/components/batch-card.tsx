@@ -23,7 +23,7 @@ interface BatchCardProps {
   different: number
   isRequest: boolean
   // What to fill in before there is a whole message to make, or null when there is nothing
-  missing: { note: string; field?: FieldId } | null
+  missing: { note: string; field?: FieldId; onShow?: () => void } | null
   notice: BatchNotice | null
   onNamesChange: (names: string) => void
   onMake: () => void
@@ -87,11 +87,11 @@ export function BatchCard({
             </div>
             {missing && (
               <p className="text-muted-foreground text-sm">
-                {missing.field ? (
+                {missing.field || missing.onShow ? (
                   <button
                     type="button"
                     className="hover:text-foreground focus-visible:ring-ring cursor-pointer text-left underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-[3px]"
-                    onClick={() => missing.field && focusField(missing.field)}
+                    onClick={() => (missing.field ? focusField(missing.field) : missing.onShow?.())}
                   >
                     {missing.note}
                   </button>

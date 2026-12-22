@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_PROFILE,
+  loadHiddenLines,
   loadOwnLines,
   loadProfile,
   loadPsLines,
+  parseHiddenLines,
   parseOwnLines,
   parseProfile,
   parsePsLines,
+  saveHiddenLines,
   saveOwnLines,
   saveProfile,
   savePsLines,
@@ -159,6 +162,26 @@ describe('parseOwnLines', () => {
   })
 })
 
+describe('parseHiddenLines', () => {
+  it('keeps built-in lines and sign-offs, once each', () => {
+    expect(parseHiddenLines(JSON.stringify(['long time no talk.', 'Cheers,', 'long time no talk.']))).toEqual([
+      'long time no talk.',
+      'Cheers,',
+    ])
+  })
+
+  it('gives a line back as the app writes it', () => {
+    expect(parseHiddenLines(JSON.stringify([' It’s been a while. ']))).toEqual(["it's been a while."])
+  })
+
+  it('drops lines the app does not have, and junk', () => {
+    expect(parseHiddenLines(JSON.stringify(['a line from an old version.', null, 3]))).toEqual([])
+    expect(parseHiddenLines('{}')).toEqual([])
+    expect(parseHiddenLines('oops')).toEqual([])
+    expect(parseHiddenLines(null)).toEqual([])
+  })
+})
+
 describe('with storage blocked', () => {
   // Vitest runs in Node here, where there is no localStorage: every call must behave like a blocked one
   it('loads the defaults and does not throw on save', () => {
@@ -166,9 +189,11 @@ describe('with storage blocked', () => {
     expect(loadProfile()).toEqual(DEFAULT_PROFILE)
     expect(loadPsLines()).toEqual([])
     expect(loadOwnLines()).toEqual([])
+    expect(loadHiddenLines()).toEqual([])
     expect(() => saveProfile(DEFAULT_PROFILE)).not.toThrow()
     expect(() => savePsLines([{ id: 'a', text: 'One' }])).not.toThrow()
     expect(() => saveOwnLines([])).not.toThrow()
+    expect(() => saveHiddenLines([])).not.toThrow()
   })
 })
 

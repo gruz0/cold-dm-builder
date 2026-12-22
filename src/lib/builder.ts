@@ -138,11 +138,17 @@ export interface Pool {
   candidates: Candidate[]
   // Lines the user can see but not pick yet: a detail is missing, or they are for direct messages only
   unavailable: Unavailable[]
+  // Built-in lines the user never wants to see again. They can be brought back from the list.
+  hidden: Candidate[]
   // Shown in the part's place while there is nothing to pick
   note: string
   // The first field the note asks for, so the page can take the user there
   field?: FieldId
+  // The note is about hidden lines, so the page can take the user to them
+  allHidden?: boolean
 }
+
+const OFF_POOL: Pool = { candidates: [], unavailable: [], hidden: [], note: '' }
 
 export function isOwnKey(key: string): boolean {
   return key.startsWith('own:')
@@ -203,6 +209,8 @@ export interface Settings {
   signoffOn: boolean
   signoffLines: PsLine[]
   ownLines: OwnLine[]
+  // The text of each built-in line that must not be picked, wherever that line is used
+  hiddenLines: string[]
 }
 
 export type Pools = Record<Part, Pool>
@@ -263,6 +271,8 @@ interface Source {
   text: string
   // For direct messages only, and the format is a connection request
   blocked: boolean
+  // A built-in line the user hid
+  hidden: boolean
 }
 
 function lineSources(part: OwnLinePart, settings: Settings): Source[] {
@@ -270,11 +280,21 @@ function lineSources(part: OwnLinePart, settings: Settings): Source[] {
   const builtIn = part === 'opener' ? settings.purpose.openers[relationship] : settings.purpose[part]
   const sources: Source[] = builtIn
     .filter((line) => !line.only || line.only === relationship)
-    .map((line) => ({ key: line.text, text: line.text, blocked: !!line.dmOnly && settings.format === 'request' }))
+    .map((line) => ({
+      key: line.text,
+      text: line.text,
+      blocked: !!line.dmOnly && settings.format === 'request',
+      hidden: settings.hiddenLines.includes(line.text),
+    }))
 
   for (const line of settings.ownLines) {
     if (line.part === part && ownLineSkipReason(line, settings) === null) {
-      sources.push({ key: `own:${line.id}`, text: line.text, blocked: ownLineBlockedByFormat(line, settings) })
+      sources.push({
+        key: `own:${line.id}`,
+        text: line.text,
+        blocked: ownLineBlockedByFormat(line, settings),
+        hidden: false,
+      })
     }
   }
   return sources
@@ -291,8 +311,11 @@ export function copyProblem(part: OwnLinePart, text: string, settings: Settings)
   const problem = ownLineProblem(text, settings.purpose)
   if (problem) return problem
   // The same line twice would be picked twice as often
-  const taken = lineSources(part, settings).some((line) => isSameLine(line.text, text))
-  return taken ? 'You already have this line. Change it a bit more.' : null
+  const same = lineSources(part, settings).filter((line) => isSameLine(line.text, text))
+  if (same.length === 0) return null
+  return same.every((line) => line.hidden)
+    ? 'You hid this line. Show it again instead, or change yours a bit more.'
+    : 'You already have this line. Change it a bit more.'
 }
 
 // The user's own version of a built-in line. It can be used where the original can. Null when there is no such line.
@@ -318,8 +341,13 @@ export function copyBuiltIn(
   }
 }
 
+function allHiddenNote(part: Part): string {
+  return `You hid every ${PART_LABELS[part].toLowerCase()} that fits here. Show one again, or write your own.`
+}
+
 function builtInPool(part: OwnLinePart, settings: Settings): Pool {
-  const sources = lineSources(part, settings)
+  const everything = lineSources(part, settings)
+  const sources = everything.filter((line) => !line.hidden)
   const article = resolveArticle(settings.fields.role, settings.articleOverride)
   const candidates: Candidate[] = []
   const unavailable: Unavailable[] = []
@@ -338,9 +366,17 @@ function builtInPool(part: OwnLinePart, settings: Settings): Pool {
     }
   }
 
+  const hidden = everything
+    .filter((line) => line.hidden)
+    .map(({ key, text }) => ({ key, text: fillLine(text, settings.fields, article) ?? text }))
+  const usable = (line: Source) => !line.blocked
+  if (!sources.some(usable) && everything.some(usable)) {
+    return { candidates, unavailable, hidden, note: allHiddenNote(part), allHidden: true }
+  }
+
   // Name the fields the closest line is still waiting for
   let needed: FieldId[] | null = null
-  for (const line of sources.filter((source) => !source.blocked)) {
+  for (const line of sources.filter(usable)) {
     const missing = missingFields(line.text, settings.fields)
     if (!needed || missing.length < needed.length) needed = missing
   }
@@ -349,24 +385,33 @@ function builtInPool(part: OwnLinePart, settings: Settings): Pool {
       ? `Add ${join(needed.map((field) => FIELD_NOTE_NAMES[field]))} to get this line.`
       : 'There is no line for this combination yet.'
 
-  return { candidates, unavailable, note, field: needed?.[0] }
+  return { candidates, unavailable, hidden, note, field: needed?.[0] }
 }
 
 function psPool(settings: Settings): Pool {
   const candidates = settings.psLines
     .map((line) => ({ key: line.id, text: psText(line.text) }))
     .filter((candidate) => candidate.text !== '')
-  return { candidates, unavailable: [], note: 'Add a P.S. line with the gear icon to use one here.' }
+  return { candidates, unavailable: [], hidden: [], note: 'Add a P.S. line with the gear icon to use one here.' }
 }
 
 // The built-in closings, then the user's own. A closing is one line, so any line breaks become spaces.
 function signoffPool(settings: Settings): Pool {
-  const candidates: Candidate[] = SIGNOFFS.map((text) => ({ key: text, text }))
+  const builtIn: Candidate[] = SIGNOFFS.map((text) => ({ key: text, text }))
+  const isHidden = ({ key }: Candidate) => settings.hiddenLines.includes(key)
+  const candidates = builtIn.filter((line) => !isHidden(line))
   for (const line of settings.signoffLines) {
     const text = line.text.replace(/\s+/g, ' ').trim()
     if (text) candidates.push({ key: `own:${line.id}`, text })
   }
-  return { candidates, unavailable: [], note: 'Add a sign-off line with the gear icon to use one here.' }
+  // The app has closings of its own, so there is only nothing to pick when they are all hidden
+  return {
+    candidates,
+    unavailable: [],
+    hidden: builtIn.filter(isHidden),
+    note: allHiddenNote('signoff'),
+    allHidden: candidates.length === 0,
+  }
 }
 
 // A P.S. line may or may not start with "P.S." already
@@ -378,11 +423,11 @@ function psText(text: string): string {
 
 export function buildPools(settings: Settings): Pools {
   return {
-    opener: settings.openerOn ? builtInPool('opener', settings) : { candidates: [], unavailable: [], note: '' },
+    opener: settings.openerOn ? builtInPool('opener', settings) : OFF_POOL,
     context: builtInPool('context', settings),
     ask: builtInPool('ask', settings),
-    signoff: settings.signoffOn ? signoffPool(settings) : { candidates: [], unavailable: [], note: '' },
-    ps: settings.psOn ? psPool(settings) : { candidates: [], unavailable: [], note: '' },
+    signoff: settings.signoffOn ? signoffPool(settings) : OFF_POOL,
+    ps: settings.psOn ? psPool(settings) : OFF_POOL,
   }
 }
 
@@ -445,8 +490,9 @@ interface Segment {
   kind: 'plain' | 'part' | 'note'
   part?: Part
   text: string
-  // For a note: the field to fill in to get rid of it
+  // For a note: the field to fill in to get rid of it, or that there are hidden lines to show again
   field?: FieldId
+  allHidden?: boolean
 }
 
 export interface Message {
@@ -513,7 +559,7 @@ export function composeMessage({
       before,
       segment:
         text === null
-          ? { kind: 'note', part, text: pools[part].note, field: pools[part].field }
+          ? { kind: 'note', part, text: pools[part].note, field: pools[part].field, allHidden: pools[part].allHidden }
           : { kind: 'part', part, text },
     }
   }

@@ -31,10 +31,10 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
       {open && (
         <div className="mt-4 space-y-4">
           <p className="text-muted-foreground text-sm">
-            This is everything that decides what you see: your details, sign-off and P.S. lines, own lines and the
-            current picks and locks, plus a short diagnosis of why each of your own lines is or isn’t used. The
-            recipient’s name is left out, and so are the details of an intro or a call. Nothing is sent anywhere: you
-            choose where to paste it.
+            This is everything that decides what you see: your details, sign-off and P.S. lines, own lines, the lines
+            you hid and the current picks and locks, plus a short diagnosis of why each of your own lines is or isn’t
+            used. The recipient’s name is left out, and so are the details of an intro or a call. Nothing is sent
+            anywhere: you choose where to paste it.
           </p>
 
           <div className="space-y-2">
@@ -58,7 +58,7 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
 
           <SetupLoader
             label="Load a setup"
-            hint="Loading replaces your details and choices, and all your own openers, context lines, asks, sign-off lines and P.S. lines. To keep them, copy this setup first."
+            hint="Loading replaces your details and choices, and all your own openers, context lines, asks, sign-off lines, P.S. lines and hidden lines. To keep them, copy this setup first."
             onLoad={onLoad}
           />
         </div>

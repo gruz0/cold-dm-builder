@@ -62,6 +62,7 @@ function exampleContext(purpose: Purpose, relationship: Relationship, name: stri
     psLines: [],
     signoffLines: [],
     ownLines: [],
+    hiddenLines: [],
     ...switches,
   })
   return {
@@ -137,4 +138,9 @@ export function matchesExample(profile: Profile, { purpose, relationship }: Exam
 // still missing is not allowed, so it would be replaced by another one. The P.S. is their own.
 export function pickExample(selection: Selection, { picks }: Example): Selection {
   return { ...selection, picks: { ...picks, ps: selection.picks.ps } }
+}
+
+// Asking for this message brings back the lines in it that were hidden, or it would turn into another message
+export function showExampleLines(hiddenLines: string[], { picks }: Example): string[] {
+  return hiddenLines.filter((text) => !Object.values(picks).includes(text))
 }

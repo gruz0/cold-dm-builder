@@ -45,11 +45,12 @@ import {
   type Settings,
   type ShuffleContext,
   shuffle,
+  textFor,
   toggleArticle,
   unlockedParts,
 } from '../lib/builder'
 import { copyText } from '../lib/clipboard'
-import { applyExample, type Example, matchesExample, pickExample } from '../lib/example'
+import { applyExample, type Example, matchesExample, pickExample, showExampleLines } from '../lib/example'
 import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
 import { applyLink, type LinkValues, linkOnPage, linkTo, takeLink } from '../lib/link'
@@ -60,11 +61,13 @@ import { scrollToShow } from '../lib/scroll'
 import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
 import { firstStep, nextStep, previousStep, type Step, stepAfterExample } from '../lib/steps'
 import {
+  loadHiddenLines,
   loadOwnLines,
   loadProfile,
   loadPsLines,
   loadSignoffLines,
   type Profile,
+  saveHiddenLines,
   saveOwnLines,
   saveProfile,
   savePsLines,
@@ -76,11 +79,11 @@ import { BatchCard, type BatchNotice } from './batch-card'
 import { DangerZone } from './danger-zone'
 import { focusQuestion, GuidedStep } from './guided-step'
 import { HOME_COLUMNS, HomeExample } from './home-example'
-import { MessageCard } from './message-card'
+import { focusGear, MessageCard } from './message-card'
 import type { OwnLinesHandlers } from './own-lines-editor'
 import { PageExamples } from './page-examples'
 import { PageLines } from './page-lines'
-import { PartPanel } from './part-panel'
+import { type Hiding, PartPanel } from './part-panel'
 import { SetupCard } from './setup-card'
 import { focusRecipient } from './setup-fields'
 import type { LoadResult } from './setup-loader'
@@ -93,6 +96,8 @@ interface State {
   psLines: PsLine[]
   signoffLines: PsLine[]
   ownLines: OwnLine[]
+  // Built-in lines that are never picked, by their text
+  hiddenLines: string[]
   // Typed for each message and never saved
   recipient: string
   // The same, for the details that can name someone else
@@ -130,7 +135,7 @@ interface Derived {
 }
 
 function derive(state: State): Derived {
-  const { profile, psLines, signoffLines, ownLines } = state
+  const { profile, psLines, signoffLines, ownLines, hiddenLines } = state
   const purpose = PURPOSES.find((candidate) => candidate.id === profile.purposeId) ?? PURPOSES[0]
   // What applies to this purpose. The saved choice is left alone for the other purposes.
   const format = effectiveFormat(purpose, profile.format)
@@ -146,6 +151,7 @@ function derive(state: State): Derived {
     signoffOn: profile.signoffOn,
     signoffLines,
     ownLines,
+    hiddenLines,
   }
   const pools = buildPools(settings)
   const context: ShuffleContext = {
@@ -170,6 +176,7 @@ function initialState(link: LinkValues): State {
     psLines,
     signoffLines: loadSignoffLines(),
     ownLines: loadOwnLines(),
+    hiddenLines: loadHiddenLines(),
     recipient: '',
     copiedFor: null,
     messageFields: EMPTY_MESSAGE_FIELDS,
@@ -204,6 +211,7 @@ function change(
     psLines?: PsLine[]
     signoffLines?: PsLine[]
     ownLines?: OwnLine[]
+    hiddenLines?: string[]
   },
 ): State {
   const next = { ...state, ...changes, notice: null, batchNotice: null, status: '' }
@@ -212,12 +220,12 @@ function change(
   return withAllowedLines({ ...next, example }, state.selection)
 }
 
-// A connection request that is over the limit: try other lines once
-function fitRequest(state: State): State {
+// A connection request that is over the limit: try other lines once, for every unlocked part unless told otherwise
+function fitRequest(state: State, targets = unlockedParts(state.selection, state.profile)): State {
   const { settings, context } = derive(state)
   if (settings.format !== 'request') return state
   if (messageLength(context, state.selection.picks) <= CONNECTION_REQUEST_LIMIT) return state
-  const result = shuffle(unlockedParts(state.selection, state.profile), context)
+  const result = shuffle(targets, context)
   return { ...state, selection: result.selection, notice: result.notice }
 }
 
@@ -252,6 +260,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const [state, setState] = useState(() => initialState(link))
   const [copied, setCopied] = useState(false)
   const [activePart, setActivePart] = useState<Part | null>(null)
+  // The part whose lines are open, under its gear
+  const [openPart, setOpenPart] = useState<Part | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const generated = useRef(false)
   // Where the keyboard goes once the questions close, because the button that closed them is gone
@@ -260,7 +270,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const [linesVersion, setLinesVersion] = useState(0)
   const share = useShare()
 
-  const { profile, psLines, signoffLines, ownLines, selection } = state
+  const { profile, psLines, signoffLines, ownLines, hiddenLines, selection } = state
   const { purpose, settings, pools, context } = derive(state)
   const isRequest = settings.format === 'request'
   const compose = (picks: Selection['picks']) => messageFor(context, picks)
@@ -273,6 +283,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   useEffect(() => savePsLines(psLines), [psLines])
   useEffect(() => saveSignoffLines(signoffLines), [signoffLines])
   useEffect(() => saveOwnLines(ownLines), [ownLines])
+  useEffect(() => saveHiddenLines(hiddenLines), [hiddenLines])
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
 
   // Another link opened in this tab only changes what is after the "#", so the page does not load again
@@ -325,6 +336,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   }
 
   function go(step: Step | null) {
+    setOpenPart(null)
     setState({ ...state, step, asked: true, notice: null, status: '' })
   }
 
@@ -360,7 +372,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     }
     focusNext.current = 'your-message'
     const selection = next.example ? pickExample(next.selection, next.example) : next.selection
-    const finished = change({ ...next, selection }, { profile: { ...next.profile, setupDone: true } })
+    const hiddenLines = next.example ? showExampleLines(next.hiddenLines, next.example) : next.hiddenLines
+    const finished = change({ ...next, selection }, { profile: { ...next.profile, setupDone: true }, hiddenLines })
     // A link can ask for a connection request before the details that make the message longer are filled in
     setState(fitRequest({ ...finished, step: null, example: null }))
   }
@@ -401,6 +414,37 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       status: `${PART_LABELS[part]} saved to your lines, chosen and locked.`,
     })
     return key
+  }
+
+  // Hides or shows a built-in line. When that puts another line in the message, a connection request has to fit again:
+  // with another line for this part if there is one, or else with other lines for the rest.
+  function setHidden(part: Part, hiddenLines: string[], said: string) {
+    const next = change(state, { hiddenLines })
+    const picked = next.selection.picks[part]
+    if (picked === selection.picks[part]) {
+      setState({ ...next, status: said })
+      return
+    }
+    const fitted = fitRequest(fitRequest(next, [part]))
+    const line = textFor(part, derive(fitted).pools, fitted.selection.picks)
+    setState({ ...fitted, status: line ? `${said} ${PART_LABELS[part]} is now: ${line}` : said })
+  }
+
+  function hidingFor(part: Part): Hiding {
+    return {
+      hide: (key) => setHidden(part, [...hiddenLines, key], `Hidden: ${key}`),
+      show: (key) =>
+        setHidden(
+          part,
+          hiddenLines.filter((text) => text !== key),
+          `Shown again: ${key}`,
+        ),
+    }
+  }
+
+  function showPanel(part: Part) {
+    setOpenPart(part)
+    focusGear(part)
   }
 
   // A screen reader hears the new text: a fixed sentence would only be read out the first time
@@ -541,11 +585,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   }
 
   function snapshot() {
-    return createSnapshot({ profile, psLines, signoffLines, ownLines, selection, settings })
+    return createSnapshot({ profile, psLines, signoffLines, ownLines, hiddenLines, selection, settings })
   }
 
   function prompt() {
-    return setupPrompt(createSetup({ profile, psLines, signoffLines, ownLines, selection }))
+    return setupPrompt(createSetup({ profile, psLines, signoffLines, ownLines, hiddenLines, selection }))
   }
 
   // Replaces the saved details and lines with a pasted setup. Picks that no longer exist are picked again.
@@ -573,7 +617,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
   // Deletes what the Danger zone was asked to. Choosing "choices" starts the first questions again.
   function deleteSaved(choice: ResetChoice) {
-    const next = applyReset({ profile, psLines, signoffLines, ownLines }, choice)
+    const next = applyReset({ profile, psLines, signoffLines, ownLines, hiddenLines }, choice)
     // Picks and locks go with the choices, and nothing about the recipient, an intro or a call is kept for a new start
     const base: State = choice.choices
       ? {
@@ -589,7 +633,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           fromLink: false,
         }
       : state
-    if (choice.choices) share.reset()
+    if (choice.choices) {
+      share.reset()
+      setOpenPart(null)
+    }
     const after = change(base, next)
     setLinesVersion(linesVersion + 1)
     setState({ ...after, step: next.profile.setupDone ? after.step : 'purpose', asked: true, status: '' })
@@ -764,6 +811,9 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
               }}
             />
           }
+          openPart={openPart}
+          onOpenPartChange={setOpenPart}
+          onShowPanel={showPanel}
           renderPanel={(part) => {
             const lengthIf = (key: string) => messageLength(context, { ...selection.picks, [part]: key })
             if (part === 'ps' || part === 'signoff') {
@@ -797,6 +847,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   isRequest={isRequest}
                   lengthIf={lengthIf}
                   onPick={(key) => pickLine(part, key)}
+                  hiding={isPs ? undefined : hidingFor(part)}
                   onAdd={(text) => setLines([...lines, { id: newId(isPs ? 'ps' : 'so'), text: text.trim() }])}
                   onEdit={(id, text) => setLines(lines.map((line) => (line.id === id ? { ...line, text } : line)))}
                   onRemove={(id) => setLines(lines.filter((line) => line.id !== id))}
@@ -821,6 +872,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   problemWith: (text) => copyProblem(part, text, settings),
                   save: (key, text) => saveCopy(part, key, text),
                 }}
+                hiding={hidingFor(part)}
                 {...ownHandlers}
               />
             )
@@ -833,7 +885,15 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           messageOf={(row) => rowMessage(row, context)}
           different={countDifferent(state.batch, pools)}
           isRequest={isRequest}
-          missing={missingPart ? { note: pools[missingPart].note, field: pools[missingPart].field } : null}
+          missing={
+            missingPart
+              ? {
+                  note: pools[missingPart].note,
+                  field: pools[missingPart].field,
+                  onShow: pools[missingPart].allHidden ? () => showPanel(missingPart) : undefined,
+                }
+              : null
+          }
           notice={state.batchNotice}
           onNamesChange={(names) => setState({ ...state, names, batchNotice: null, status: '' })}
           onMake={makeMessages}
@@ -846,7 +906,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
       <SetupSnapshot getSnapshot={snapshot} onLoad={loadSnapshot} />
 
-      <DangerZone counts={resetCounts({ profile, psLines, signoffLines, ownLines })} onDelete={deleteSaved} />
+      <DangerZone
+        counts={resetCounts({ profile, psLines, signoffLines, ownLines, hiddenLines })}
+        onDelete={deleteSaved}
+      />
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { EMPTY_SELECTION, type Locks, messageLength, type Pool, type ShuffleCont
 import { detailsForNextPerson, nextPerson } from './next-person'
 
 function pool(...texts: string[]): Pool {
-  return { candidates: texts.map((text) => ({ key: text, text })), unavailable: [], note: '' }
+  return { candidates: texts.map((text) => ({ key: text, text })), unavailable: [], hidden: [], note: '' }
 }
 
 const PICKS = { opener: 'o1', context: 'c1', ask: 'a1', signoff: null, ps: null }

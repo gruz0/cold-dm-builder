@@ -52,6 +52,7 @@ function contextFor(
     signoffOn: true,
     signoffLines: [],
     ownLines: [],
+    hiddenLines: [],
     ...overrides,
   }
   const pools = buildPools(settings)
@@ -264,5 +265,21 @@ describe('shuffleRow', () => {
     const rows = make(['Sarah'], context)
     expect(shuffleRow(rows, rows[0].id, context)).toBeNull()
     expect(shuffleRow(rows, 'gone', context)).toBeNull()
+  })
+})
+
+describe('hidden lines', () => {
+  it('reach nobody on the list, and leave it when they are hidden later', () => {
+    const { ask } = PURPOSES[0]
+    const names = Array.from({ length: 40 }, (_, index) => `Person ${index}`)
+    let count = 0
+    const rows = makeBatch(names, [], contextFor('role'), () => `r${count++}`, seeded())
+    const hidden = ask[0].text
+    expect(rows.some((row) => row.picks.ask === hidden)).toBe(true)
+
+    const without = contextFor('role', { hiddenLines: [hidden] })
+    const refreshed = refreshBatch(rows, without, seeded())
+    expect(refreshed.some((row) => row.picks.ask === hidden)).toBe(false)
+    expect(refreshed.every((row) => rowMessage(row, without).complete)).toBe(true)
   })
 })

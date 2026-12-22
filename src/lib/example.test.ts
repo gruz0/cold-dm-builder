@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { EMPTY_MESSAGE_FIELDS, type Fields, PURPOSES } from '../content'
 import { PAGES, pageExamples } from '../pages'
 import { buildPools, EMPTY_SELECTION, effectiveFormat, reconcile } from './builder'
-import { applyExample, type Example, FIRST_EXAMPLE, matchesExample, pickExample, shuffleExample } from './example'
+import {
+  applyExample,
+  type Example,
+  FIRST_EXAMPLE,
+  matchesExample,
+  pickExample,
+  showExampleLines,
+  shuffleExample,
+} from './example'
 import { DEFAULT_PROFILE, type Profile } from './storage'
 
 // The same numbers on every run
@@ -70,7 +78,16 @@ describe('using an example', () => {
   function poolsWith(profile: Profile, fields: Fields) {
     const purpose = PURPOSES.find(({ id }) => id === profile.purposeId) ?? PURPOSES[0]
     const format = effectiveFormat(purpose, profile.format)
-    return buildPools({ ...profile, purpose, format, fields, psLines: [], signoffLines: [], ownLines: [] })
+    return buildPools({
+      ...profile,
+      purpose,
+      format,
+      fields,
+      psLines: [],
+      signoffLines: [],
+      ownLines: [],
+      hiddenLines: [],
+    })
   }
 
   const examples = [FIRST_EXAMPLE, ...shuffled(300), ...PAGES.flatMap(pageExamples)]
@@ -111,5 +128,13 @@ describe('using an example', () => {
     const next = pickExample(selection, FIRST_EXAMPLE)
     expect(next.picks.ps).toBe('ps-1')
     expect(next.locks).toEqual(selection.locks)
+  })
+})
+
+describe('showExampleLines', () => {
+  it('brings back only the hidden lines that the example uses', () => {
+    const { opener, signoff } = FIRST_EXAMPLE.picks
+    const hidden = [opener as string, 'long time no talk.', signoff as string]
+    expect(showExampleLines(hidden, FIRST_EXAMPLE)).toEqual(['long time no talk.'])
   })
 })

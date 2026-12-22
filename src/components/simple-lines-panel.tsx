@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 import type { Pool, PsLine } from '../lib/builder'
 import { LineField } from './line-field'
 import { useLineUndo } from './line-undo'
-import { LinePicker } from './part-panel'
+import { type Hiding, LinePicker } from './part-panel'
 import { Button } from './ui/button'
 
 interface SimpleLinesPanelProps {
@@ -24,6 +24,8 @@ interface SimpleLinesPanelProps {
   isRequest: boolean
   lengthIf: (key: string) => number
   onPick: (key: string) => void
+  // For a part with built-in lines
+  hiding?: Hiding
   onAdd: (text: string) => void
   onEdit: (id: string, text: string) => void
   onRemove: (id: string) => void
@@ -46,6 +48,7 @@ export function SimpleLinesPanel({
   isRequest,
   lengthIf,
   onPick,
+  hiding,
   onAdd,
   onEdit,
   onRemove,
@@ -68,7 +71,7 @@ export function SimpleLinesPanel({
 
   return (
     <div className="space-y-5">
-      {on && pool.candidates.length > 0 && (
+      {on && (pool.candidates.length > 0 || pool.hidden.length > 0) && (
         <LinePicker
           label={noun}
           pool={pool}
@@ -76,6 +79,7 @@ export function SimpleLinesPanel({
           isRequest={isRequest}
           lengthIf={lengthIf}
           onPick={onPick}
+          hiding={hiding}
         />
       )}
 

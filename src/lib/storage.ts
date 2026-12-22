@@ -1,8 +1,9 @@
 import type { Format, PurposeId, Relationship, SavedFields } from '../content'
-import { PURPOSES } from '../content'
+import { PURPOSES, SIGNOFFS } from '../content'
 import {
   type Article,
   type ArticleOverride,
+  isSameLine,
   type LineBreaks,
   type OwnLine,
   type OwnLinePart,
@@ -16,6 +17,7 @@ const PROFILE_KEY = 'cold-dm-builder:profile'
 const PS_KEY = 'cold-dm-builder:ps'
 const SIGNOFFS_KEY = 'cold-dm-builder:signoffs'
 const LINES_KEY = 'cold-dm-builder:lines'
+const HIDDEN_KEY = 'cold-dm-builder:hidden'
 // Not part of the profile, which goes into the setup that people copy
 const SHARE_KEY = 'cold-dm-builder:share-asked'
 
@@ -246,6 +248,37 @@ export function parseOwnLines(raw: string | null): OwnLine[] {
   return readOwnLines(parseJson(raw)).lines
 }
 
+const BUILT_IN_TEXTS = [
+  ...PURPOSES.flatMap(({ openers, context, ask }) => [...openers.new, ...openers.known, ...context, ...ask]).map(
+    (line) => line.text,
+  ),
+  ...SIGNOFFS,
+]
+
+// The built-in lines someone hid, by their text. One that the app no longer has is dropped: there is nothing to hide.
+export function readHiddenLines(saved: unknown): { lines: string[]; issues: LoadIssue[] } {
+  const lines = new Set<string>()
+  const issues: LoadIssue[] = []
+  if (!Array.isArray(saved)) return { lines: [], issues }
+
+  saved.forEach((item, index) => {
+    const what = `Hidden line ${index + 1}${excerpt(item)}`
+    if (typeof item !== 'string') {
+      issues.push({ what, why: 'it must be the text of a line', skipped: true })
+      return
+    }
+    // As the app writes it, because an AI may have changed the apostrophes
+    const line = BUILT_IN_TEXTS.find((text) => isSameLine(text, item))
+    if (line) lines.add(line)
+    else issues.push({ what, why: 'the app has no line like that, so there is nothing to hide', skipped: true })
+  })
+  return { lines: [...lines], issues }
+}
+
+export function parseHiddenLines(raw: string | null): string[] {
+  return readHiddenLines(parseJson(raw)).lines
+}
+
 // Storage can throw in private windows or when site data is blocked. The app works without it, it just forgets.
 export function loadProfile(): Profile {
   try {
@@ -308,6 +341,22 @@ export function saveOwnLines(lines: OwnLine[]) {
     localStorage.setItem(LINES_KEY, JSON.stringify(lines))
   } catch {
     // Nothing to do: the lines will not survive a reload
+  }
+}
+
+export function loadHiddenLines(): string[] {
+  try {
+    return parseHiddenLines(localStorage.getItem(HIDDEN_KEY))
+  } catch {
+    return []
+  }
+}
+
+export function saveHiddenLines(lines: string[]) {
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(lines))
+  } catch {
+    // Nothing to do: the hidden lines will be back after a reload
   }
 }
 
