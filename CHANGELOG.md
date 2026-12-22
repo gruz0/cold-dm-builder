@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.12.0](https://github.com/gruz0/cold-dm-builder/compare/v1.11.0...v1.12.0) (2026-12-22)
+
+
+### Features
+
+* add a purpose for asking for a recommendation ([#49](https://github.com/gruz0/cold-dm-builder/issues/49)) ([c90fa93](https://github.com/gruz0/cold-dm-builder/commit/c90fa9357c8fc21545b957d6b2dc233a639cb004))
+* add lines from messages that were really sent ([#47](https://github.com/gruz0/cold-dm-builder/issues/47)) ([248d441](https://github.com/gruz0/cold-dm-builder/commit/248d441670122ce62a62596e08ec5aa2d4d0c7ce))
+* ask who sent the connection request in "Just connected" ([#45](https://github.com/gruz0/cold-dm-builder/issues/45)) ([9bb6fb3](https://github.com/gruz0/cold-dm-builder/commit/9bb6fb3d74ad5c15d60fe04522ef403b6a49a682))
+* keep a P.S. for the people you choose it for ([#50](https://github.com/gruz0/cold-dm-builder/issues/50)) ([356712e](https://github.com/gruz0/cold-dm-builder/commit/356712e5a0705bb8619f027bba11eac8c4c6a1bb))
+* save and load your setup as a file ([#53](https://github.com/gruz0/cold-dm-builder/issues/53)) ([770c476](https://github.com/gruz0/cold-dm-builder/commit/770c4769ff27cba92639b8dfa2ba8e7a9100408d))
+
+
+### Bug Fixes
+
+* keep the role you're hiring for apart from the one you're looking for ([#51](https://github.com/gruz0/cold-dm-builder/issues/51)) ([e6a3316](https://github.com/gruz0/cold-dm-builder/commit/e6a3316f70ba1c2c38d12e3b97dc2c71475e4d6f))
+* keep the row buttons in place when shuffling on a phone ([#48](https://github.com/gruz0/cold-dm-builder/issues/48)) ([7016c40](https://github.com/gruz0/cold-dm-builder/commit/7016c40f556500bcfa5ce7f4fc4d7a21c28640f9))
+* make messages read well and the builder harder to get lost in ([#54](https://github.com/gruz0/cold-dm-builder/issues/54)) ([f501766](https://github.com/gruz0/cold-dm-builder/commit/f501766d1aeeba7bc2af018eab2417c4d8373569))
+* say plainly what will be deleted and let the home button wrap ([#52](https://github.com/gruz0/cold-dm-builder/issues/52)) ([21dd9a7](https://github.com/gruz0/cold-dm-builder/commit/21dd9a7b344e3925a717b1b76d0d7764f1383037))
+
 ## [1.11.0](https://github.com/gruz0/cold-dm-builder/compare/v1.10.0...v1.11.0) (2026-12-22)
 
 
