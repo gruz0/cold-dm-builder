@@ -7,6 +7,7 @@ import {
   composeMessage,
   countCharacters,
   EMPTY_SELECTION,
+  effectiveFormat,
   explainOwnLines,
   fillLine,
   greeting,
@@ -916,5 +917,20 @@ describe('shuffle', () => {
       expect(result.changed).toBe(true)
       expect(result.selection.picks).toMatchObject({ opener: 'p', ask: 'a' })
     })
+  })
+})
+
+describe('following up', () => {
+  it('is a direct message whatever format is saved', () => {
+    const { purpose } = settings({ purposeId: 'followup' })
+    expect(effectiveFormat(purpose, 'request')).toBe('dm')
+    expect(effectiveFormat(settings().purpose, 'request')).toBe('request')
+  })
+
+  it('has its lines whether or not "talked before" was saved', () => {
+    for (const relationship of ['new', 'known'] as const) {
+      const pools = buildPools(settings({ purposeId: 'followup', relationship }))
+      for (const part of ['opener', 'context', 'ask'] as const) expect(pools[part].candidates).toHaveLength(3)
+    }
   })
 })

@@ -15,6 +15,7 @@ import {
   composeMessage,
   countCharacters,
   EMPTY_SELECTION,
+  effectiveFormat,
   isBreakable,
   messageLength,
   type OwnLine,
@@ -84,10 +85,12 @@ interface Derived {
 function derive(state: State): Derived {
   const { profile, psLines, signoffLines, ownLines } = state
   const purpose = PURPOSES.find((candidate) => candidate.id === profile.purposeId) ?? PURPOSES[0]
+  // What applies to this purpose. The saved choice is left alone for the other purposes.
+  const format = effectiveFormat(purpose, profile.format)
   const settings: Settings = {
     purpose,
     relationship: profile.relationship,
-    format: profile.format,
+    format,
     fields: profile.fields,
     articleOverride: profile.articleOverride,
     openerOn: profile.openerOn,
@@ -101,7 +104,7 @@ function derive(state: State): Derived {
   const context: ShuffleContext = {
     selection: state.selection,
     pools,
-    format: profile.format,
+    format,
     name: state.recipient,
     signature: profile.fields.signature,
     openerOn: profile.openerOn,
@@ -155,7 +158,7 @@ export function ColdDmBuilder() {
 
   const { profile, psLines, signoffLines, ownLines, selection } = state
   const { purpose, settings, pools, context } = derive(state)
-  const isRequest = profile.format === 'request'
+  const isRequest = settings.format === 'request'
   const compose = (picks: Selection['picks']) =>
     composeMessage({
       name: state.recipient,
@@ -429,7 +432,8 @@ export function ColdDmBuilder() {
           breaks={profile.lineBreaks}
           filled={filled}
           ownCounts={ownCounts}
-          format={profile.format}
+          format={settings.format}
+          fixedFormat={purpose.format !== undefined}
           onFormatChange={changeFormat}
           characters={countCharacters(message.text)}
           notice={state.notice}

@@ -201,6 +201,11 @@ export function effectiveRelationship(purpose: Purpose, relationship: Relationsh
   return purpose.relationship ?? relationship
 }
 
+// Callers put the result in Settings, so a saved "connection request" does not apply to a purpose without it
+export function effectiveFormat(purpose: Purpose, format: Format): Format {
+  return purpose.format ?? format
+}
+
 function join(items: string[]): string {
   if (items.length < 2) return items.join('')
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`

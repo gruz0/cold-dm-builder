@@ -3,7 +3,7 @@
 
 export type Relationship = 'new' | 'known'
 export type Format = 'dm' | 'request'
-export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services'
+export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services' | 'followup'
 export type FieldId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
 export type Fields = Record<FieldId, string>
 
@@ -31,6 +31,8 @@ export interface Purpose {
   fields: FieldSpec[]
   // Set when the purpose only makes sense for one relationship; the control is then hidden
   relationship?: Relationship
+  // Set when the purpose only works in one format; the control is then hidden
+  format?: Format
   openers: Record<Relationship, Line[]>
   context: Line[]
   ask: Line[]
@@ -240,6 +242,35 @@ export const PURPOSES: Purpose[] = [
       t("If that's ever useful to you, or to someone you know, I'd love to hear about it."),
       t("If it's not for you, I'd be grateful if you passed my name to someone it might suit."),
       t('No pressure at all, I just wanted you to know in case it comes up.'),
+    ],
+  },
+  {
+    id: 'followup',
+    label: 'Following up',
+    description: 'A short second message when your first one got no reply.',
+    fields: [signature],
+    // They have not answered, so no opener can assume a conversation
+    relationship: 'new',
+    // An unanswered connection request leaves nowhere to send a second message
+    format: 'dm',
+    // The app does not know what the first message said, so no line refers to its content
+    openers: {
+      new: [
+        t('following up on my note in case it got buried.'),
+        t('just bumping this up your inbox.'),
+        t("one more try, and I'll keep it short."),
+      ],
+      known: [],
+    },
+    context: [
+      t("I'm still keen to hear what you think."),
+      t('What I asked still stands.'),
+      t("I didn't want one missed message to be the end of it."),
+    ],
+    ask: [
+      t("No worries at all if the timing's wrong."),
+      t("If it's not for you, a quick no is completely fine."),
+      t('Is it worth trying you again later, or should I leave it there?'),
     ],
   },
 ]

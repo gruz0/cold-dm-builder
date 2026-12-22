@@ -136,8 +136,8 @@ export function OwnLinesEditor({
   const [error, setError] = useState<string | null>(null)
   const [dmOnly, setDmOnly] = useState(false)
   const { fieldProps, remove, bar } = useLineUndo({ lines, onRemove, onRestore })
-  // Only an opener can say that it assumes you are connected
-  const canBeDmOnly = config.part === 'opener'
+  // Only an opener can say that it assumes you are connected, and only where a connection request is possible
+  const canBeDmOnly = config.part === 'opener' && purpose.format !== 'dm'
 
   // A purpose for one relationship has nothing to choose
   const fixed = purpose.relationship
