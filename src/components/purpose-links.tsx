@@ -4,13 +4,13 @@ import { PAGES, type PurposePage } from '../pages'
 export function PurposeLinks({ page, base }: { page: PurposePage | null; base: string }) {
   return (
     <nav aria-label="Messages by purpose">
-      <ul className="flex flex-wrap justify-center gap-x-4 gap-y-2">
+      <ul className="flex flex-wrap gap-x-4 gap-y-2">
         {PAGES.map(({ slug, label }) => (
           <li key={slug}>
             <a
               href={`${base}${slug}/`}
               aria-current={slug === page?.slug ? 'page' : undefined}
-              className="text-foreground underline underline-offset-2 aria-[current=page]:no-underline"
+              className="text-foreground hover:text-primary underline underline-offset-2 aria-[current=page]:no-underline"
             >
               {label}
             </a>

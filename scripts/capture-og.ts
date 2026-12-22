@@ -34,12 +34,20 @@ async function capture(browser: Browser, purposePage: PurposePage | null, output
   await page.addStyleTag({
     content: `*, *::before, *::after { animation: none !important; transition: none !important; }
       body { visibility: hidden; }
-      [data-slot=card]:has(#your-message) { visibility: visible; }`,
+      [data-slot=card]:has(#your-message) { visibility: visible; gap: 0.75rem; padding: 0.75rem 1.5rem 0; }
+      /* Bigger than on screen, so it can be read in a small preview */
+      #your-message { font: 700 1.5rem var(--font-typed); letter-spacing: 0; text-transform: none; }
+      /* A little tighter than on screen, so the longest message fits */
+      .sheet { padding-block: 0.875rem; font-size: 0.9375rem; line-height: 1.45; }`,
   })
+  // A screenshot taken before the fonts arrive would show the fallbacks
+  await page.evaluate(() => document.fonts.ready)
   // The message is what the app is about, so its card is in the middle and what is around it is hidden
-  await page
-    .locator('[data-slot=card]', { has: page.locator('#your-message') })
-    .evaluate((card) => card.scrollIntoView({ block: 'center' }))
+  const overflow = await page.locator('[data-slot=card]', { has: page.locator('#your-message') }).evaluate((card) => {
+    card.scrollIntoView({ block: 'center' })
+    return card.getBoundingClientRect().height - window.innerHeight
+  })
+  if (overflow > 0) throw new Error(`The card is ${Math.ceil(overflow)}px too tall for ${output}`)
   await page.screenshot({ path: output })
   await page.close()
 }

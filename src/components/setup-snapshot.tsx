@@ -26,11 +26,8 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
   }
 
   return (
-    <details
-      className="bg-card rounded-xl border p-4 shadow-sm"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer text-sm font-medium">Reporting a problem? Copy or load this setup</summary>
+    <details className="rule-top py-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="label-caps cursor-pointer">Reporting a problem? Copy or load this setup</summary>
       {open && (
         <div className="mt-4 space-y-4">
           <p className="text-muted-foreground text-sm">

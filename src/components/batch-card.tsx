@@ -2,7 +2,7 @@ import { Check, Copy, Shuffle, Users } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import type { FieldId } from '../content'
 import { type BatchRow, MAX_RECIPIENTS } from '../lib/batch'
-import { CONNECTION_REQUEST_LIMIT, countCharacters, type Message } from '../lib/builder'
+import { CONNECTION_REQUEST_LIMIT, countCharacters, FIT_ADVICE, type Message } from '../lib/builder'
 import { focusField } from './setup-fields'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
@@ -57,12 +57,8 @@ export function BatchCard({
   }
 
   return (
-    <details
-      className="bg-card rounded-xl border p-4 shadow-sm"
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer text-sm font-medium">Several people at once</summary>
+    <details className="rule-top py-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="label-caps cursor-pointer">Several people at once</summary>
       {open && (
         <div className="mt-4 space-y-6">
           <div className="space-y-2">
@@ -94,7 +90,7 @@ export function BatchCard({
                 {missing.field ? (
                   <button
                     type="button"
-                    className="hover:text-foreground focus-visible:ring-ring cursor-pointer rounded text-left underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-[3px]"
+                    className="hover:text-foreground focus-visible:ring-ring cursor-pointer text-left underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-[3px]"
                     onClick={() => missing.field && focusField(missing.field)}
                   >
                     {missing.note}
@@ -129,7 +125,7 @@ export function BatchCard({
                   // Two people can have the same name, so the number tells their buttons apart
                   const who = `message ${index + 1}, for ${row.name}`
                   return (
-                    <li key={row.id} className="min-w-0 rounded-lg border p-3">
+                    <li key={row.id} className="bg-card min-w-0 border p-3">
                       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                         <div className="min-w-0 text-sm">
                           <p className="font-medium break-words">
@@ -167,14 +163,14 @@ export function BatchCard({
                           </Button>
                         </div>
                       </div>
-                      <p className="bg-muted/40 mt-3 rounded-md p-3 text-sm leading-relaxed break-words whitespace-pre-wrap">
+                      <p className="bg-muted font-typed mt-3 p-3 leading-relaxed break-words whitespace-pre-wrap">
                         {message.text}
                       </p>
                       <p role="status" className="text-muted-foreground mt-3 text-sm empty:mt-0">
                         {notice?.rowId === row.id
                           ? notice.text
                           : over > 0
-                            ? 'No mix of lines fits with this name. Shorten your details, or switch off or unlock a part.'
+                            ? `No mix of lines fits with this name. ${FIT_ADVICE}`
                             : null}
                       </p>
                     </li>

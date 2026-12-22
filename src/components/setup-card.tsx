@@ -41,21 +41,23 @@ export function SetupCard({
       <CardHeader>
         {/* The purpose is the heading: it says what is being set up, and the pencil changes it */}
         <div className="flex flex-wrap items-center gap-2">
-          <CardTitle className="mr-auto">
-            <h2 className="text-lg">{purpose.label}</h2>
-          </CardTitle>
+          <div className="mr-auto flex min-w-0 items-center gap-2">
+            <CardTitle>
+              <h2>{purpose.label}</h2>
+            </CardTitle>
+            <Button
+              id="change-purpose"
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={`Change purpose (now: ${purpose.label})`}
+              title="Change purpose"
+              onClick={onChangePurpose}
+            >
+              <Pencil />
+            </Button>
+          </div>
           <CopyLink key={link} link={link} />
-          <Button
-            id="change-purpose"
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label={`Change purpose (now: ${purpose.label})`}
-            title="Change purpose"
-            onClick={onChangePurpose}
-          >
-            <Pencil />
-          </Button>
         </div>
       </CardHeader>
       {/* Full width: the questions on the left, the details on the right */}

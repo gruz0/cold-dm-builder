@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { type FormEvent, useId, useState } from 'react'
+import { type FormEvent, useId, useRef, useState } from 'react'
 import type { Purpose, Relationship } from '../content'
 import { type OwnLine, type OwnLinePart, ownLineProblem, placeholdersFor } from '../lib/builder'
 import { LineField } from './line-field'
@@ -97,7 +97,7 @@ function ScopeSelect({
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value as Scope)}
-      className="border-input bg-background basis-full sm:basis-auto focus-visible:border-ring focus-visible:ring-ring h-9 rounded-md border px-2 text-base shadow-xs focus-visible:outline-hidden focus-visible:ring-[3px] md:text-sm dark:bg-input/30"
+      className="border-input bg-card basis-full sm:basis-auto focus-visible:border-ring focus-visible:ring-ring h-9 border px-2 text-base focus-visible:outline-hidden focus-visible:ring-[3px] md:text-sm"
     >
       {scopes.map((scope) => (
         <option key={scope} value={scope}>
@@ -132,6 +132,8 @@ export function OwnLinesEditor({
   const config = PART_CONFIG[part]
   const id = useId()
   const [draft, setDraft] = useState('')
+  const [added, setAdded] = useState(false)
+  const draftField = useRef<HTMLTextAreaElement>(null)
   const [scope, setScope] = useState<Scope | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dmOnly, setDmOnly] = useState(false)
@@ -157,6 +159,9 @@ export function OwnLinesEditor({
     setDraft('')
     setError(null)
     setDmOnly(false)
+    setAdded(true)
+    // An empty field disables "Add", which would drop the keyboard if it was there
+    draftField.current?.focus()
   }
 
   return (
@@ -234,6 +239,7 @@ export function OwnLinesEditor({
             />
           )}
           <LineField
+            ref={draftField}
             value={draft}
             aria-label={`New ${config.singular} line`}
             placeholder={config.placeholder}
@@ -243,6 +249,7 @@ export function OwnLinesEditor({
             onChange={(text) => {
               setDraft(text)
               setError(null)
+              setAdded(false)
             }}
           />
           <Button type="submit" variant="outline" disabled={!draft.trim()}>
@@ -262,6 +269,9 @@ export function OwnLinesEditor({
             {error}
           </p>
         )}
+        <p role="status" className="sr-only">
+          {added ? 'Line added.' : ''}
+        </p>
       </form>
     </section>
   )

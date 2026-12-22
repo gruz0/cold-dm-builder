@@ -33,11 +33,11 @@ export function LinePicker({ label, pool, pickedKey, isRequest, lengthIf, onPick
           Choose the {label}
         </h3>
         <p className="text-muted-foreground text-sm">
-          Click a line to use it. Picking one locks this part, so shuffling leaves it alone until you unlock it.
+          Select a line to use it. Picking one locks this part, so shuffling leaves it alone until you unlock it.
         </p>
       </div>
-      {/* The padding leaves room for the rings, which the scrolling edge would cut off */}
-      <ul className="-mx-1 max-h-72 space-y-2 overflow-y-auto p-1">
+      {/* No scrolling box of its own: where scrollbars are hidden, a cut-off list looks like the whole list */}
+      <ul className="space-y-2">
         {pool.candidates.map((candidate) => {
           const picked = candidate.key === pickedKey
           const length = isRequest ? lengthIf(candidate.key) : 0
@@ -49,12 +49,12 @@ export function LinePicker({ label, pool, pickedKey, isRequest, lengthIf, onPick
                 aria-pressed={picked}
                 onClick={() => onPick(candidate.key)}
                 className={cn(
-                  'bg-background hover:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-start justify-between gap-3 rounded-md border p-2 text-left text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-[3px]',
+                  'bg-card hover:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-start justify-between gap-3 border p-2 text-left text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-[3px]',
                   picked && 'border-primary ring-primary ring-1',
                 )}
               >
                 <span className="space-y-1">
-                  <span className="block">{candidate.text}</span>
+                  <span className="font-typed block text-base">{candidate.text}</span>
                   {/* In a connection request every line shows its length, so the list keeps its height whichever
                       line is picked elsewhere */}
                   {(isOwnKey(candidate.key) || isRequest) && (
@@ -74,8 +74,8 @@ export function LinePicker({ label, pool, pickedKey, isRequest, lengthIf, onPick
           )
         })}
         {pool.unavailable.map((line) => (
-          <li key={line.key} className="text-muted-foreground rounded-md border border-dashed p-2 text-sm">
-            <span className="block">{line.text}</span>
+          <li key={line.key} className="text-muted-foreground border border-dashed p-2 text-sm">
+            <span className="font-typed block text-base">{line.text}</span>
             <span className="block text-xs">
               {isOwnKey(line.key) ? 'Yours. ' : ''}
               {line.reason}

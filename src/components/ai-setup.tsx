@@ -27,11 +27,8 @@ export function AiSetup({ getPrompt, onLoad }: AiSetupProps) {
   }
 
   return (
-    <details
-      className="bg-card rounded-xl border p-4 shadow-sm"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer text-sm font-medium">Write your own lines with your AI</summary>
+    <details className="rule-top py-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="label-caps cursor-pointer">Write your own lines with your AI</summary>
       {open && (
         <div className="mt-4 space-y-6">
           <div className="space-y-2">

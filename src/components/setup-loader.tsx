@@ -116,31 +116,36 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
           {error}
         </p>
       )}
-      {issues.length > 0 && (
-        <div role="status" className="border-destructive/40 space-y-3 rounded-lg border p-3 text-sm">
-          <p className="font-medium">Loaded, but {skipped ? 'some lines were left out' : 'something has a problem'}</p>
-          {[true, false].map((left) => {
-            const group = issues.filter((issue) => issue.skipped === left)
-            if (group.length === 0) return null
-            return (
-              <div key={String(left)} className="space-y-1">
-                <p className="text-muted-foreground">{left ? 'Left out:' : 'Loaded, but with a problem:'}</p>
-                <ul className="list-disc space-y-1 pl-5">
-                  {group.map((issue) => (
-                    <li key={`${issue.what}-${issue.why}`}>
-                      <span className="font-medium">{issue.what}</span>: {issue.why}.
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          })}
-          <Button type="button" variant="outline" size="sm" onClick={copyReport}>
-            {reportCopied ? <Check /> : <Copy />}
-            {reportCopied ? 'Copied' : 'Copy this report'}
-          </Button>
-        </div>
-      )}
+      {/* Always there, so that a screen reader hears the report arrive */}
+      <div role="status" className={issues.length > 0 ? 'border-destructive space-y-3 border p-3 text-sm' : 'sr-only'}>
+        {issues.length > 0 && (
+          <>
+            <p className="font-medium">
+              Loaded, but {skipped ? 'some lines were left out' : 'something has a problem'}
+            </p>
+            {[true, false].map((left) => {
+              const group = issues.filter((issue) => issue.skipped === left)
+              if (group.length === 0) return null
+              return (
+                <div key={String(left)} className="space-y-1">
+                  <p className="text-muted-foreground">{left ? 'Left out:' : 'Loaded, but with a problem:'}</p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {group.map((issue) => (
+                      <li key={`${issue.what}-${issue.why}`}>
+                        <span className="font-medium">{issue.what}</span>: {issue.why}.
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
+            <Button type="button" variant="outline" size="sm" onClick={copyReport}>
+              {reportCopied ? <Check /> : <Copy />}
+              {reportCopied ? 'Copied' : 'Copy this report'}
+            </Button>
+          </>
+        )}
+      </div>
       <p ref={resultText} tabIndex={-1} role="status" className="text-muted-foreground text-sm outline-none">
         {loaded && 'Setup loaded.'}
       </p>

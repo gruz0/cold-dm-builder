@@ -28,6 +28,7 @@ import {
   countCharacters,
   EMPTY_SELECTION,
   effectiveFormat,
+  FIT_ADVICE,
   isBreakable,
   messageFor,
   messageLength,
@@ -387,6 +388,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   }
 
   async function copy() {
+    // Emptied first, so that copying again is said again
+    setState((current) => ({ ...current, status: '' }))
     const copiedOk = await copyText(message.text)
     if (!copiedOk) {
       const notice = 'Could not copy. Select the message and copy it yourself.'
@@ -423,7 +426,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     const batch = shuffleRow(state.batch, row.id, context)
     if (!batch) {
       const text = isRequest
-        ? `No other line fits in ${CONNECTION_REQUEST_LIMIT} characters.`
+        ? `No other line fits in ${CONNECTION_REQUEST_LIMIT} characters. ${FIT_ADVICE}`
         : 'There is no other line to pick here.'
       setState({ ...state, batchNotice: { rowId: row.id, text }, status: '' })
       return
@@ -439,6 +442,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
   async function copyFor(row: BatchRow) {
     const { text } = rowMessage(row, context)
+    setState((current) => ({ ...current, status: '' }))
     if (!(await copyText(text))) {
       const batchNotice = { rowId: row.id, text: 'Could not copy. Select the message and copy it yourself.' }
       setState((current) => ({ ...current, batchNotice, status: '' }))

@@ -11,6 +11,8 @@ import {
 } from '../content'
 
 export const CONNECTION_REQUEST_LIMIT = 300
+// What to do when a connection request will not fit, said wherever that is reported
+export const FIT_ADVICE = 'Shorten your details, or switch off or unlock a part.'
 
 export type Part = 'opener' | 'context' | 'ask' | 'signoff' | 'ps'
 
@@ -635,7 +637,7 @@ export function shuffle(targets: Part[], context: ShuffleContext, random: Random
   if (!combination) {
     return unchanged(
       format === 'request'
-        ? `No other line fits in ${CONNECTION_REQUEST_LIMIT} characters.`
+        ? `No other line fits in ${CONNECTION_REQUEST_LIMIT} characters. ${FIT_ADVICE}`
         : 'There is no other line to pick here.',
     )
   }

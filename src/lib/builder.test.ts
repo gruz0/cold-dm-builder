@@ -869,7 +869,9 @@ describe('shuffle', () => {
       const result = shuffle(['opener'], shuffleContext(pools, { opener: 'o' }, 'request'), cycle(0))
       expect(result.changed).toBe(false)
       expect(result.selection.picks.opener).toBe('o')
-      expect(result.notice).toBe('No other line fits in 300 characters.')
+      expect(result.notice).toBe(
+        'No other line fits in 300 characters. Shorten your details, or switch off or unlock a part.',
+      )
     })
 
     it('keeps an over-limit line when everything is over', () => {
