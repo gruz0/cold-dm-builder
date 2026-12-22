@@ -51,20 +51,20 @@ Most "LinkedIn message generators" are AI wrappers, and their output reads like 
 
 ## How many messages it can make
 
-The built-in lines make **2,232 different direct messages**, counting every mix of opener, context and ask:
+The built-in lines make **2,579 different direct messages**, counting every mix of opener, context and ask:
 
 | Purpose | Never talked | Talked before |
 | --- | ---: | ---: |
 | Looking for a role | 648 | 378 |
 | Hiring | 100 | 80 |
-| Reconnecting | – | 80 |
-| Offering services | 144 | 96 |
+| Reconnecting | – | 120 |
+| Offering services | 224 | 140 |
 | Following up | 60 | – |
-| Just connected | 126 | – |
+| Just connected | 279 | – |
 | Asking for an intro | 240 | 160 |
-| Thanks after a call | – | 120 |
+| Thanks after a call | – | 150 |
 
-"Just connected" counts the messages for both answers to who sent the connection request: 90 if they did and 72 if you did, and 36 of those are the same.
+"Just connected" counts the messages for both answers to who sent the connection request: 210 if they did and 144 if you did, and 75 of those are the same.
 
 That's before the sign-offs, your own lines and your P.S. A connection request has fewer, because lines that assume you're already connected are left out and the whole message has to fit in 200 characters, or 300 with LinkedIn Premium.
 
