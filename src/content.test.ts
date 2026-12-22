@@ -128,6 +128,7 @@ describe('the lines', () => {
             signoffOn: false,
             signoffLines: [],
             ownLines: [],
+            hiddenLines: [],
           }
           const pools = buildPools(settings)
           for (const part of ['opener', 'context', 'ask'] as const) {

@@ -59,6 +59,7 @@ function settings(overrides: Partial<Settings> & { purposeId?: PurposeId } = {})
     signoffOn: false,
     signoffLines: [],
     ownLines: [],
+    hiddenLines: [],
     ...rest,
   }
 }
@@ -73,11 +74,11 @@ function candidate(key: string, length: number): Candidate {
 }
 
 function manualPools(overrides: Partial<Pools>): Pools {
-  const empty = { candidates: [], note: '', unavailable: [] }
+  const empty = { candidates: [], note: '', unavailable: [], hidden: [] }
   return {
-    opener: { candidates: [candidate('o', 20)], note: '', unavailable: [] },
-    context: { candidates: [candidate('c', 20)], note: '', unavailable: [] },
-    ask: { candidates: [candidate('a', 20)], note: '', unavailable: [] },
+    opener: { candidates: [candidate('o', 20)], note: '', unavailable: [], hidden: [] },
+    context: { candidates: [candidate('c', 20)], note: '', unavailable: [], hidden: [] },
+    ask: { candidates: [candidate('a', 20)], note: '', unavailable: [], hidden: [] },
     signoff: empty,
     ps: empty,
     ...overrides,
@@ -418,6 +419,105 @@ describe('editing a copy of a built-in line', () => {
   it('does not take spaces, capitals or a curly apostrophe for a change', () => {
     expect(isSameLine("it's been a while.", ' It’s been  a while. ')).toBe(true)
     expect(isSameLine("it's been a while.", "it's been a while")).toBe(false)
+  })
+})
+
+describe('hidden lines', () => {
+  const WHILE = "it's been a while."
+  const pools = (config: Partial<Settings> & { purposeId?: PurposeId }) => buildPools(settings(config))
+  const every = (purposeId: PurposeId, part: 'context' | 'ask') =>
+    settings({ purposeId }).purpose[part].map((line) => line.text)
+
+  it('cannot be picked for any purpose that has them, and are listed apart', () => {
+    for (const purposeId of ['role', 'hiring', 'reconnect', 'services', 'intro'] as const) {
+      const config = { purposeId, relationship: 'known' as const }
+      const { opener } = pools({ ...config, hiddenLines: [WHILE] })
+      expect(opener.candidates).toHaveLength(pools(config).opener.candidates.length - 1)
+      expect(opener.candidates.map((line) => line.key)).not.toContain(WHILE)
+      expect(opener.hidden).toEqual([{ key: WHILE, text: WHILE }])
+    }
+  })
+
+  it('are listed only where they could have been used, with the details filled in when there are any', () => {
+    expect(pools({ relationship: 'new', hiddenLines: [WHILE] }).opener.hidden).toEqual([])
+    const line = "I'm looking for my next role as {a:role}."
+    expect(pools({ hiddenLines: [line] }).context.hidden).toEqual([
+      { key: line, text: "I'm looking for my next role as a founding engineer." },
+    ])
+    expect(pools({ hiddenLines: [line], fields: { ...FILLED, role: '' } }).context.hidden[0].text).toBe(line)
+  })
+
+  it('go out of the message, with their lock, and another line takes their place', () => {
+    const before = pools({ relationship: 'known' })
+    const chosen: Selection = {
+      picks: { ...EMPTY_SELECTION.picks, opener: WHILE },
+      locks: { ...EMPTY_SELECTION.locks, opener: true },
+    }
+    expect(reconcile(chosen, before).picks.opener).toBe(WHILE)
+    const after = reconcile(chosen, pools({ relationship: 'known', hiddenLines: [WHILE] }))
+    expect(after.picks.opener).not.toBeNull()
+    expect(after.picks.opener).not.toBe(WHILE)
+    expect(after.locks.opener).toBe(false)
+  })
+
+  it('leave a note that leads to them when every line of a part is hidden', () => {
+    const { ask } = pools({ hiddenLines: every('role', 'ask') })
+    expect(ask).toMatchObject({ candidates: [], unavailable: [], opensPanel: true })
+    expect(ask.note).toBe('You hid every ask that fits here. Show one again, or write your own.')
+
+    const own: OwnLine = { id: 'a', purposeId: 'role', part: 'ask', relationship: 'both', text: 'Any leads?' }
+    const withOwn = pools({ hiddenLines: every('role', 'ask'), ownLines: [own] }).ask
+    expect(withOwn.candidates.map((line) => line.key)).toEqual(['own:a'])
+    expect(withOwn.opensPanel).toBeUndefined()
+  })
+
+  it('leave the note too when the lines that are left are for direct messages only', () => {
+    const openers = settings()
+      .purpose.openers.new.filter((line) => !line.dmOnly)
+      .map((line) => line.text)
+    const { opener } = pools({ format: 'request', hiddenLines: openers })
+    expect(opener.unavailable).toHaveLength(3)
+    expect(opener.opensPanel).toBe(true)
+  })
+
+  it('do not get in the way of a note about a missing detail', () => {
+    const [first] = every('hiring', 'context')
+    const { context } = pools({ purposeId: 'hiring', hiddenLines: [first], fields: { ...FILLED, company: '' } })
+    expect(context.field).toBe('company')
+    expect(context.opensPanel).toBeUndefined()
+  })
+
+  it('include sign-offs, and leave only the name when all of them are hidden', () => {
+    expect(pools({ signoffOn: true, hiddenLines: ['Cheers,'] }).signoff.candidates).toHaveLength(SIGNOFFS.length - 1)
+    const all = pools({ signoffOn: true, hiddenLines: [...SIGNOFFS] })
+    expect(all.signoff).toMatchObject({ candidates: [], opensPanel: true })
+    const { picks } = reconcile(EMPTY_SELECTION, all)
+    const message = composeMessage({
+      name: 'Sarah',
+      signature: 'Alex',
+      openerOn: true,
+      signoffOn: true,
+      psOn: false,
+      pools: all,
+      picks,
+    })
+    expect(message.text).toMatch(/\n\nAlex$/)
+    expect(message.complete).toBe(true)
+    expect(message.segments).toContainEqual(
+      expect.objectContaining({ kind: 'note', part: 'signoff', opensPanel: true }),
+    )
+  })
+
+  it('never hide a line the user wrote, even with the same text', () => {
+    const own: OwnLine = { id: 'a', purposeId: 'role', part: 'opener', relationship: 'known', text: WHILE }
+    const { opener } = pools({ relationship: 'known', hiddenLines: [WHILE], ownLines: [own] })
+    expect(opener.candidates.map((line) => line.key)).toContain('own:a')
+  })
+
+  it('are pointed to when a copy says the same', () => {
+    const [hidden, shown] = every('role', 'ask')
+    expect(copyProblem('ask', hidden, settings({ hiddenLines: [hidden] }))).toContain('You hid this line')
+    expect(copyProblem('ask', shown, settings({ hiddenLines: [hidden] }))).toContain('already have')
   })
 })
 
@@ -855,7 +955,12 @@ describe('composeMessage', () => {
 
 describe('shuffle', () => {
   const trio = manualPools({
-    opener: { candidates: [candidate('o', 20), candidate('p', 20), candidate('q', 20)], note: '', unavailable: [] },
+    opener: {
+      candidates: [candidate('o', 20), candidate('p', 20), candidate('q', 20)],
+      note: '',
+      unavailable: [],
+      hidden: [],
+    },
   })
 
   it('never picks the line that is shown while another exists', () => {
@@ -892,9 +997,9 @@ describe('shuffle', () => {
 
   it('shuffles all unlocked parts and skips locked ones', () => {
     const pools = manualPools({
-      opener: { candidates: [candidate('o', 20), candidate('p', 20)], note: '', unavailable: [] },
-      context: { candidates: [candidate('c', 20), candidate('d', 20)], note: '', unavailable: [] },
-      ask: { candidates: [candidate('a', 20), candidate('b', 20)], note: '', unavailable: [] },
+      opener: { candidates: [candidate('o', 20), candidate('p', 20)], note: '', unavailable: [], hidden: [] },
+      context: { candidates: [candidate('c', 20), candidate('d', 20)], note: '', unavailable: [], hidden: [] },
+      ask: { candidates: [candidate('a', 20), candidate('b', 20)], note: '', unavailable: [], hidden: [] },
     })
     const base = shuffleContext(pools, {}, 'dm')
     const locked: ShuffleContext = {
@@ -908,7 +1013,8 @@ describe('shuffle', () => {
   })
 
   describe('in a connection request', () => {
-    const roomy = (opener: Candidate[]) => manualPools({ opener: { candidates: opener, note: '', unavailable: [] } })
+    const roomy = (opener: Candidate[]) =>
+      manualPools({ opener: { candidates: opener, note: '', unavailable: [], hidden: [] } })
 
     it('never picks a line that pushes the message over the limit while a shorter one exists', () => {
       const pools = roomy([candidate('o', 20), candidate('p', 25), candidate('q', CONNECTION_REQUEST_LIMIT)])
@@ -977,8 +1083,8 @@ describe('shuffle', () => {
 
     it('changes fewer parts when changing all of them cannot fit', () => {
       const pools = manualPools({
-        opener: { candidates: [candidate('o', 20), candidate('p', 20)], note: '', unavailable: [] },
-        ask: { candidates: [candidate('a', 20), candidate('b', 280)], note: '', unavailable: [] },
+        opener: { candidates: [candidate('o', 20), candidate('p', 20)], note: '', unavailable: [], hidden: [] },
+        ask: { candidates: [candidate('a', 20), candidate('b', 280)], note: '', unavailable: [], hidden: [] },
       })
       const all = unlockedParts(EMPTY_SELECTION, { openerOn: true, signoffOn: false, psOn: false })
       const result = shuffle(all, shuffleContext(pools, {}, 'request'), cycle(0))

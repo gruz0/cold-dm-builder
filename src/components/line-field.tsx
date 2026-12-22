@@ -27,3 +27,9 @@ export function LineField({ className, onChange, ...props }: LineFieldProps) {
     />
   )
 }
+
+// Takes the keyboard to a field further down. Focus alone does not scroll to one that is already partly in view.
+export function goToField(field: HTMLTextAreaElement | null) {
+  field?.focus({ preventScroll: true })
+  field?.scrollIntoView({ block: 'center' })
+}

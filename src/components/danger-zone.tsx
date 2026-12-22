@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { describeReset, NO_RESET, RESET_ITEMS, type ResetChoice, type ResetItem } from '../lib/reset'
 import { ConfirmPanel } from './confirm-panel'
+import { SetupLink } from './setup-snapshot'
 import { Button } from './ui/button'
 
 interface DangerZoneProps {
@@ -17,6 +18,10 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
   },
   signoffLines: { label: 'My sign-off lines', hint: (count) => (count ? `${count} you wrote` : 'None yet') },
   psLines: { label: 'My P.S. lines', hint: (count) => (count ? `${count} you wrote` : 'None yet') },
+  hiddenLines: {
+    label: 'My hidden lines',
+    hint: (count) => (count ? `${count} hidden. Deleting this list brings back every line on it.` : 'None yet'),
+  },
   name: { label: 'My name', hint: (count) => (count ? 'The name under your sign-off' : 'Not entered') },
   details: {
     label: 'My role, company, kind of company and what I do',
@@ -71,9 +76,8 @@ export function DangerZone({ counts, onDelete }: DangerZoneProps) {
     <details className="border-destructive border-t-[3px] border-double py-4">
       <summary className="text-destructive label-caps cursor-pointer">Danger zone: delete what is saved here</summary>
       <div className="mt-4 space-y-4">
-        <p className="text-muted-foreground text-sm">
-          Choose what to delete from this browser. It can’t be undone. To keep a copy first, use “Copy or load this
-          setup” above.
+        <p className="text-muted-foreground max-w-md text-sm">
+          Choose what to delete from this browser. It can’t be undone. To keep a copy first, use <SetupLink />.
         </p>
 
         <fieldset className="space-y-3">
@@ -94,7 +98,7 @@ export function DangerZone({ counts, onDelete }: DangerZoneProps) {
                 />
                 <span>
                   <span className="block font-medium">{ITEMS[item].label}</span>
-                  <span className="text-muted-foreground block">{ITEMS[item].hint(counts[item])}</span>
+                  <span className="text-muted-foreground block max-w-md">{ITEMS[item].hint(counts[item])}</span>
                 </span>
               </label>
             )

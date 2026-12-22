@@ -24,7 +24,7 @@ bun run dev
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
 | `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines, and what "Use this one" does with them |
 | `src/lib/batch.ts` | A message for each of several people: reading the list of names, and giving everyone a different mix of lines that fits |
-| `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines and own lines in `localStorage`, guarded for blocked storage |
+| `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines, own lines and hidden lines in `localStorage`, guarded for blocked storage |
 | `src/lib/snapshot.ts` | The copyable setup, for bug reports and for the user's AI: create it, parse it back, and explain why own lines are or aren't used |
 | `src/lib/prompt.ts` | The prompt the user pastes into their AI: `public/SETUP.md`, the built-in lines from `content.ts` and their setup |
 | `public/SETUP.md`, `public/AGENTS.md` | Served next to the app: how an AI writes a setup, and a short pointer to that for agents |
@@ -78,6 +78,8 @@ The value of this app is in the lines. They are all in [`src/content.ts`](src/co
 - Openers that mention time ("it's been a while") go in "talked before" only. Openers that say you've never spoken go in "never talked" only.
 - An opener that assumes you're already connected ("we're connected here but…") must be marked `dmOnly`, because a connection request goes to someone you aren't connected to yet.
 - Keep lines short, around 110 characters at most. A connection request has 300 characters for the whole message.
+
+Hidden lines are saved by their text, so a line you reword comes back for anyone who hid it.
 
 `src/content.test.ts` checks these rules. It also checks the table of message counts in `README.md`, so update the table when you add or remove a line.
 

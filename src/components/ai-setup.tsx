@@ -2,6 +2,7 @@ import { Check, Copy } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { copyText } from '../lib/clipboard'
 import { type LoadResult, SetupLoader } from './setup-loader'
+import { SetupLink } from './setup-snapshot'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
 import { Textarea } from './ui/textarea'
@@ -33,11 +34,11 @@ export function AiSetup({ getPrompt, onLoad }: AiSetupProps) {
         <div className="mt-4 space-y-6">
           <div className="space-y-2">
             <Label htmlFor="ai-prompt">1. Paste these instructions into your AI</Label>
-            <p id="ai-prompt-hint" className="text-muted-foreground text-sm">
+            <p id="ai-prompt-hint" className="text-muted-foreground max-w-md text-sm">
               It will ask about you and write your setup. The prompt includes your current one: your details, sign-off
-              and P.S. lines and own lines, so your AI can keep them. It also lists the app’s built-in lines, so your AI
-              doesn’t write them again. The recipient’s name is left out, and so are the details of an intro or a call.
-              This app sends nothing to any AI: you choose where to paste it.
+              and P.S. lines, own lines and the lines you hid, so your AI can keep them. It also lists the app’s
+              built-in lines, so your AI doesn’t write them again. The recipient’s name is left out, and so are the
+              details of an intro or a call. This app sends nothing to any AI: you choose where to paste it.
             </p>
             <Textarea
               id="ai-prompt"
@@ -59,7 +60,12 @@ export function AiSetup({ getPrompt, onLoad }: AiSetupProps) {
 
           <SetupLoader
             label="2. Paste back the setup it gives you"
-            hint="Loading replaces what is saved here, so anything your AI left out is gone. To keep a way back, copy your setup first, under “Reporting a problem?”."
+            hint={
+              <>
+                Loading replaces what is saved here, so anything your AI left out is gone. To keep a way back, copy your
+                setup first, under <SetupLink />.
+              </>
+            }
             onLoad={onLoad}
           />
         </div>

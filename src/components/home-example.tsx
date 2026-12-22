@@ -30,8 +30,8 @@ export function ExampleCard({
 }) {
   return (
     <section aria-labelledby="example" className="sheet mr-2 max-w-2xl space-y-3 p-4 sm:p-5">
-      <div className="flex min-h-8 items-center justify-between gap-4">
-        <h2 id="example" className="label-caps">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id="example" className="label-caps flex-1">
           A message it can make
         </h2>
         {action}

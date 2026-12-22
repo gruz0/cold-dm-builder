@@ -12,6 +12,26 @@ interface SetupSnapshotProps {
   onLoad: (text: string) => LoadResult
 }
 
+const SECTION_ID = 'copy-setup'
+
+// Opens the section below and takes the keyboard there, from the places that say to keep a copy first
+export function SetupLink() {
+  return (
+    <button
+      type="button"
+      className="text-foreground focus-visible:ring-ring cursor-pointer text-left underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-[3px]"
+      onClick={() => {
+        const section = document.getElementById(SECTION_ID)
+        if (!(section instanceof HTMLDetailsElement)) return
+        section.open = true
+        section.querySelector('summary')?.focus()
+      }}
+    >
+      Copy or load this setup
+    </button>
+  )
+}
+
 export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
   const [open, setOpen] = useState(false)
   const [done, setDone] = useState<'copied' | 'copy-failed' | null>(null)
@@ -26,15 +46,15 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
   }
 
   return (
-    <details className="rule-top py-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details id={SECTION_ID} className="rule-top py-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="label-caps cursor-pointer">Reporting a problem? Copy or load this setup</summary>
       {open && (
         <div className="mt-4 space-y-4">
-          <p className="text-muted-foreground text-sm">
-            This is everything that decides what you see: your details, sign-off and P.S. lines, own lines and the
-            current picks and locks, plus a short diagnosis of why each of your own lines is or isn’t used. The
-            recipient’s name is left out, and so are the details of an intro or a call. Nothing is sent anywhere: you
-            choose where to paste it.
+          <p className="text-muted-foreground max-w-md text-sm">
+            This is everything that decides what you see: your details, sign-off and P.S. lines, own lines, the lines
+            you hid and the current picks and locks, plus a short diagnosis of why each of your own lines is or isn’t
+            used. The recipient’s name is left out, and so are the details of an intro or a call. Nothing is sent
+            anywhere: you choose where to paste it.
           </p>
 
           <div className="space-y-2">
@@ -58,7 +78,7 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
 
           <SetupLoader
             label="Load a setup"
-            hint="Loading replaces your details and choices, and all your own openers, context lines, asks, sign-off lines and P.S. lines. To keep them, copy this setup first."
+            hint="Loading replaces your details and choices, and all your own openers, context lines, asks, sign-off lines, P.S. lines and hidden lines. To keep them, copy this setup first."
             onLoad={onLoad}
           />
         </div>

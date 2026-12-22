@@ -22,6 +22,7 @@ const saved: Saved = {
   psLines: [{ id: 'p1', text: 'I like cats.' }],
   signoffLines: [{ id: 's1', text: 'Warmly,' }],
   ownLines: [own],
+  hiddenLines: ['long time no talk.', 'Cheers,'],
 }
 
 const only = (...items: (keyof ResetChoice)[]): ResetChoice => ({
@@ -38,6 +39,7 @@ describe('applyReset', () => {
     expect(applyReset(saved, only('ownLines'))).toEqual({ ...saved, ownLines: [] })
     expect(applyReset(saved, only('signoffLines'))).toEqual({ ...saved, signoffLines: [] })
     expect(applyReset(saved, only('psLines'))).toEqual({ ...saved, psLines: [] })
+    expect(applyReset(saved, only('hiddenLines'))).toEqual({ ...saved, hiddenLines: [] })
   })
 
   it('deletes only the name, leaving the other details', () => {
@@ -62,6 +64,7 @@ describe('applyReset', () => {
     })
     expect(next.profile.setupDone).toBe(false)
     expect(next.ownLines).toEqual(saved.ownLines)
+    expect(next.hiddenLines).toEqual(saved.hiddenLines)
   })
 
   it('leaves nothing behind when everything is chosen', () => {
@@ -71,6 +74,7 @@ describe('applyReset', () => {
       psLines: [],
       signoffLines: [],
       ownLines: [],
+      hiddenLines: [],
     })
   })
 
@@ -83,7 +87,15 @@ describe('applyReset', () => {
 
 describe('resetCounts', () => {
   it('counts what there is, so empty items can be disabled', () => {
-    expect(resetCounts(saved)).toEqual({ ownLines: 1, signoffLines: 1, psLines: 1, name: 1, details: 5, choices: 1 })
+    expect(resetCounts(saved)).toEqual({
+      ownLines: 1,
+      signoffLines: 1,
+      psLines: 1,
+      hiddenLines: 2,
+      name: 1,
+      details: 5,
+      choices: 1,
+    })
     expect(resetCounts(applyReset(saved, only('ownLines', 'name', 'details')))).toMatchObject({
       ownLines: 0,
       name: 0,
@@ -107,6 +119,7 @@ describe('describeReset', () => {
     expect(describeReset(only('psLines', 'signoffLines', 'name'), counts)).toBe(
       '1 of your sign-off lines, 1 of your P.S. lines and your name',
     )
+    expect(describeReset(only('hiddenLines'), counts)).toBe('your list of hidden lines')
     expect(describeReset(NO_RESET, counts)).toBe('')
   })
 })

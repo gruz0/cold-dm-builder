@@ -1,5 +1,5 @@
-import { Check, Pencil } from 'lucide-react'
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { Check, EyeOff, Pencil, Plus } from 'lucide-react'
+import { type FormEvent, Fragment, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import type { Purpose, Relationship } from '../content'
 import {
   type Candidate,
@@ -13,7 +13,7 @@ import {
   placeholdersIn,
 } from '../lib/builder'
 import { cn } from '../lib/utils'
-import { LineField } from './line-field'
+import { goToField, LineField } from './line-field'
 import { OwnLinesEditor, type OwnLinesHandlers, placeholderHint } from './own-lines-editor'
 import { Button } from './ui/button'
 
@@ -23,6 +23,36 @@ interface Copying {
   problemWith: (text: string) => string | null
   // Gives back the key of the new line
   save: (key: string, text: string) => string | null
+}
+
+// Taking built-in lines out of play, and putting them back
+export interface Hiding {
+  hide: (key: string) => void
+  show: (key: string) => void
+}
+
+function HideButton({
+  text,
+  onHide,
+  buttonRef,
+}: {
+  text: string
+  onHide: () => void
+  buttonRef: (node: HTMLButtonElement | null) => void
+}) {
+  return (
+    <Button
+      ref={buttonRef}
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={`Hide “${text}”`}
+      title="Never use this line"
+      onClick={onHide}
+    >
+      <EyeOff />
+    </Button>
+  )
 }
 
 // The built-in line as it is written, placeholders and all, to change into one of the user's own
@@ -106,9 +136,12 @@ interface LineRowProps {
   onPick: (key: string) => void
   // For a built-in line that can be copied
   copying?: Copying
+  // For a built-in line that can be hidden
+  onHide?: () => void
+  hideRef: (node: HTMLButtonElement | null) => void
 }
 
-function LineRow({ label, candidate, pool, pickedKey, length, onPick, copying }: LineRowProps) {
+function LineRow({ label, candidate, pool, pickedKey, length, onPick, copying, onHide, hideRef }: LineRowProps) {
   const [editing, setEditing] = useState(false)
   // The key of the line made from this one
   const [savedKey, setSavedKey] = useState<string | null>(null)
@@ -163,26 +196,37 @@ function LineRow({ label, candidate, pool, pickedKey, length, onPick, copying }:
             </span>
             {picked && <Check className="mt-0.5 size-4 shrink-0" aria-label="Currently used" />}
           </button>
-          {copying && (
-            <Button
-              ref={pencil}
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="m-1"
-              aria-label={`Edit a copy of “${candidate.text}”`}
-              title="Edit a copy"
-              onClick={() => setEditing(true)}
-            >
-              <Pencil />
-            </Button>
+          {(copying || onHide) && (
+            <div className="flex gap-1 p-1">
+              {copying && (
+                <Button
+                  ref={pencil}
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Edit a copy of “${candidate.text}”`}
+                  title="Edit a copy"
+                  onClick={() => setEditing(true)}
+                >
+                  <Pencil />
+                </Button>
+              )}
+              {onHide && <HideButton text={candidate.text} onHide={onHide} buttonRef={hideRef} />}
+            </div>
           )}
         </div>
       )}
       {saved && !editing && (
-        <p className="text-muted-foreground px-2 pb-2 text-xs">
-          Your version is in the list below{savedKey === pickedKey ? ' and in the message' : ''}.
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-2">
+          <p className="text-muted-foreground text-xs">
+            Your version is in the list below{savedKey === pickedKey ? ' and in the message' : ''}.
+          </p>
+          {onHide && (
+            <Button type="button" variant="outline" size="sm" onClick={onHide}>
+              Hide the original
+            </Button>
+          )}
+        </div>
       )}
     </li>
   )
@@ -199,11 +243,97 @@ interface LinePickerProps {
   onPick: (key: string) => void
   // Left out for a part whose built-in lines are not worth editing
   copying?: Copying
+  // Left out for a part that has no built-in lines
+  hiding?: Hiding
+  // Takes the keyboard to the field for a line of your own, which is below a list that can be long
+  onWrite: () => void
+}
+
+// Where a line was until it was hidden. The button is beside the text and not at the end of the row, where the button
+// that hid the line was, so a double click does not bring it straight back.
+function HiddenNotice({
+  text,
+  onUndo,
+  undoRef,
+}: {
+  text: string
+  onUndo: () => void
+  undoRef: RefObject<HTMLButtonElement | null>
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-dashed p-2">
+      <p className="text-muted-foreground min-w-0 text-sm break-words">Hidden: “{text}”</p>
+      <Button
+        ref={undoRef}
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-label={`Undo hiding “${text}”`}
+        onClick={onUndo}
+      >
+        Undo
+      </Button>
+    </li>
+  )
 }
 
 // Every line a part can use, to click one
-export function LinePicker({ label, pool, pickedKey, isRequest, lengthIf, onPick, copying }: LinePickerProps) {
+export function LinePicker({
+  label,
+  pool,
+  pickedKey,
+  isRequest,
+  lengthIf,
+  onPick,
+  copying,
+  hiding,
+  onWrite,
+}: LinePickerProps) {
   const id = useId()
+  // With nothing left to choose, the hidden lines are what the person came for
+  const [hiddenOpen, setHiddenOpen] = useState(pool.candidates.length === 0)
+  // By line. A line has one of the two: "Hide" in the list, or "Show again" among the hidden ones.
+  const buttons = useRef(new Map<string, HTMLButtonElement>())
+  // The last line hidden here, and the line after it, so it can be brought back from where it was
+  const [justHidden, setJustHidden] = useState<{ key: string; beforeKey: string | undefined } | null>(null)
+  const undoButton = useRef<HTMLButtonElement>(null)
+
+  const buttonRef = (key: string) => (node: HTMLButtonElement | null) => {
+    if (node) buttons.current.set(key, node)
+    else buttons.current.delete(key)
+  }
+
+  function hide(key: string) {
+    const keys = [...pool.candidates, ...pool.unavailable].map((line) => line.key)
+    setJustHidden({ key, beforeKey: keys[keys.indexOf(key) + 1] })
+    hiding?.hide(key)
+    // The button that was clicked went with its line
+    setTimeout(() => undoButton.current?.focus())
+  }
+
+  function show(key: string) {
+    const keys = pool.hidden.map((line) => line.key)
+    const index = keys.indexOf(key)
+    hiding?.show(key)
+    // To the next hidden line, or the one before it. After the last one, to the line itself.
+    const next = keys[index + 1] ?? keys[index - 1] ?? key
+    setTimeout(() => buttons.current.get(next)?.focus())
+  }
+
+  function undo(key: string) {
+    setJustHidden(null)
+    hiding?.show(key)
+    setTimeout(() => buttons.current.get(key)?.focus())
+  }
+
+  // Not said any more once that line is back
+  const undoable = justHidden && pool.hidden.find((line) => line.key === justHidden.key)
+  const notice = undoable && (
+    <HiddenNotice text={undoable.text} onUndo={() => undo(undoable.key)} undoRef={undoButton} />
+  )
+  const lineAfter =
+    notice && [...pool.candidates, ...pool.unavailable].find((line) => line.key === justHidden?.beforeKey)?.key
+
   return (
     <section aria-labelledby={`${id}-pick`} className="space-y-2">
       <div>
@@ -213,35 +343,89 @@ export function LinePicker({ label, pool, pickedKey, isRequest, lengthIf, onPick
         <p className="text-muted-foreground text-sm">
           Select a line to use it. Picking one locks this part, so shuffling leaves it alone until you unlock it.
           {copying && ' The pencil edits a copy and saves it to your own lines.'}
+          {hiding && ' The crossed-out eye hides a line you would never send, for every purpose that has it.'}
         </p>
+        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onWrite}>
+          <Plus />
+          Write your own
+        </Button>
       </div>
       {/* No scrolling box of its own: where scrollbars are hidden, a cut-off list looks like the whole list */}
       <ul className="space-y-2">
         {pool.candidates.map((candidate) => (
-          <LineRow
-            key={candidate.key}
-            label={label}
-            candidate={candidate}
-            pool={pool}
-            pickedKey={pickedKey}
-            length={isRequest ? lengthIf(candidate.key) : null}
-            onPick={onPick}
-            copying={isOwnKey(candidate.key) ? undefined : copying}
-          />
+          <Fragment key={candidate.key}>
+            {lineAfter === candidate.key && notice}
+            <LineRow
+              label={label}
+              candidate={candidate}
+              pool={pool}
+              pickedKey={pickedKey}
+              length={isRequest ? lengthIf(candidate.key) : null}
+              onPick={onPick}
+              copying={isOwnKey(candidate.key) ? undefined : copying}
+              onHide={hiding && !isOwnKey(candidate.key) ? () => hide(candidate.key) : undefined}
+              hideRef={buttonRef(candidate.key)}
+            />
+          </Fragment>
         ))}
         {pool.unavailable.map((line) => (
-          <li key={line.key} className="text-muted-foreground border border-dashed p-2 text-sm">
-            <span className="font-typed block text-base">{line.text}</span>
-            <span className="block text-xs">
-              {isOwnKey(line.key) ? 'Yours. ' : ''}
-              {line.reason}
-            </span>
-          </li>
+          <Fragment key={line.key}>
+            {lineAfter === line.key && notice}
+            <li className="text-muted-foreground flex items-start border border-dashed text-sm">
+              <div className="min-w-0 flex-1 p-2">
+                <span className="font-typed block text-base break-words">{line.text}</span>
+                <span className="block text-xs">
+                  {isOwnKey(line.key) ? 'Yours. ' : ''}
+                  {line.reason}
+                </span>
+              </div>
+              {hiding && !isOwnKey(line.key) && (
+                <div className="p-1">
+                  <HideButton text={line.text} onHide={() => hide(line.key)} buttonRef={buttonRef(line.key)} />
+                </div>
+              )}
+            </li>
+          </Fragment>
         ))}
+        {!lineAfter && notice}
         {pool.candidates.length === 0 && pool.unavailable.length === 0 && (
-          <li className="text-muted-foreground text-sm">There are no {label} lines for this combination yet.</li>
+          <li className="text-muted-foreground text-sm">
+            {pool.hidden.length > 0
+              ? `You hid every ${label} here. Show one again, or write your own below.`
+              : `There are no ${label} lines for this combination yet.`}
+          </li>
         )}
       </ul>
+      {hiding && pool.hidden.length > 0 && (
+        <details open={hiddenOpen} onToggle={(event) => setHiddenOpen(event.currentTarget.open)}>
+          <summary className="focus-visible:ring-ring cursor-pointer text-sm font-medium focus-visible:outline-hidden focus-visible:ring-[3px]">
+            Hidden ({pool.hidden.length})
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p className="text-muted-foreground text-sm">These are never used, for any purpose.</p>
+            <ul className="space-y-2">
+              {pool.hidden.map((line) => (
+                <li
+                  key={line.key}
+                  className="text-muted-foreground flex items-start justify-between gap-3 border border-dashed p-2 text-sm"
+                >
+                  <span className="font-typed min-w-0 text-base break-words">{line.text}</span>
+                  <Button
+                    ref={buttonRef(line.key)}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Show again: “${line.text}”`}
+                    onClick={() => show(line.key)}
+                  >
+                    Show again
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      )}
     </section>
   )
 }
@@ -260,6 +444,7 @@ interface PartPanelProps extends OwnLinesHandlers {
   ownLines: OwnLine[]
   onPick: (key: string) => void
   copying: Copying
+  hiding: Hiding
 }
 
 // Every line this part can use, built-in and the user's own, to pick one by hand, and the user's own lines to edit
@@ -275,6 +460,7 @@ export function PartPanel({
   ownLines,
   onPick,
   copying,
+  hiding,
   onAdd,
   onEdit,
   onToggleDmOnly,
@@ -282,6 +468,7 @@ export function PartPanel({
   onRestore,
 }: PartPanelProps) {
   const label = PART_LABELS[part].toLowerCase()
+  const draftField = useRef<HTMLTextAreaElement>(null)
 
   return (
     <div className="space-y-5">
@@ -294,6 +481,8 @@ export function PartPanel({
           lengthIf={lengthIf}
           onPick={onPick}
           copying={copying}
+          hiding={hiding}
+          onWrite={() => goToField(draftField.current)}
         />
       ) : (
         <p className="text-muted-foreground text-sm">
@@ -304,6 +493,7 @@ export function PartPanel({
       <div className="space-y-2">
         <p className="text-muted-foreground text-sm">{placeholderHint(purpose)}</p>
         <OwnLinesEditor
+          draftField={draftField}
           part={part}
           purpose={purpose}
           relationship={relationship}

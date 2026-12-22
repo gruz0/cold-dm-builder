@@ -11,7 +11,15 @@ import {
   type Selection,
   type Settings,
 } from './builder'
-import { type LoadIssue, type Profile, parseProfile, readOwnLines, readProfileIssues, readPsLines } from './storage'
+import {
+  type LoadIssue,
+  type Profile,
+  parseProfile,
+  readHiddenLines,
+  readOwnLines,
+  readProfileIssues,
+  readPsLines,
+} from './storage'
 
 // A copy of everything that decides what the builder shows, so a problem can be reproduced somewhere else.
 // The recipient's name is left out, and so is everything in MessageFields, such as who they are asked to introduce: none
@@ -26,6 +34,7 @@ interface SnapshotState {
   psLines: PsLine[]
   signoffLines: PsLine[]
   ownLines: OwnLine[]
+  hiddenLines: string[]
   selection: Selection
 }
 
@@ -34,8 +43,8 @@ interface SnapshotInput extends SnapshotState {
 }
 
 // The part of a copy that a load reads back
-function loadable({ profile, psLines, signoffLines, ownLines, selection }: SnapshotState) {
-  return { app: APP, version: VERSION, profile, psLines, signoffLines, ownLines, selection }
+function loadable({ profile, psLines, signoffLines, ownLines, hiddenLines, selection }: SnapshotState) {
+  return { app: APP, version: VERSION, profile, psLines, signoffLines, ownLines, hiddenLines, selection }
 }
 
 // The setup without the diagnosis, to hand to an AI that is asked to add to it
@@ -136,6 +145,7 @@ export function parseSnapshot(text: string): LoadedSnapshot | { error: string } 
   const ps = readPsLines(data.psLines, 'P.S. line')
   const signoff = readPsLines(data.signoffLines, 'Sign-off line')
   const own = readOwnLines(data.ownLines)
+  const hidden = readHiddenLines(data.hiddenLines)
 
   const profile = parseProfile(JSON.stringify(data.profile))
 
@@ -144,6 +154,7 @@ export function parseSnapshot(text: string): LoadedSnapshot | { error: string } 
     psLines: ps.lines,
     signoffLines: signoff.lines,
     ownLines: own.lines,
+    hiddenLines: hidden.lines,
     selection: parseSelection(data.selection),
     issues: [
       ...readProfileIssues(data.profile, profile),
@@ -153,6 +164,8 @@ export function parseSnapshot(text: string): LoadedSnapshot | { error: string } 
       ...signoff.issues,
       ...notAList('psLines', data.psLines),
       ...ps.issues,
+      ...notAList('hiddenLines', data.hiddenLines),
+      ...hidden.issues,
     ],
   }
 }

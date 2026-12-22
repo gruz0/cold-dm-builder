@@ -23,7 +23,7 @@ interface BatchCardProps {
   different: number
   isRequest: boolean
   // What to fill in before there is a whole message to make, or null when there is nothing
-  missing: { note: string; field?: FieldId } | null
+  missing: { note: string; field?: FieldId; onShow?: () => void } | null
   notice: BatchNotice | null
   onNamesChange: (names: string) => void
   onMake: () => void
@@ -63,7 +63,7 @@ export function BatchCard({
         <div className="mt-4 space-y-6">
           <div className="space-y-2">
             <Label htmlFor={`${id}-names`}>First names</Label>
-            <p id={`${id}-hint`} className="text-muted-foreground text-sm">
+            <p id={`${id}-hint`} className="text-muted-foreground max-w-md text-sm">
               One per line, or separated by commas, up to {MAX_RECIPIENTS}. Everyone gets a different mix of lines, with
               the purpose and details above. Parts you locked are the same for everyone. Names are never saved.
             </p>
@@ -87,11 +87,11 @@ export function BatchCard({
             </div>
             {missing && (
               <p className="text-muted-foreground text-sm">
-                {missing.field ? (
+                {missing.field || missing.onShow ? (
                   <button
                     type="button"
                     className="hover:text-foreground focus-visible:ring-ring cursor-pointer text-left underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-[3px]"
-                    onClick={() => missing.field && focusField(missing.field)}
+                    onClick={() => (missing.field ? focusField(missing.field) : missing.onShow?.())}
                   >
                     {missing.note}
                   </button>
@@ -111,7 +111,7 @@ export function BatchCard({
                 {copied} of {rows.length} copied
               </p>
               {different < rows.length && (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-muted-foreground max-w-md text-sm">
                   {rows.length} people, but only {different} different {different === 1 ? 'message' : 'messages'}, so
                   some get the same lines. Unlock a part or write more of your own lines, then make them again.
                 </p>
