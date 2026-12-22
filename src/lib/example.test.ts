@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { PURPOSES } from '../content'
-import { type Example, FIRST_EXAMPLE, shuffleExample } from './example'
+import { EMPTY_MESSAGE_FIELDS, type Fields, PURPOSES } from '../content'
+import { PAGES, pageExamples } from '../pages'
+import { buildPools, EMPTY_SELECTION, effectiveFormat, reconcile } from './builder'
+import { applyExample, type Example, FIRST_EXAMPLE, matchesExample, pickExample, shuffleExample } from './example'
+import { DEFAULT_PROFILE, type Profile } from './storage'
 
 // The same numbers on every run
 function seeded(seed: number) {
@@ -36,12 +39,76 @@ describe('the example on the home page', () => {
   })
 
   it('is always a whole message, with a relationship the purpose has', () => {
-    for (const { purpose, relationship, text } of shuffled(500)) {
+    for (const { purpose, relationship, name, text } of shuffled(500)) {
       if (purpose.relationship) expect(relationship).toBe(purpose.relationship)
       expect(text).not.toMatch(/[{}]/)
       // Greeting, opener, context, ask, sign-off with the name
       expect(text.split('\n\n'), text).toHaveLength(5)
-      expect(text).toMatch(/^Hi Sarah,\n\n[\s\S]+,\nAlex$/)
+      expect(text.startsWith(`Hi ${name},\n\n`)).toBe(true)
+      expect(text).toMatch(/,\nAlex$/)
     }
+  })
+
+  it('is for someone else with every shuffle', () => {
+    const names = [FIRST_EXAMPLE, ...shuffled(200)].map(({ name }) => name)
+    for (let i = 1; i < names.length; i += 1) expect(names[i]).not.toBe(names[i - 1])
+  })
+})
+
+describe('using an example', () => {
+  const EVERY_FIELD: Fields = {
+    role: 'designer',
+    companyType: 'a bank',
+    company: 'Initech',
+    service: 'fix old websites',
+    signature: 'Kim',
+    target: 'someone at Initech',
+    reason: 'their hiring',
+  }
+
+  function poolsWith(profile: Profile, fields: Fields) {
+    const purpose = PURPOSES.find(({ id }) => id === profile.purposeId) ?? PURPOSES[0]
+    const format = effectiveFormat(purpose, profile.format)
+    return buildPools({ ...profile, purpose, format, fields, psLines: [], signoffLines: [], ownLines: [] })
+  }
+
+  const examples = [FIRST_EXAMPLE, ...shuffled(300), ...PAGES.flatMap(pageExamples)]
+
+  it('answers the purpose and "talked before", and keeps every line once the details are there', () => {
+    for (const example of examples) {
+      const profile = applyExample(DEFAULT_PROFILE, example)
+      expect(matchesExample(profile, example)).toBe(true)
+      const selection = pickExample(EMPTY_SELECTION, example)
+      expect(reconcile(selection, poolsWith(profile, EVERY_FIELD))).toEqual(selection)
+    }
+  })
+
+  it('replaces only the line whose detail was left empty', () => {
+    const fields = { ...DEFAULT_PROFILE.fields, ...EMPTY_MESSAGE_FIELDS, role: 'designer' }
+    const { picks } = reconcile(pickExample(EMPTY_SELECTION, FIRST_EXAMPLE), poolsWith(DEFAULT_PROFILE, fields))
+    expect(picks.context).not.toBe(FIRST_EXAMPLE.picks.context)
+    expect(picks.context).toContain('{a:role}')
+    expect({ ...picks, context: null }).toEqual({ ...FIRST_EXAMPLE.picks, context: null })
+  })
+
+  it('leaves the saved "talked before" alone for a purpose that has no choice', () => {
+    const page = PAGES.find(({ purposeId }) => purposeId === 'reconnect') ?? PAGES[0]
+    const [example] = pageExamples(page)
+    const profile = applyExample(DEFAULT_PROFILE, example)
+    expect(profile.relationship).toBe('new')
+    expect(matchesExample(profile, example)).toBe(true)
+  })
+
+  it('no longer matches after another purpose or relationship is chosen', () => {
+    const profile = applyExample(DEFAULT_PROFILE, FIRST_EXAMPLE)
+    expect(matchesExample({ ...profile, relationship: 'known' }, FIRST_EXAMPLE)).toBe(false)
+    expect(matchesExample({ ...profile, purposeId: 'hiring' }, FIRST_EXAMPLE)).toBe(false)
+  })
+
+  it('keeps their own P.S. and the locks', () => {
+    const selection = { ...EMPTY_SELECTION, picks: { ...EMPTY_SELECTION.picks, ps: 'ps-1' } }
+    const next = pickExample(selection, FIRST_EXAMPLE)
+    expect(next.picks.ps).toBe('ps-1')
+    expect(next.locks).toEqual(selection.locks)
   })
 })

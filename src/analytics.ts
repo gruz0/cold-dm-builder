@@ -1,6 +1,6 @@
 // Same Umami website as the other gruz0.github.io apps; the page path tells them apart.
 // Events are fixed names with no properties: nothing a visitor types ever reaches analytics.
-type AnalyticsEvent = 'message-generated' | 'message-copied'
+type AnalyticsEvent = 'example-used' | 'message-generated' | 'message-copied'
 
 declare global {
   interface Window {

@@ -46,6 +46,7 @@ import {
   unlockedParts,
 } from '../lib/builder'
 import { copyText } from '../lib/clipboard'
+import { applyExample, type Example, matchesExample, pickExample } from '../lib/example'
 import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
 import { applyLink, type LinkValues, linkOnPage, linkTo, takeLink } from '../lib/link'
@@ -53,7 +54,7 @@ import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { scrollToShow } from '../lib/scroll'
 import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
-import { firstStep, nextStep, previousStep, type Step } from '../lib/steps'
+import { firstStep, nextStep, previousStep, type Step, stepAfterExample } from '../lib/steps'
 import {
   loadOwnLines,
   loadProfile,
@@ -108,6 +109,8 @@ interface State {
   fromLink: boolean
   // They have pressed something that leads to a question, so the question gets the keyboard
   asked: boolean
+  // The example they pressed "Use this one" on. Its lines go in the message after the last question.
+  example: Example | null
 }
 
 interface Derived {
@@ -171,6 +174,7 @@ function initialState(link: LinkValues): State {
     answered: [],
     fromLink: false,
     asked: false,
+    example: null,
   }
   return openLink({ ...state, selection: reconcile(EMPTY_SELECTION, derive(state).pools) }, link)
 }
@@ -192,7 +196,10 @@ function change(
     ownLines?: OwnLine[]
   },
 ): State {
-  return withAllowedLines({ ...state, ...changes, notice: null, batchNotice: null, status: '' }, state.selection)
+  const next = { ...state, ...changes, notice: null, batchNotice: null, status: '' }
+  // Going back to choose something else is choosing another message
+  const example = next.example && matchesExample(next.profile, next.example) ? next.example : null
+  return withAllowedLines({ ...next, example }, state.selection)
 }
 
 // A connection request that is over the limit: try other lines once
@@ -324,6 +331,14 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     advance(next, nextStep('relationship', purpose, state.answered))
   }
 
+  function chooseExample(example: Example) {
+    if (example.text !== state.example?.text) trackEvent('example-used')
+    const next = change({ ...state, example }, { profile: applyExample(profile, example) })
+    // On a purpose's page the examples stay below the questions, so they may be past the ones this answers
+    const past = state.step === 'recipient' || state.step === 'details'
+    setState({ ...next, step: past ? state.step : stepAfterExample(example.purpose, state.answered), asked: true })
+  }
+
   // The next first-visit question, or the builder itself after the last one
   function advance(next: State, step: Step | null) {
     if (step) {
@@ -331,9 +346,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       return
     }
     focusNext.current = 'your-message'
-    const finished = change(next, { profile: { ...next.profile, setupDone: true } })
+    const selection = next.example ? pickExample(next.selection, next.example) : next.selection
+    const finished = change({ ...next, selection }, { profile: { ...next.profile, setupDone: true } })
     // A link can ask for a connection request before the details that make the message longer are filled in
-    setState(fitRequest({ ...finished, step: null }))
+    setState(fitRequest({ ...finished, step: null, example: null }))
   }
 
   // Picking a line by hand locks the part, so shuffling does not take it away again
@@ -596,6 +612,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           purpose={purpose}
           answered={state.answered}
           recipient={state.recipient}
+          usingExample={state.example !== null}
           canCancel={profile.setupDone}
           onChoosePurpose={choosePurpose}
           onChooseRelationship={chooseRelationship}
@@ -612,8 +629,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           }}
           onFinish={() => advance(state, null)}
         />
-        {showExample && <HomeExample />}
-        {page && !profile.setupDone && <PageExamples page={page} />}
+        {showExample && <HomeExample used={state.example} onUse={chooseExample} />}
+        {page && !profile.setupDone && <PageExamples page={page} used={state.example} onUse={chooseExample} />}
       </div>
     )
   }

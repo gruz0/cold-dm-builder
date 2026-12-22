@@ -22,7 +22,7 @@ bun run dev
 | `src/pages.ts` | The page of each purpose: its address, title, description, heading and example messages |
 | `src/static-page.tsx`, `src/build-pages.tsx`, `src/lib/page-html.ts` | The HTML of those pages and the sitemap. They run in Node, from the Vite plugin in `scripts/purpose-pages.ts` |
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
-| `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines |
+| `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines, and what "Use this one" does with them |
 | `src/lib/batch.ts` | A message for each of several people: reading the list of names, and giving everyone a different mix of lines that fits |
 | `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines and own lines in `localStorage`, guarded for blocked storage |
 | `src/lib/snapshot.ts` | The copyable setup, for bug reports and for the user's AI: create it, parse it back, and explain why own lines are or aren't used |
@@ -118,7 +118,7 @@ Ask for the setup from "Reporting a problem?" at the bottom of the page. Paste i
 - Never save a recipient's name, including the list for several people, or who they are asked to introduce and why. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
 - Links carry their values after the `#`, never after a `?`, because a recipient's name must not reach a server. `takeLink()` clears them and has to run before `initAnalytics()` in `src/main.tsx`. A link must not set saved details, because anyone can make one.
 - Choosing another purpose on a purpose's page goes to the home page's address, not to the new purpose's. Analytics reports the address, and what someone picks is not its business.
-- Analytics events are fixed names with no properties (`message-generated`, `message-copied`). Never send message text, names or saved fields.
+- Analytics events are fixed names with no properties (`example-used`, `message-generated`, `message-copied`). Never send message text, names or saved fields.
 - Don't claim reply rates or results, and don't state other LinkedIn limits: they change and can't be checked here.
 
 ## Deployment

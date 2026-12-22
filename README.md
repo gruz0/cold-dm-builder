@@ -36,8 +36,8 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 ## What it does
 
 - Seven purposes: looking for a role, hiring, reconnecting, offering services (for freelancers and consultants), following up on a message that got no reply, saying hello to someone you've just connected with, and asking for an intro to someone they may know. A first visit asks one question at a time (purpose, talked before, the recipient's name, your details) and then shows the builder. Reconnecting, following up and just connected skip "talked before". Your own name comes last, with the details, and goes under your sign-off. Reconnecting and following up need nothing else from you. After that, the card is headed by the purpose, and the pencil next to it asks the first question again
-- An example message on the home page, beside the first question of a first visit, or below it on a small screen. Shuffle shows one for another purpose, made from the built-in lines with made-up details. It's gone once the questions are answered, and a link that fills in the builder skips it
-- A page for each purpose, such as [`/hiring/`](https://gruz0.github.io/cold-dm-builder/hiring/), with two example messages and that purpose already chosen (see [A page for each purpose](#a-page-for-each-purpose))
+- An example message on the home page, beside the first question of a first visit, or below it on a small screen. Shuffle shows one for another purpose, made from the built-in lines with made-up names and details. "Use this one" answers the purpose and "talked before", asks for the rest, and then shows that message with your details in it. It's gone once the questions are answered, and a link that fills in the builder skips it
+- A page for each purpose, such as [`/hiring/`](https://gruz0.github.io/cold-dm-builder/hiring/), with two example messages, each with "Use this one", and that purpose already chosen (see [A page for each purpose](#a-page-for-each-purpose))
 - Never talked or talked before, which decides which openers can be picked (reconnecting always means talked before, and following up and just connected have their own openers)
 - Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to LinkedIn's 300 characters, counted live including the name, the P.S. and the sign-off. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up and just connected are direct messages only, so they have no toggle
 - Shuffle one part (opener, context, ask, sign-off, P.S.) or all of them, and lock a part to keep it. The row buttons are icons, with a key above the rows: the arrow leaves an empty line before the opener, context or ask, if the message reads better broken up, the crossed arrows shuffle that part, and the padlock locks it
@@ -99,7 +99,7 @@ Your own browser history still keeps the link as you opened it, with the name. T
 
 Everything runs in the browser. There is no backend, no account and no AI. The prompt for your own AI holds your details and lines, and goes only where you paste it. Your details, P.S. lines and sign-off lines are kept in your browser's `localStorage` on your device only, and the recipients' names, and who you want to be introduced to and why, are never saved. The app works with storage blocked, it just doesn't remember.
 
-The app uses cookie-free Umami analytics on its production host for page visits and two fixed actions (a message shown, a message copied). Nothing you type is part of them.
+The app uses cookie-free Umami analytics on its production host for page visits and three fixed actions (an example used, a message shown, a message copied). Nothing you type is part of them.
 
 This is an independent project, not affiliated with LinkedIn. It makes no promises about replies.
 

@@ -1,5 +1,5 @@
 import type { PurposeId } from './content'
-import { type ExampleLines, makeExample } from './lib/example'
+import { type Example, type ExampleLines, makeExample } from './lib/example'
 
 // Each purpose has an address of its own, with its own title and preview image: /cold-dm-builder/hiring/
 // The build writes them (see scripts/purpose-pages.ts), and the app reads the address to know where it is.
@@ -219,7 +219,6 @@ export function pageAt(pathname: string, base: string): PurposePage | null {
   return PAGES.find((page) => page.slug === slug) ?? null
 }
 
-// A page's example as it would be copied
-export function exampleText(page: PurposePage, example: ExampleLines): string {
-  return makeExample(page.purposeId, example).text
+export function pageExamples(page: PurposePage): Example[] {
+  return page.examples.map((lines) => makeExample(page.purposeId, lines))
 }
