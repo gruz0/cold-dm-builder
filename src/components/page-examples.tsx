@@ -1,16 +1,18 @@
 import { RELATIONSHIPS } from '../content'
+import { countCharacters, REQUEST_LIMIT } from '../lib/builder'
 import type { Example } from '../lib/example'
-import { type PurposePage, pageExamples } from '../pages'
+import { type Page, pageExamples } from '../pages'
+import { exampleLabel } from './home-example'
 import { UseExample } from './use-example'
 
-// What a purpose's messages look like, for someone who has not answered the questions yet.
+// What the messages of a page look like, for someone who has not answered the questions yet.
 // Also written into the HTML at build time, so it has no state and reads nothing from the browser.
 export function PageExamples({
   page,
   used,
   onUse,
 }: {
-  page: PurposePage
+  page: Page
   used: Example | null
   // Null in the HTML that is there before the app starts
   onUse: ((example: Example) => void) | null
@@ -22,14 +24,25 @@ export function PageExamples({
           What you can get
         </h2>
         <p className="text-muted-foreground text-sm">
-          Two of the messages the builder can make. The names and details are made up.
+          {page.purposeId
+            ? 'Two of the messages the builder can make. The names and details are made up.'
+            : `All of these fit in ${REQUEST_LIMIT} characters, with the name and the sign-off counted. The names and details are made up.`}
         </p>
       </div>
       <ul className="grid gap-6 pr-2 md:grid-cols-2">
         {pageExamples(page).map((example, index) => (
           <li key={example.text} className="sheet flex flex-col gap-3 p-5">
+            {!page.purposeId && (
+              <div className="text-muted-foreground flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+                <h3>{exampleLabel(example)}</h3>
+                <p className="tabular-nums">
+                  {countCharacters(example.text)} / {REQUEST_LIMIT}
+                  <span className="sr-only"> characters</span>
+                </p>
+              </div>
+            )}
             {/* A purpose for one relationship has nothing to tell apart */}
-            {!example.purpose.relationship && (
+            {page.purposeId && !example.purpose.relationship && (
               <h3 className="text-muted-foreground text-sm">
                 {RELATIONSHIPS.find(({ value }) => value === example.relationship)?.label}
               </h3>

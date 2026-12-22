@@ -1,4 +1,4 @@
-import { PAGES, type PurposePage } from '../pages'
+import { ALL_PAGES, type Page } from '../pages'
 import { SITE_URL } from './site'
 
 function escapeHtml(text: string): string {
@@ -20,7 +20,7 @@ function setMeta(html: string, attribute: 'name' | 'property', key: string, valu
 }
 
 // index.html with a page's own title, description, address and preview image, and its text in the body
-export function pageHtml(template: string, page: PurposePage | null, body: string): string {
+export function pageHtml(template: string, page: Page | null, body: string): string {
   let html = replaceOne(template, /<div id="root"><\/div>/, `<div id="root">${body}</div>`)
   // The home page's own values are already there
   if (!page) return html
@@ -43,6 +43,8 @@ export function pageHtml(template: string, page: PurposePage | null, body: strin
 }
 
 export function sitemap(): string {
-  const urls = ['', ...PAGES.map((page) => `${page.slug}/`)].map((path) => `  <url><loc>${SITE_URL}${path}</loc></url>`)
+  const urls = ['', ...ALL_PAGES.map((page) => `${page.slug}/`)].map(
+    (path) => `  <url><loc>${SITE_URL}${path}</loc></url>`,
+  )
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
 }

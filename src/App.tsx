@@ -5,17 +5,17 @@ import { PurposeLinks } from './components/purpose-links'
 import { ThemeToggle } from './components/theme-toggle'
 import type { LinkValues } from './lib/link'
 import { AUTHOR_URL, REPOSITORY_URL, SAY42_URL } from './lib/site'
-import { HOME, type PurposePage } from './pages'
+import { HOME, type Page } from './pages'
 import { useTheme } from './theme'
 
 const BASE = import.meta.env.BASE_URL
 
-export default function App({ link, initialPage }: { link: LinkValues; initialPage: PurposePage | null }) {
+export default function App({ link, initialPage }: { link: LinkValues; initialPage: Page | null }) {
   const { theme, setTheme } = useTheme()
   const [page, setPage] = useState(initialPage)
 
-  // The page is about one purpose, so it becomes the home page when another one is chosen. The new purpose is not
-  // put in the address, because analytics reports it.
+  // The page is about one purpose, or about connection requests, so it becomes the home page when something else is
+  // chosen. What was chosen is not put in the address, because analytics reports it.
   const leavePage = useCallback(() => {
     window.history.replaceState(window.history.state, '', BASE + window.location.search)
     document.title = HOME.title

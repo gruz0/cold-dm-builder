@@ -79,7 +79,7 @@ import {
   savePsLines,
   saveSignoffLines,
 } from '../lib/storage'
-import type { PurposePage } from '../pages'
+import { type Page, pageFits } from '../pages'
 import { BatchCard, type BatchNotice } from './batch-card'
 import { focusQuestion, GuidedStep } from './guided-step'
 import { HOME_COLUMNS, HomeExample } from './home-example'
@@ -173,7 +173,7 @@ function derive(state: State): Derived {
   return { purpose, settings, pools, context }
 }
 
-function initialState(link: LinkValues): State {
+function initialState(link: LinkValues, page: Page | null): State {
   const profile = loadProfile()
   const psLines = loadPsLines()
   const state: State = {
@@ -198,7 +198,7 @@ function initialState(link: LinkValues): State {
     asked: false,
     example: null,
   }
-  return openLink(withAllowedLines(state, EMPTY_SELECTION), link)
+  return openLink(withAllowedLines(state, EMPTY_SELECTION), link, page)
 }
 
 // Keeps every pick that is still allowed, in the message and in the list for several people. When that puts another line
@@ -245,15 +245,18 @@ function fitRequest(state: State, targets = unlockedParts(state.selection, state
 }
 
 // Fills in what a link says, on arrival or in a page that is already open
-function openLink(state: State, link: LinkValues): State {
+function openLink(state: State, link: LinkValues, page: Page | null): State {
   if (Object.keys(link).length === 0) return state
   const { profile, answered } = applyLink(state.profile, link)
   const next = change({ ...state, recipient: link.name ?? state.recipient }, { profile })
+  // On the page for connection requests, a saved purpose that cannot be one is asked about again. One that the link
+  // names is what they came for.
+  const askPurpose = page?.purposeId === null && !link.purposeId && derive(next).purpose.format === 'dm'
   return fitRequest({
     ...next,
     history: profile.purposeId === state.profile.purposeId ? state.history : [],
     // On a first visit the questions start over, without the ones that are answered now
-    step: profile.setupDone ? null : firstStep(derive(next).purpose, answered),
+    step: askPurpose ? 'purpose' : profile.setupDone ? null : firstStep(derive(next).purpose, answered),
     answered,
     fromLink: true,
   })
@@ -265,14 +268,14 @@ function newId(prefix: string) {
 
 interface ColdDmBuilderProps {
   link: LinkValues
-  // The purpose's own page it is on, or null on the home page
-  page: PurposePage | null
-  // Another purpose was chosen, so the page no longer fits
+  // The purpose's own page it is on, or the one for connection requests, or null on the home page
+  page: Page | null
+  // Something the page is not about was chosen
   onLeavePage: () => void
 }
 
 export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
-  const [state, setState] = useState(() => initialState(link))
+  const [state, setState] = useState(() => initialState(link, page))
   const [copied, setCopied] = useState(false)
   const [activePart, setActivePart] = useState<Part | null>(null)
   // The part whose lines are open, under its row
@@ -315,16 +318,18 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     const onHashChange = () => {
       const next = takeLink()
       if (Object.keys(next).length === 0) return
-      setState((current) => openLink({ ...current, asked: true }, linkOnPage(next, page)))
+      setState((current) => openLink({ ...current, asked: true }, linkOnPage(next, page), page))
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [page])
 
-  // Every way to change the purpose ends up here: the pencil, a link, a loaded setup and the Danger zone
+  // Every way to change the purpose or the format ends up here: the pencil, the toggle, a link, a loaded setup and the
+  // Danger zone
+  const asking = state.step === 'purpose'
   useEffect(() => {
-    if (page && page.purposeId !== profile.purposeId) onLeavePage()
-  }, [page, profile.purposeId, onLeavePage])
+    if (page && !pageFits(page, profile.purposeId, settings.format, asking)) onLeavePage()
+  }, [page, profile.purposeId, settings.format, asking, onLeavePage])
 
   // The first time a whole message is on screen in this visit
   useEffect(() => {
@@ -352,6 +357,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     setState(change(state, { profile: { ...profile, ...patch } }))
   }
 
+  // A purpose chosen on the page for connection requests is for one, whatever was saved before
+  function onThisPage(next: Profile): Profile {
+    return page?.purposeId === null ? { ...next, format: 'request' } : next
+  }
+
   function changeLimit(patch: Pick<Profile, 'format'> | Pick<Profile, 'premium'>) {
     const next = change(state, { profile: { ...profile, ...patch } })
     // The limit, and the lines for direct messages only, can both replace what was shown
@@ -366,7 +376,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
   function choosePurpose(id: PurposeId) {
     const chosen = PURPOSES.find((candidate) => candidate.id === id) ?? PURPOSES[0]
-    const next = change(state, { profile: { ...profile, purposeId: id } })
+    const next = change(state, { profile: onThisPage({ ...profile, purposeId: id }) })
     // Someone who is already set up only wanted another purpose; the rest of their answers stand
     if (profile.setupDone) focusNext.current = 'change-purpose'
     // Earlier messages were for another purpose
@@ -382,8 +392,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
   function chooseExample(example: Example) {
     if (example.text !== state.example?.text) trackEvent('example-used')
-    const next = change({ ...state, example }, { profile: applyExample(profile, example) })
-    // On a purpose's page the examples stay below the questions, so they may be past the ones this answers
+    const next = change({ ...state, example }, { profile: onThisPage(applyExample(profile, example)) })
+    // On a page of its own the examples stay below the questions, so they may be past the ones this answers
     const past = state.step === 'recipient' || state.step === 'details'
     setState({ ...next, step: past ? state.step : stepAfterExample(example.purpose, state.answered), asked: true })
   }
@@ -786,6 +796,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           answered={state.answered}
           recipient={state.recipient}
           usingExample={state.example !== null}
+          requestsOnly={page?.purposeId === null}
+          homeUrl={import.meta.env.BASE_URL}
           canCancel={profile.setupDone}
           onChoosePurpose={choosePurpose}
           onChooseRelationship={chooseRelationship}
@@ -806,7 +818,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
         {page && !profile.setupDone && (
           <>
             <PageExamples page={page} used={state.example} onUse={chooseExample} />
-            <PageLines page={page} onStart={focusQuestion} />
+            {page.purposeId && <PageLines page={page} onStart={focusQuestion} />}
           </>
         )}
       </div>
