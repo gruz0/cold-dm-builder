@@ -20,8 +20,8 @@ function allLines(): { where: string; line: Line }[] {
 }
 
 describe('the lines', () => {
-  it('has lines for all four purposes', () => {
-    expect(PURPOSES.map((purpose) => purpose.id)).toEqual(['role', 'hiring', 'reconnect', 'services'])
+  it('has lines for all five purposes', () => {
+    expect(PURPOSES.map((purpose) => purpose.id)).toEqual(['role', 'hiring', 'reconnect', 'services', 'followup'])
   })
 
   it.each(allLines().map(({ where, line }) => [where, line.text] as const))('%s: "%s" is one sentence', (_, text) => {

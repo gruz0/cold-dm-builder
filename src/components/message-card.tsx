@@ -45,6 +45,8 @@ interface MessageCardProps {
   // How many of their own lines the user has for each part, for the gear's label
   ownCounts: Record<Part, number>
   format: Format
+  // The purpose works in one format only, so there is nothing to choose
+  fixedFormat: boolean
   onFormatChange: (format: Format) => void
   characters: number
   notice: string | null
@@ -83,6 +85,7 @@ export function MessageCard({
   filled,
   ownCounts,
   format,
+  fixedFormat,
   onFormatChange,
   characters,
   notice,
@@ -153,16 +156,25 @@ export function MessageCard({
                 {notice}
               </p>
             </div>
-            <span id={formatLabelId} className="sr-only">
-              Where you will paste the message
-            </span>
-            <SegmentedControl
-              labelledBy={formatLabelId}
-              value={format}
-              options={FORMATS}
-              onValueChange={onFormatChange}
-              className="w-full grid-cols-1 min-[23.4375rem]:w-auto min-[23.4375rem]:grid-cols-2 [&>button]:py-1.5 [&>button]:whitespace-nowrap"
-            />
+            {fixedFormat ? (
+              // Still said, so nobody pastes it into a connection request by habit
+              <p className="text-muted-foreground text-sm leading-9">
+                {FORMATS.find((option) => option.value === format)?.label} only
+              </p>
+            ) : (
+              <>
+                <span id={formatLabelId} className="sr-only">
+                  Where you will paste the message
+                </span>
+                <SegmentedControl
+                  labelledBy={formatLabelId}
+                  value={format}
+                  options={FORMATS}
+                  onValueChange={onFormatChange}
+                  className="w-full grid-cols-1 min-[23.4375rem]:w-auto min-[23.4375rem]:grid-cols-2 [&>button]:py-1.5 [&>button]:whitespace-nowrap"
+                />
+              </>
+            )}
           </div>
 
           <div className="bg-muted/40 min-h-44 rounded-lg border p-4 leading-relaxed break-words whitespace-pre-wrap">

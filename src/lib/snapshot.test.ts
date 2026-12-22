@@ -142,7 +142,7 @@ describe('what a load reports', () => {
     expect(issuesOf({ profile: { purposeId: 'selling', relationship: 'known', format: 7 } })).toEqual([
       {
         what: 'profile.purposeId',
-        why: '"selling" must be "role", "hiring", "reconnect" or "services", so "role" was used',
+        why: '"selling" must be "role", "hiring", "reconnect", "services" or "followup", so "role" was used',
         skipped: false,
       },
       { what: 'profile.format', why: '7 must be "dm" or "request", so "dm" was used', skipped: false },
@@ -167,7 +167,7 @@ describe('what a load reports', () => {
       'Own line 5',
     ])
     expect(issues[0].why).toBe(
-      'purposeId "selling" must be "role", "hiring", "reconnect" or "services"; part "ps" must be "opener", "context" or "ask"; relationship "sometimes" must be "new", "known" or "both"',
+      'purposeId "selling" must be "role", "hiring", "reconnect", "services" or "followup"; part "ps" must be "opener", "context" or "ask"; relationship "sometimes" must be "new", "known" or "both"',
     )
     expect(issues[1].why).toBe('the id "a" is already used by an earlier line')
     expect(issues[2].why).toBe('it is not an object')
