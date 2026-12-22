@@ -1,0 +1,76 @@
+name: Suggest a line
+description: A line you wrote that other people could use in their messages
+title: Line suggestion
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing a line. It should be one sentence that sounds like something you'd type in a chat, about 110 characters at most, with no emoji or exclamation marks.
+
+        This is a public page, and your GitHub name will be next to what you write. Please leave out real names, companies and anything from other people's messages.
+  - type: textarea
+    id: line
+    attributes:
+      label: The line
+      description: Where a detail goes, make one up or write a placeholder such as {role} or {company}. An opener follows "Hi Sarah," so it starts in lowercase.
+      placeholder: we've never spoken, so I'll keep it short.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part of the message is it?
+      options:
+        - Opener
+        - Context
+        - Ask
+    validations:
+      required: true
+  - type: dropdown
+    id: purpose
+    attributes:
+      label: What is the message for?
+      description: Pick more than one if it works for them all.
+      multiple: true
+      options:
+        - Looking for a role
+        - Hiring
+        - Reconnecting
+        - Offering services
+        - Following up
+        - Just connected
+        - Asking for an intro
+        - Thanks after a call
+    validations:
+      required: true
+  - type: dropdown
+    id: relationship
+    attributes:
+      label: Who is it for?
+      description: Someone you've never exchanged messages with, someone you have, or either.
+      options:
+        - Never talked
+        - Talked before
+        - Either
+    validations:
+      required: true
+  - type: dropdown
+    id: sent
+    attributes:
+      label: Have you sent it to anyone? (optional)
+      options:
+        - Not yet
+        - Yes, no reply so far
+        - Yes, and I got a reply
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before you send it
+      options:
+        - label: I wrote this line myself, without AI.
+          required: true
+        - label: It has no real names, companies or private details in it.
+          required: true
+        - label: It can be edited and published in this project under the MIT License.
+          required: true

@@ -11,6 +11,7 @@ import {
 } from '../lib/builder'
 import { LineField } from './line-field'
 import { useLineUndo } from './line-undo'
+import { SuggestNote } from './suggest-line'
 import { Button } from './ui/button'
 
 type Scope = OwnLine['relationship']
@@ -316,6 +317,9 @@ export function OwnLinesEditor({
           {added ? 'Line added.' : ''}
         </p>
       </form>
+
+      {/* Only once there is a line to suggest */}
+      {lines.length > 0 && <SuggestNote>Could others use one of yours?</SuggestNote>}
     </section>
   )
 }

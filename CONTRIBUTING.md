@@ -28,6 +28,7 @@ bun run dev
 | `src/lib/snapshot.ts` | The copyable setup, for bug reports and for the user's AI: create it, parse it back, and explain why own lines are or aren't used |
 | `src/lib/prompt.ts` | The prompt the user pastes into their AI: `public/SETUP.md`, the built-in lines from `content.ts` and their setup |
 | `public/SETUP.md`, `public/AGENTS.md` | Served next to the app: how an AI writes a setup, and a short pointer to that for agents |
+| `src/lib/suggest.ts`, `.github/ISSUE_TEMPLATE/suggest-a-line.yml` | The two ways behind "Suggest a line": the email with its questions, and the form on GitHub |
 | `src/lib/clipboard.ts` | Copy to the clipboard, with a fallback |
 | `src/lib/history.ts` | The Back button: earlier messages, and which of them can still be used |
 | `src/lib/next-person.ts` | The Next person button: other lines, with room left for another name, and which unsaved details stay |
@@ -80,6 +81,8 @@ The value of this app is in the lines. They are all in [`src/content.ts`](src/co
 - An opener that assumes you're already connected ("we're connected here but…") must be marked `dmOnly`, because a connection request goes to someone you aren't connected to yet.
 - Keep lines short, around 110 characters at most. A connection request has 200 characters for the whole message (300 with LinkedIn Premium), so every purpose that allows one needs some short lines. `src/content.test.ts` checks that at least 30 mixes of opener, context and ask fit in 200, with the example details.
 
+People without a development setup can [suggest a line](https://github.com/gruz0/cold-dm-builder/issues/new?template=suggest-a-line.yml) in a form, or by email from the app. The form repeats the names of the purposes, and the email repeats the form's confirmations, so change them together. `src/lib/suggest.test.ts` fails if you forget. Before using a line that came by email, check that the confirmations are still in it, because they can be deleted.
+
 Hidden lines are saved by their text, so a line you reword comes back for anyone who hid it.
 
 `src/content.test.ts` checks these rules. It also checks the table of message counts in `README.md`, so update the table when you add or remove a line.
@@ -125,6 +128,7 @@ Ask for the setup from "Your saved setup" at the bottom of the page (**Copy setu
 - Never save a recipient's name, including the list for several people, who they are asked to introduce and why, or what was talked about in a call. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
 - Copied messages are saved with their lines as written, placeholders and all, never the finished text, because that has names in it. They stay out of the copied setup, which goes to AIs and into bug reports. Counts are shown as counts: no percentages and no "best line", because one person's messages are a small sample.
 - Links carry their values after the `#`, never after a `?`, because a recipient's name must not reach a server. `takeLink()` clears them and has to run before `initAnalytics()` in `src/main.tsx`. A link must not set saved details, because anyone can make one.
+- "Suggest a line" opens an empty form or an email with only the questions. Don't fill them in from the app: what someone typed would leave the browser.
 - Choosing another purpose on a purpose's page, or a direct message on the page for connection requests, goes to the home page's address, not to a page about the new choice. Analytics reports the address, and what someone picks is not its business.
 - Analytics events are fixed names with no properties (`example-used`, `message-generated`, `message-copied`, `share-link-copied`). Never send message text, names or saved fields.
 - Don't claim reply rates or results, and don't state other LinkedIn limits: they change and can't be checked here.

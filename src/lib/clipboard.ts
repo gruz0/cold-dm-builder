@@ -12,13 +12,15 @@ export async function copyText(text: string): Promise<boolean> {
   field.setAttribute('readonly', '')
   field.style.position = 'fixed'
   field.style.opacity = '0'
-  document.body.appendChild(field)
+  // An open dialog makes everything outside it unusable, this field too
+  const place = document.querySelector('dialog[open]') ?? document.body
+  place.appendChild(field)
   try {
     field.select()
     return document.execCommand('copy')
   } catch {
     return false
   } finally {
-    document.body.removeChild(field)
+    place.removeChild(field)
   }
 }
