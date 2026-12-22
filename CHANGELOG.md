@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/gruz0/cold-dm-builder/compare/v1.3.0...v1.4.0) (2026-12-22)
+
+
+### Features
+
+* redesign the app as a typed letter ([#19](https://github.com/gruz0/cold-dm-builder/issues/19)) ([0fd1ec3](https://github.com/gruz0/cold-dm-builder/commit/0fd1ec34a688e2dee21d9fb5097438e67c1ab345))
+* show an example message on the home page ([#17](https://github.com/gruz0/cold-dm-builder/issues/17)) ([00907e5](https://github.com/gruz0/cold-dm-builder/commit/00907e5d6906cd48380ae66ac8ed8d24413e9764))
+
 ## [1.3.0](https://github.com/gruz0/cold-dm-builder/compare/v1.2.0...v1.3.0) (2026-12-22)
 
 
