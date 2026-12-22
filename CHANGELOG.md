@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.7.0](https://github.com/gruz0/cold-dm-builder/compare/v1.6.0...v1.7.0) (2026-12-22)
+
+
+### Features
+
+* add a purpose for thanks after a call or interview ([#29](https://github.com/gruz0/cold-dm-builder/issues/29)) ([f5c6ec5](https://github.com/gruz0/cold-dm-builder/commit/f5c6ec5d02a0e17cbb0539e5d20f9ad46d42f1d6))
+* ask once to share the app after copying ([#28](https://github.com/gruz0/cold-dm-builder/issues/28)) ([904ef5b](https://github.com/gruz0/cold-dm-builder/commit/904ef5b7e1a57ba31a13a72ffc930ea5d29f47b4))
+* edit a copy of a built-in line ([#25](https://github.com/gruz0/cold-dm-builder/issues/25)) ([cd1150c](https://github.com/gruz0/cold-dm-builder/commit/cd1150c7b8b013acd7e9db0baaebea3d97b89e77))
+* move on to the next person after copying ([#27](https://github.com/gruz0/cold-dm-builder/issues/27)) ([2e5f916](https://github.com/gruz0/cold-dm-builder/commit/2e5f91671f81d2c73e0fd439f6b1807700a02af0))
+
 ## [1.6.0](https://github.com/gruz0/cold-dm-builder/compare/v1.5.0...v1.6.0) (2026-12-22)
 
 
