@@ -1,6 +1,15 @@
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
-import { type FieldId, type Fields, isMessageField, type Purpose, RELATIONSHIPS, type Relationship } from '../content'
+import {
+  type FieldId,
+  type Fields,
+  isMessageField,
+  type Purpose,
+  RELATIONSHIPS,
+  REQUEST_FROM,
+  type Relationship,
+  type RequestFrom,
+} from '../content'
 import type { Profile } from '../lib/storage'
 import { DetailsFields, RecipientField } from './setup-fields'
 import { Button } from './ui/button'
@@ -14,6 +23,7 @@ interface SetupCardProps {
   recipient: string
   onChangePurpose: () => void
   onRelationshipChange: (relationship: Relationship) => void
+  onRequestFromChange: (requestFrom: RequestFrom) => void
   onFieldChange: (field: FieldId, value: string) => void
   onToggleArticle: () => void
   onRecipientChange: (name: string) => void
@@ -31,6 +41,7 @@ export function SetupCard({
   recipient,
   onChangePurpose,
   onRelationshipChange,
+  onRequestFromChange,
   onFieldChange,
   onToggleArticle,
   onRecipientChange,
@@ -77,6 +88,20 @@ export function SetupCard({
                 value={profile.relationship}
                 options={RELATIONSHIPS}
                 onValueChange={onRelationshipChange}
+              />
+            </div>
+          )}
+
+          {purpose.asksRequestFrom && (
+            <div className="space-y-2">
+              <p id="request-from-label" className="text-sm leading-snug font-semibold">
+                Who sent the connection request?
+              </p>
+              <SegmentedControl
+                labelledBy="request-from-label"
+                value={profile.requestFrom}
+                options={REQUEST_FROM}
+                onValueChange={onRequestFromChange}
               />
             </div>
           )}

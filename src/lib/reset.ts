@@ -82,6 +82,7 @@ export function applyReset(saved: Saved, choice: ResetChoice): Saved {
       ...profile,
       purposeId: DEFAULT_PROFILE.purposeId,
       relationship: DEFAULT_PROFILE.relationship,
+      requestFrom: DEFAULT_PROFILE.requestFrom,
       format: DEFAULT_PROFILE.format,
       premium: DEFAULT_PROFILE.premium,
       openerOn: DEFAULT_PROFILE.openerOn,
@@ -111,7 +112,7 @@ const LABELS: Record<ResetItem, (count: number) => string> = {
   name: () => 'your name',
   details: () => 'your role, company, kind of company and what you do',
   choices: () =>
-    'your choices (purpose, talked before, message type, LinkedIn Premium, which parts are on, line breaks and locks)',
+    'your choices (purpose, talked before, who sent the request, message type, LinkedIn Premium, which parts are on, line breaks and locks)',
 }
 
 // "your name and your role, company, kind of company and what you do", for the question before deleting

@@ -31,6 +31,7 @@ function FirstQuestion({ page, base }: { page: Page | null; base: string }) {
         canCancel={false}
         onChoosePurpose={nothing}
         onChooseRelationship={nothing}
+        onChooseRequestFrom={nothing}
         onRecipientChange={nothing}
         onFieldChange={nothing}
         onToggleArticle={nothing}

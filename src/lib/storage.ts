@@ -1,5 +1,5 @@
-import type { Format, PurposeId, Relationship, SavedFields } from '../content'
-import { PURPOSES, SIGNOFFS } from '../content'
+import type { Format, PurposeId, Relationship, RequestFrom, SavedFields } from '../content'
+import { PURPOSES, REQUEST_FROM, SIGNOFFS } from '../content'
 import {
   type Article,
   type ArticleOverride,
@@ -33,6 +33,7 @@ export interface Profile {
   articleOverride: ArticleOverride | null
   purposeId: PurposeId
   relationship: Relationship
+  requestFrom: RequestFrom
   format: Format
   // They have LinkedIn Premium, which allows a longer connection request
   premium: boolean
@@ -51,6 +52,8 @@ export const DEFAULT_PROFILE: Profile = {
   articleOverride: null,
   purposeId: 'role',
   relationship: 'new',
+  // Nobody has answered yet, so no line may say who sent the request
+  requestFrom: 'unsure',
   format: 'dm',
   premium: false,
   openerOn: true,
@@ -99,6 +102,7 @@ export function parseProfile(raw: string | null): Profile {
     articleOverride: article && typeof override?.word === 'string' ? { word: override.word, article } : null,
     purposeId: PURPOSES.find((purpose) => purpose.id === saved.purposeId)?.id ?? DEFAULT_PROFILE.purposeId,
     relationship: saved.relationship === 'known' ? 'known' : 'new',
+    requestFrom: REQUEST_FROM.find(({ value }) => value === saved.requestFrom)?.value ?? DEFAULT_PROFILE.requestFrom,
     format: saved.format === 'request' ? 'request' : 'dm',
     premium: saved.premium === true,
     openerOn: saved.openerOn !== false,
@@ -145,12 +149,13 @@ function shown(value: unknown): string {
 const PROFILE_CHOICES = {
   purposeId: PURPOSES.map((purpose) => purpose.id),
   relationship: ['new', 'known'],
+  requestFrom: REQUEST_FROM.map(({ value }) => value),
   format: ['dm', 'request'],
 } as const
 
 // A choice that parseProfile had to replace. A missing one is fine, a wrong one is worth saying.
 export function readProfileIssues(saved: Record<string, unknown>, parsed: Profile): LoadIssue[] {
-  return (['purposeId', 'relationship', 'format'] as const).flatMap((key) => {
+  return (['purposeId', 'relationship', 'requestFrom', 'format'] as const).flatMap((key) => {
     const value = saved[key]
     const choices: readonly unknown[] = PROFILE_CHOICES[key]
     if (value === undefined || choices.includes(value)) return []
@@ -208,8 +213,9 @@ export function parsePsLines(raw: string | null): PsLine[] {
 }
 
 const OWN_PARTS: OwnLinePart[] = ['opener', 'context', 'ask']
-const OWN_KEYS = ['id', 'purposeId', 'part', 'relationship', 'text', 'dmOnly']
+const OWN_KEYS = ['id', 'purposeId', 'part', 'relationship', 'text', 'dmOnly', 'requestFrom']
 const RELATIONSHIPS_SAVED = ['new', 'known', 'both'] as const
+const REQUEST_SENDERS = ['them', 'me'] as const
 
 export function readOwnLines(saved: unknown, hiddenLines: string[] = []): { lines: OwnLine[]; issues: LoadIssue[] } {
   const lines: OwnLine[] = []
@@ -245,6 +251,10 @@ export function readOwnLines(saved: unknown, hiddenLines: string[] = []): { line
       return
     }
 
+    const requestFrom = REQUEST_SENDERS.find((candidate) => candidate === item.requestFrom)
+    // Another purpose never asks, so the line would never be used
+    const usesRequestFrom = requestFrom !== undefined && purpose.asksRequestFrom === true
+
     // Kept, but something about it will not work as written
     const warnings = [
       ...Object.keys(item)
@@ -253,6 +263,13 @@ export function readOwnLines(saved: unknown, hiddenLines: string[] = []): { line
       ...(item.dmOnly === undefined || typeof item.dmOnly === 'boolean'
         ? []
         : ['dmOnly must be true or false, so it was treated as false']),
+      ...(item.requestFrom === undefined || usesRequestFrom
+        ? []
+        : [
+            requestFrom
+              ? `requestFrom is not used for "${purpose.id}", so it was ignored`
+              : `requestFrom must be ${list(REQUEST_SENDERS.map((r) => `"${r}"`))}, so it was ignored`,
+          ]),
       ...((item.text as string).trim() ? [] : ['its text is empty']),
       // The report puts the full stop itself
       ...[ownLineProblem(item.text as string, purpose)]
@@ -269,6 +286,7 @@ export function readOwnLines(saved: unknown, hiddenLines: string[] = []): { line
       relationship,
       text: item.text as string,
       ...(item.dmOnly === true ? { dmOnly: true } : {}),
+      ...(usesRequestFrom ? { requestFrom } : {}),
     })
   })
 

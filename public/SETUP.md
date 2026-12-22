@@ -64,7 +64,7 @@ A placeholder is filled from `profile.fields`, and a line is skipped while its f
 
 `followup` is for someone who hasn't replied, so its openers are `"new"`, and it has no `"known"` ones. It is a direct message only. The app doesn't know what the first message said, so ask the person before writing a line that refers to it.
 
-`connected` is for someone who has just become a connection, so its openers are `"new"`, and it has no `"known"` ones. It is a direct message only. The app doesn't know who sent the connection request, so don't write a line that says who did, unless the person tells you it's always the same way round.
+`connected` is for someone who has just become a connection, so its openers are `"new"`, and it has no `"known"` ones. It is a direct message only. The app asks who sent the connection request, so a line that says who did, or only fits one of them, needs `requestFrom`: `"them"` for "thanks for the invite", `"me"` for "thanks for accepting". A line without it has to work either way.
 
 `intro` is written to the person who could make the introduction, not to the one they'd introduce. Don't write a line that says they know that person, because a connection on LinkedIn may be a stranger. `{target}` reads after "talk to", as in `someone on the payments team at Acme`, and `{reason}` reads after "about". A context line only says who and why, so every ask has to ask for the intro.
 
@@ -80,6 +80,7 @@ A placeholder is filled from `profile.fields`, and a line is skipped while its f
   - `fields.service`: finishes the sentence "I …", so it starts with a verb.
   - `fields.signature`: their name.
   - `purposeId`: from the table above. `relationship`: `"new"` or `"known"`. `format`: `"dm"` or `"request"` (a connection request).
+  - `requestFrom`: who sent the connection request, for `connected` only: `"them"`, `"me"` or `"unsure"`.
   - `premium`: `true` only if the person says they have LinkedIn Premium.
   - `psOn`: set it to `true` if you add the first P.S. lines.
 - `ownLines`: each has
@@ -89,6 +90,7 @@ A placeholder is filled from `profile.fields`, and a line is skipped while its f
   - `relationship`: an opener is `"new"` (never talked) or `"known"` (talked before). A context or ask can also be `"both"`, which is the usual choice.
   - `text`: the sentence.
   - `dmOnly`: only when `true`.
+  - `requestFrom`: only for `connected`, and only when the line depends on it: `"them"` or `"me"`.
 - `psLines` and `signoffLines`: each has an `id` and a `text`. A sign-off is a closing such as `"Warmly,"`. The app already has `Best regards,`, `Best,`, `Kind regards,`, `Thanks,`, `Thank you,` and `Cheers,`.
 - `hiddenLines`: lines of the app's own that the person never wants used, word for word, such as `["long time no talk."]`. Keep the list, or those lines come back. Don't write a line that sounds like one of them, and only add to the list if the person asks you to.
 - `selection`: what is picked and locked right now. Leave it as it is, or leave it out.

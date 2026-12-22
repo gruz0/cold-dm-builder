@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type RefObject, useId, useState } from 'react'
-import type { Purpose, Relationship } from '../content'
+import { type Purpose, REQUEST_FROM_ONLY, type Relationship } from '../content'
 import {
   type OwnLine,
   type OwnLinePart,
@@ -237,10 +237,14 @@ export function OwnLinesEditor({
                     {problem} This line is not used until you fix it.
                   </p>
                 ) : (
-                  (!fixed || canBeDmOnly) && (
+                  (!fixed || canBeDmOnly || line.requestFrom) && (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       {!fixed && (
                         <p className="text-muted-foreground text-sm">For: {SCOPE_LABELS[line.relationship]}</p>
+                      )}
+                      {/* Set when it is a copy of a built-in line like that */}
+                      {line.requestFrom && (
+                        <p className="text-muted-foreground text-sm">{REQUEST_FROM_ONLY[line.requestFrom]}</p>
                       )}
                       {canBeDmOnly && (
                         <DmOnlyCheckbox

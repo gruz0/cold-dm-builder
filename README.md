@@ -51,7 +51,7 @@ Most "LinkedIn message generators" are AI wrappers, and their output reads like 
 
 ## How many messages it can make
 
-The built-in lines make **2,142 different direct messages**, counting every mix of opener, context and ask:
+The built-in lines make **2,232 different direct messages**, counting every mix of opener, context and ask:
 
 | Purpose | Never talked | Talked before |
 | --- | ---: | ---: |
@@ -60,9 +60,11 @@ The built-in lines make **2,142 different direct messages**, counting every mix 
 | Reconnecting | – | 80 |
 | Offering services | 144 | 96 |
 | Following up | 60 | – |
-| Just connected | 36 | – |
+| Just connected | 126 | – |
 | Asking for an intro | 240 | 160 |
 | Thanks after a call | – | 120 |
+
+"Just connected" counts the messages for both answers to who sent the connection request: 90 if they did and 72 if you did, and 36 of those are the same.
 
 That's before the sign-offs, your own lines and your P.S. A connection request has fewer, because lines that assume you're already connected are left out and the whole message has to fit in 200 characters, or 300 with LinkedIn Premium.
 
@@ -71,7 +73,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 ### Put a message together
 
 - **Eight purposes.** Each has its own lines and asks only for the details it needs. Your own details are saved, so you fill them in once.
-- **Openers that fit.** The app asks whether you've talked before, unless the purpose already says so, and picks openers to match.
+- **Openers that fit.** The app asks whether you've talked before, unless the purpose already says so, and picks openers to match. For someone who has just connected, it asks who sent the request, so you never thank them for accepting one they sent.
 - **Shuffle and lock.** Shuffle one part or the whole message, lock the parts you like, and go back up to 20 steps.
 - **Choose by hand.** "Choose" lists every line for a part. The ones you can't use right now are greyed out, with the reason.
 - **Sign-off and P.S.** Pick a closing or add your own. The P.S. lines are all yours to write, because a fun fact only works if it's about you.

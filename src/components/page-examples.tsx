@@ -1,4 +1,4 @@
-import { RELATIONSHIPS } from '../content'
+import { RELATIONSHIPS, REQUEST_FROM_NOTES } from '../content'
 import { countCharacters, REQUEST_LIMIT } from '../lib/builder'
 import type { Example } from '../lib/example'
 import { type Page, pageExamples } from '../pages'
@@ -46,6 +46,9 @@ export function PageExamples({
               <h3 className="text-muted-foreground text-sm">
                 {RELATIONSHIPS.find(({ value }) => value === example.relationship)?.label}
               </h3>
+            )}
+            {example.requestFrom && (
+              <h3 className="text-muted-foreground text-sm">{REQUEST_FROM_NOTES[example.requestFrom]}</h3>
             )}
             <p id={`example-${index + 1}`} className="font-typed grow break-words whitespace-pre-line">
               {example.text}

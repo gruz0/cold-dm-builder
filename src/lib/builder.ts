@@ -8,6 +8,8 @@ import {
   type Purpose,
   type PurposeId,
   type Relationship,
+  type RequestFrom,
+  type RequestSender,
   SIGNOFFS,
 } from '../content'
 
@@ -177,6 +179,8 @@ export interface OwnLine {
   text: string
   // The line assumes you're already connected, so it cannot open a connection request
   dmOnly?: boolean
+  // The line is only for when they, or you, sent the connection request
+  requestFrom?: RequestSender
 }
 
 // The placeholders a purpose can use in its own lines, as they are typed
@@ -205,6 +209,7 @@ export function ownLineProblem(text: string, purpose: Purpose): string | null {
 export interface Settings {
   purpose: Purpose
   relationship: Relationship
+  requestFrom: RequestFrom
   format: Format
   fields: Fields
   articleOverride: ArticleOverride | null
@@ -281,9 +286,19 @@ type Draft<L extends { id: string }> = Omit<L, 'id'> & { id?: string }
 
 type RepeatSettings = Pick<Settings, 'purpose' | 'ownLines' | 'hiddenLines'>
 
-function builtInLines(part: OwnLinePart, purpose: Purpose, relationship: Relationship): Line[] {
+// Whether a line fits who sent the request. One that says nothing about it always does.
+function fitsRequestFrom(line: { requestFrom?: RequestSender }, requestFrom: RequestFrom): boolean {
+  return !line.requestFrom || line.requestFrom === requestFrom
+}
+
+function builtInLines(
+  part: OwnLinePart,
+  purpose: Purpose,
+  relationship: Relationship,
+  requestFrom: RequestFrom,
+): Line[] {
   const lines = part === 'opener' ? purpose.openers[relationship] : purpose[part]
-  return lines.filter((line) => !line.only || line.only === relationship)
+  return lines.filter((line) => (!line.only || line.only === relationship) && fitsRequestFrom(line, requestFrom))
 }
 
 function relationshipsOf(line: Draft<OwnLine>, purpose: Purpose): Relationship[] {
@@ -291,21 +306,25 @@ function relationshipsOf(line: Draft<OwnLine>, purpose: Purpose): Relationship[]
   return line.relationship === 'both' ? ['new', 'known'] : [line.relationship]
 }
 
-// What an own line repeats when this relationship is selected. Of two own lines that say the same, the first one is
+// What an own line repeats when these answers are selected. Of two own lines that say the same, the first one is
 // used, unless only the other can go in a connection request too.
 function repeatIn(
   relationship: Relationship,
+  requestFrom: RequestFrom,
   line: Draft<OwnLine>,
   { purpose, ownLines, hiddenLines }: RepeatSettings,
 ): Repeat | null {
   if (!line.text.trim() || ownLineProblem(line.text, purpose)) return null
-  const builtIn = builtInLines(line.part, purpose, relationship).find(({ text }) => isSameLine(text, line.text))
+  const builtIn = builtInLines(line.part, purpose, relationship, requestFrom).find(({ text }) =>
+    isSameLine(text, line.text),
+  )
   if (builtIn) return hiddenLines.includes(builtIn.text) ? 'hidden' : 'built-in'
 
   const index = ownLines.findIndex(({ id }) => id === line.id)
   const isRepeat = ownLines.some((other, otherIndex) => {
     if (other.id === line.id || other.purposeId !== purpose.id || other.part !== line.part) return false
     if (!isSameLine(other.text, line.text) || !relationshipsOf(other, purpose).includes(relationship)) return false
+    if (!fitsRequestFrom(other, requestFrom)) return false
     // Capitals matter in a placeholder, so the other one can be broken while this one works
     if (ownLineProblem(other.text, purpose)) return false
     return !!other.dmOnly === !!line.dmOnly ? index < 0 || otherIndex < index : !!line.dmOnly
@@ -315,7 +334,12 @@ function repeatIn(
 
 // What an own line of this purpose repeats wherever it could be used, or null when there is a place for it
 export function repeatOf(line: Draft<OwnLine>, settings: RepeatSettings): Repeat | null {
-  const repeats = relationshipsOf(line, settings.purpose).map((relationship) => repeatIn(relationship, line, settings))
+  // A line for whoever sent the request has a place unless it repeats one that is for either too, and those are the ones
+  // left when nobody is sure
+  const requestFrom = line.requestFrom ?? 'unsure'
+  const repeats = relationshipsOf(line, settings.purpose).map((relationship) =>
+    repeatIn(relationship, requestFrom, line, settings),
+  )
   return repeats.includes(null) ? null : repeats[0]
 }
 
@@ -354,7 +378,10 @@ function ownLineSkipReason(line: OwnLine, settings: Settings): string | null {
   if (!purpose.relationship && line.relationship !== 'both' && line.relationship !== relationship) {
     return `it is for "${line.relationship}" but "${relationship}" is selected`
   }
-  const repeat = repeatIn(relationship, line, settings)
+  if (!fitsRequestFrom(line, settings.requestFrom)) {
+    return `it is for requestFrom "${line.requestFrom}" but "${settings.requestFrom}" is selected`
+  }
+  const repeat = repeatIn(relationship, settings.requestFrom, line, settings)
   return repeat && REPEAT_REASONS[repeat]
 }
 
@@ -403,7 +430,7 @@ interface Source {
 
 function lineSources(part: OwnLinePart, settings: Settings): Source[] {
   const relationship = effectiveRelationship(settings.purpose, settings.relationship)
-  const sources: Source[] = builtInLines(part, settings.purpose, relationship).map((line) => ({
+  const sources: Source[] = builtInLines(part, settings.purpose, relationship, settings.requestFrom).map((line) => ({
     key: line.text,
     text: line.text,
     blocked: !!line.dmOnly && settings.format === 'request',
@@ -452,6 +479,7 @@ export function copyBuiltIn(
     relationship: part === 'opener' ? relationship : (original.only ?? 'both'),
     text: text.trim(),
     ...(original.dmOnly ? { dmOnly: true } : {}),
+    ...(original.requestFrom ? { requestFrom: original.requestFrom } : {}),
   }
 }
 

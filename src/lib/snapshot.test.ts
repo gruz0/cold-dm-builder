@@ -14,6 +14,7 @@ function snapshotOf(ownLines: OwnLine[], signoffLines: PsLine[] = [], hiddenLine
   const settings: Settings = {
     purpose,
     relationship: profile.relationship,
+    requestFrom: profile.requestFrom,
     format: 'dm',
     fields: { ...profile.fields, ...EMPTY_MESSAGE_FIELDS, signature: 'Alex & Lisa' },
     articleOverride: null,
@@ -53,6 +54,7 @@ describe('createSnapshot', () => {
     const base: Settings = {
       purpose: intro,
       relationship: 'new',
+      requestFrom: 'unsure',
       format: 'dm',
       fields: { ...profile.fields, target: 'Maria at Acme', reason: 'their billing', topic: '' },
       articleOverride: null,
@@ -94,6 +96,7 @@ describe('createSnapshot', () => {
     const settings: Settings = {
       purpose: thanks,
       relationship: 'known',
+      requestFrom: 'unsure',
       format: 'dm',
       fields: { ...profile.fields, ...EMPTY_MESSAGE_FIELDS, topic: 'the merger' },
       articleOverride: null,
@@ -264,6 +267,31 @@ describe('what a load reports', () => {
       },
       { what: 'profile.format', why: '7 must be "dm" or "request", so "dm" was used', skipped: false },
     ])
+  })
+
+  it('keeps who sent the request, and says when it cannot be used', () => {
+    const line = { ...good, purposeId: 'connected', text: 'thanks a lot for accepting.' }
+    const setup = wrap({
+      profile: { purposeId: 'connected', requestFrom: 'me' },
+      ownLines: [
+        { ...line, id: 'b', requestFrom: 'me' },
+        { ...line, id: 'c', text: 'ok, hello.', requestFrom: 'both' },
+        { ...good, id: 'd', requestFrom: 'me' },
+      ],
+    })
+    const loaded = parseSnapshot(setup)
+    if ('error' in loaded) throw new Error(loaded.error)
+    expect(loaded.profile.requestFrom).toBe('me')
+    expect(loaded.ownLines.map(({ requestFrom }) => requestFrom)).toEqual(['me', undefined, undefined])
+    expect(loaded.issues.map(({ why }) => why)).toEqual([
+      'requestFrom must be "them" or "me", so it was ignored',
+      'requestFrom is not used for "role", so it was ignored',
+    ])
+    expect(issuesOf({ profile: { requestFrom: 'nobody' } })[0].why).toBe(
+      '"nobody" must be "them", "me" or "unsure", so "unsure" was used',
+    )
+    // A setup from before the question existed has nothing to report
+    expect(issuesOf({ profile: { purposeId: 'connected' } })).toEqual([])
   })
 
   it('names each own line that was left out, with its place, its text and every reason', () => {

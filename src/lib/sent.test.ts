@@ -52,6 +52,7 @@ describe('linesIn', () => {
   const settings: Settings = {
     purpose: PURPOSES.find(({ id }) => id === 'intro') ?? PURPOSES[0],
     relationship: 'new',
+    requestFrom: 'unsure',
     format: 'dm',
     fields: {
       role: '',

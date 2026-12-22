@@ -3,6 +3,9 @@
 
 export type Relationship = 'new' | 'known'
 export type Format = 'dm' | 'request'
+// Who asked to connect, for a purpose about someone who is newly connected
+export type RequestSender = 'them' | 'me'
+export type RequestFrom = RequestSender | 'unsure'
 export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services' | 'followup' | 'connected' | 'intro' | 'thanks'
 // Kept in the browser between visits
 type SavedFieldId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
@@ -23,6 +26,8 @@ export interface Line {
   text: string
   // Set when the line only makes sense for one relationship (the openers are split by relationship already)
   only?: Relationship
+  // Set when the line only makes sense when they, or you, sent the connection request
+  requestFrom?: RequestSender
   // Set when the line assumes the two of you are already connected, so it cannot open a connection request
   dmOnly?: boolean
 }
@@ -45,6 +50,8 @@ export interface Purpose {
   relationship?: Relationship
   // Set when the purpose only works in one format; the control is then hidden
   format?: Format
+  // Set when some lines depend on who sent the connection request, so it is asked
+  asksRequestFrom?: boolean
   openers: Record<Relationship, Line[]>
   context: Line[]
   ask: Line[]
@@ -66,6 +73,25 @@ export const RELATIONSHIPS: { value: Relationship; label: string; description: s
   { value: 'new', label: 'Never talked', description: 'You have never exchanged messages with them.' },
   { value: 'known', label: 'Talked before', description: 'You know each other, even if it was a while ago.' },
 ]
+
+// "Not sure" leaves only the lines that work either way
+export const REQUEST_FROM: { value: RequestFrom; label: string; description: string }[] = [
+  { value: 'them', label: 'They did', description: 'They asked to connect, and you accepted.' },
+  { value: 'me', label: 'I did', description: 'You asked to connect, and they accepted.' },
+  { value: 'unsure', label: 'Not sure', description: 'You’ll get lines that work either way.' },
+]
+
+// Above an example that is for one of them
+export const REQUEST_FROM_NOTES: Record<RequestSender, string> = {
+  them: 'They sent the request',
+  me: 'You sent the request',
+}
+
+// Beside a line that is for one of them
+export const REQUEST_FROM_ONLY: Record<RequestSender, string> = {
+  them: 'Only if they sent the request',
+  me: 'Only if you sent the request',
+}
 
 export const FORMATS: { value: Format; label: string }[] = [
   { value: 'dm', label: 'Direct message' },
@@ -323,13 +349,18 @@ export const PURPOSES: Purpose[] = [
     relationship: 'new',
     // You are connected already, so there is no request left to send
     format: 'dm',
-    // The app does not know who sent the request, so no line says who did
+    // A line that says who sent the request, or only fits one of them, is marked. The others have to work either way.
+    asksRequestFrom: true,
     openers: {
       new: [
         t('thanks for connecting.'),
         t('good to be connected.', { dmOnly: true }),
         t("we're connected now, so here's a proper hello.", { dmOnly: true }),
         t("it'd be a shame to connect and never say a word, so hello."),
+        t('thanks for the invite.', { requestFrom: 'them' }),
+        t('glad you sent the request.', { requestFrom: 'them' }),
+        t('thanks for accepting.', { requestFrom: 'me' }),
+        t('thanks for saying yes to connecting.', { requestFrom: 'me' }),
       ],
       known: [],
     },
@@ -337,11 +368,14 @@ export const PURPOSES: Purpose[] = [
       t('I {service}.'),
       t('A bit about me: I {service}.'),
       t("I like to know a bit about the people I'm connected to."),
+      t("I sent the request because I'd like to know more people in your line of work.", { requestFrom: 'me' }),
     ],
     ask: [
       t('What are you working on these days?'),
       t('How did you end up doing what you do?'),
       t("If there's anything I can help with, just ask."),
+      t('What brought you to my profile?', { requestFrom: 'them' }),
+      t('How did you come across me?', { requestFrom: 'them' }),
     ],
   },
   {

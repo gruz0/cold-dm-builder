@@ -12,15 +12,21 @@ describe('first-visit steps', () => {
   })
 
   it('skip "have you talked before" when the purpose already says so', () => {
-    for (const purpose of [reconnect, followup, connected, thanks]) {
+    for (const purpose of [reconnect, followup, thanks]) {
       expect(stepsFor(purpose)).toEqual(['purpose', 'recipient', 'details'])
     }
+  })
+
+  it('ask who sent the request only for someone who is newly connected', () => {
+    expect(stepsFor(connected)).toEqual(['purpose', 'requestFrom', 'recipient', 'details'])
+    expect(firstStep(connected, ['purpose'])).toBe('requestFrom')
+    expect(previousStep('recipient', connected)).toBe('requestFrom')
   })
 
   it('always end with the details, because every purpose has your name there', () => {
     for (const purpose of PURPOSES) {
       expect(purpose.fields.map(({ id }) => id)).toContain('signature')
-      expect(stepsFor(purpose, ['purpose', 'relationship', 'recipient'])).toEqual(['details'])
+      expect(stepsFor(purpose, ['purpose', 'relationship', 'requestFrom', 'recipient'])).toEqual(['details'])
     }
   })
 

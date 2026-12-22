@@ -7,7 +7,9 @@ import {
   type Purpose,
   type PurposeId,
   RELATIONSHIPS,
+  REQUEST_FROM,
   type Relationship,
+  type RequestFrom,
 } from '../content'
 import { effectiveFormat } from '../lib/builder'
 import { nextStep, type Step, stepsFor } from '../lib/steps'
@@ -37,6 +39,7 @@ interface GuidedStepProps {
   canCancel: boolean
   onChoosePurpose: (id: PurposeId) => void
   onChooseRelationship: (relationship: Relationship) => void
+  onChooseRequestFrom: (requestFrom: RequestFrom) => void
   onRecipientChange: (name: string) => void
   onFieldChange: (field: FieldId, value: string) => void
   onToggleArticle: () => void
@@ -53,6 +56,7 @@ const QUESTIONS: Record<Step, { title: string; hint?: string }> = {
     hint: 'Their first name, if you want it in the greeting. You can leave it empty.',
   },
   relationship: { title: 'Have you talked before?', hint: 'This decides how the message opens.' },
+  requestFrom: { title: 'Who sent the connection request?', hint: 'Some lines only make sense one way round.' },
   details: { title: 'A few details about you', hint: 'Saved in this browser as you type. Nowhere else.' },
 }
 
@@ -177,6 +181,19 @@ export function GuidedStep(props: GuidedStepProps) {
             label={option.label}
             description={option.description}
             onClick={() => props.onChooseRelationship(option.value)}
+          />
+        ))}
+      </div>
+    )
+  } else if (step === 'requestFrom') {
+    content = (
+      <div className="space-y-3">
+        {REQUEST_FROM.map((option) => (
+          <ChoiceButton
+            key={option.value}
+            label={option.label}
+            description={option.description}
+            onClick={() => props.onChooseRequestFrom(option.value)}
           />
         ))}
       </div>

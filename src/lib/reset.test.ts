@@ -12,6 +12,7 @@ const saved: Saved = {
     articleOverride: { word: 'ux', article: 'a' } as never,
     purposeId: 'hiring',
     relationship: 'known',
+    requestFrom: 'me',
     format: 'request',
     premium: true,
     openerOn: false,

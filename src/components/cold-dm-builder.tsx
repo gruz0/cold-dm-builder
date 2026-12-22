@@ -10,6 +10,7 @@ import {
   type Purpose,
   type PurposeId,
   type Relationship,
+  type RequestFrom,
 } from '../content'
 import {
   type BatchRow,
@@ -154,6 +155,7 @@ function derive(state: State): Derived {
   const settings: Settings = {
     purpose,
     relationship: profile.relationship,
+    requestFrom: profile.requestFrom,
     format,
     fields: { ...profile.fields, ...state.messageFields },
     articleOverride: profile.articleOverride,
@@ -409,6 +411,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   function chooseRelationship(relationship: Relationship) {
     const next = change(state, { profile: { ...profile, relationship } })
     advance(next, nextStep('relationship', purpose, state.answered))
+  }
+
+  function chooseRequestFrom(requestFrom: RequestFrom) {
+    const next = change(state, { profile: { ...profile, requestFrom } })
+    advance(next, nextStep('requestFrom', purpose, state.answered))
   }
 
   function chooseExample(example: Example) {
@@ -829,6 +836,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
             canCancel={profile.setupDone}
             onChoosePurpose={choosePurpose}
             onChooseRelationship={chooseRelationship}
+            onChooseRequestFrom={chooseRequestFrom}
             onRecipientChange={(recipient) => setState({ ...state, recipient, notice: null, status: '' })}
             onFieldChange={changeField}
             onToggleArticle={() =>
@@ -865,6 +873,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           recipient={state.recipient}
           onChangePurpose={() => go('purpose')}
           onRelationshipChange={(relationship: Relationship) => updateProfile({ relationship })}
+          onRequestFromChange={(requestFrom: RequestFrom) => updateProfile({ requestFrom })}
           onFieldChange={changeField}
           onToggleArticle={() =>
             updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
