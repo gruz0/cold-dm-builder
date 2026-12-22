@@ -1292,6 +1292,8 @@ describe('asking for an intro', () => {
     expect(empty.context.note).toBe('Add who you want to meet to get this line.')
     expect(texts(intro({ fields: { ...FILLED, reason: '' } }))).toEqual([
       "I'm trying to reach someone on the payments team at Acme, and I noticed you might know them.",
+      "I'm trying to reach someone on the payments team at Acme.",
+      "I'd love to meet someone on the payments team at Acme.",
     ])
   })
 
@@ -1301,6 +1303,8 @@ describe('asking for an intro', () => {
         "I'd love to talk to Maria about their billing.",
         "I'm trying to reach Maria, and I noticed you might know them.",
         'I want to ask Maria about their billing, and I thought you might know them.',
+        "I'm trying to reach Maria.",
+        "I'd love to meet Maria.",
       ])
     }
   })

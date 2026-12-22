@@ -154,47 +154,50 @@ describe('the lines', () => {
 })
 
 describe('a connection request without Premium', () => {
+  // Enough for shuffling, and a list of several people, to give different messages
+  const MIN_MIXES = 30
   const allowed = PURPOSES.filter((purpose) => purpose.format !== 'dm').flatMap((purpose) =>
     RELATIONSHIPS.filter(({ value }) => !purpose.relationship || purpose.relationship === value).map(
       ({ value }) => [purpose.id, value, purpose] as const,
     ),
   )
 
-  it.each(allowed)('fits for %s / %s, with an opener and a sign-off', (_, relationship, purpose) => {
-    const fields = exampleFields(purpose)
-    const on = { openerOn: true, signoffOn: true, psOn: false }
-    const pools = buildPools({
-      purpose,
-      relationship,
-      format: 'request',
-      fields,
-      articleOverride: null,
-      psLines: [],
-      signoffLines: [],
-      ownLines: [],
-      hiddenLines: [],
-      ...on,
-    })
-    const context: ShuffleContext = {
-      ...on,
-      selection: EMPTY_SELECTION,
-      pools,
-      limit: REQUEST_LIMIT,
-      name: 'Sarah',
-      signature: fields.signature,
-      breaks: DEFAULT_PROFILE.lineBreaks,
-    }
-    const shortest = (part: 'opener' | 'context' | 'ask' | 'signoff') =>
-      pools[part].candidates.reduce((a, b) => (b.text.length < a.text.length ? b : a)).key
-    const picks = {
-      opener: shortest('opener'),
-      context: shortest('context'),
-      ask: shortest('ask'),
-      signoff: shortest('signoff'),
-      ps: null,
-    }
-    expect(messageLength(context, picks)).toBeLessThanOrEqual(REQUEST_LIMIT)
-  })
+  it.each(allowed)(
+    'has enough mixes that fit for %s / %s, with an opener and a sign-off',
+    (_, relationship, purpose) => {
+      const fields = exampleFields(purpose)
+      const on = { openerOn: true, signoffOn: true, psOn: false }
+      const pools = buildPools({
+        purpose,
+        relationship,
+        format: 'request',
+        fields,
+        articleOverride: null,
+        psLines: [],
+        signoffLines: [],
+        ownLines: [],
+        hiddenLines: [],
+        ...on,
+      })
+      const context: ShuffleContext = {
+        ...on,
+        selection: EMPTY_SELECTION,
+        pools,
+        limit: REQUEST_LIMIT,
+        name: 'Sarah',
+        signature: fields.signature,
+        breaks: DEFAULT_PROFILE.lineBreaks,
+      }
+      const keys = (part: 'opener' | 'context' | 'ask') => pools[part].candidates.map(({ key }) => key)
+      const mixes = keys('opener').flatMap((opener) =>
+        keys('context').flatMap((context) => keys('ask').map((ask) => ({ opener, context, ask }))),
+      )
+      const fitting = mixes.filter(
+        (mix) => messageLength(context, { ...mix, signoff: 'Best,', ps: null }) <= REQUEST_LIMIT,
+      )
+      expect(fitting.length).toBeGreaterThanOrEqual(MIN_MIXES)
+    },
+  )
 })
 
 describe('the README', () => {

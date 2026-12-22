@@ -84,7 +84,7 @@ describe('createSnapshot', () => {
     expect(diagnostics.linesToPickFrom.context).toBe(intro.context.length)
 
     const { diagnostics: withoutReason } = JSON.parse(copyOf({ ...base, fields: { ...base.fields, reason: ' ' } }))
-    expect(withoutReason.linesToPickFrom.context).toBe(1)
+    expect(withoutReason.linesToPickFrom.context).toBe(3)
   })
 
   it('shows that what you talked about is filled in, but not what it says', () => {
