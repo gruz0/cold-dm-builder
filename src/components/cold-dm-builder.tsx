@@ -577,6 +577,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   }
 
   async function copy() {
+    // Not `disabled`, so the button can say why
+    if (!message.complete) return
     const { recipient } = state
     // Emptied first, so that copying again is said again
     setState((current) => ({ ...current, status: '' }))
@@ -601,7 +603,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   // even when it was locked.
   function startNextPerson() {
     if (!canMoveOn) {
-      setState({ ...state, notice: 'Copy this message first.', status: '' })
+      setState({ ...state, notice: copyBlocked ?? 'Copy this message first.', status: '' })
       return
     }
     const cleared = withAllowedLines({ ...state, messageFields: detailsForNextPerson(state.messageFields) }, selection)
@@ -762,6 +764,9 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     (part) => !filled[part] && (part !== 'opener' || profile.openerOn),
   )
 
+  // Why the message cannot be copied, or null when it can
+  const copyBlocked = missingPart ? (pools[missingPart].copyNote ?? pools[missingPart].note) : null
+
   const ownCounts = Object.fromEntries(
     (['opener', 'context', 'ask', 'signoff', 'ps'] as const).map((part) => [
       part,
@@ -883,7 +888,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onPremiumChange={(premium) => changeLimit({ premium })}
           characters={countCharacters(message.text)}
           limit={limit}
-          notice={state.notice ?? (repeated ? REPEATED_MESSAGE : null)}
+          notice={state.notice ?? copyBlocked ?? (repeated ? REPEATED_MESSAGE : null)}
           status={state.status}
           copied={copied}
           activePart={activePart}

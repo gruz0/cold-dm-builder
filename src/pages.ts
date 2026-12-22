@@ -42,7 +42,7 @@ export const HOME = {
   reasons: [
     {
       title: 'You don’t start from an empty chat',
-      text: 'The first line is the hardest one to write. Here you get a whole message straight away, and changing a line is easier than inventing it.',
+      text: 'The first line is the hardest one to write. Answer a few short questions and you get a whole message. Changing a line is easier than inventing it.',
     },
     {
       title: 'You choose every line',

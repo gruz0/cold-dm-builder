@@ -197,12 +197,14 @@ describe('buildPools', () => {
     const pools = buildPools(settings({ fields: { ...FILLED, role: '' } }))
     expect(pools.context.candidates).toEqual([])
     expect(pools.context.note).toBe('Add your role to get this line.')
+    expect(pools.context.copyNote).toBe('Add your role to copy this message.')
     expect(pools.context.field).toBe('role')
   })
 
   it('names every field the closest line is missing', () => {
     const pools = buildPools(settings({ purposeId: 'hiring', fields: { ...FILLED, role: '', company: '' } }))
     expect(pools.context.note).toBe('Add your role and your company to get this line.')
+    expect(pools.context.copyNote).toBe('Add your role and your company to copy this message.')
   })
 
   it('asks what you do before offering services', () => {

@@ -21,7 +21,9 @@ export function PageHeader({ page, base, action }: { page: Page | null; base: st
         </h1>
       </div>
       {/* Someone who has answered the questions knows what this is. "set-up" is on the page itself: see index.html. */}
-      <p className="text-muted-foreground [.set-up_&]:hidden max-w-2xl text-base text-pretty lg:text-lg">{intro}</p>
+      <p className="text-muted-foreground [.set-up_&]:hidden max-w-lg text-base text-pretty lg:max-w-xl lg:text-lg">
+        {intro}
+      </p>
     </header>
   )
 }

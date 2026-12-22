@@ -156,6 +156,7 @@ export function MessageCard({
   className,
 }: MessageCardProps) {
   const over = limit === null ? 0 : characters - limit
+  const noticeId = useId()
   const premiumId = useId()
   const formatLabelId = useId()
   const SWITCHES: Record<SwitchablePart, { label: string; onChange: (on: boolean) => void }> = {
@@ -195,8 +196,16 @@ export function MessageCard({
               <Shuffle />
               <span className="sr-only sm:not-sr-only">Shuffle all</span>
             </Button>
-            {/* A fixed width, so "Copied" does not nudge the button beside it */}
-            <Button type="button" size="sm" className="min-w-24" disabled={!message.complete} onClick={onCopy}>
+            {/* A fixed width, so "Copied" does not nudge the button beside it. Not `disabled` while something is
+                missing: the keyboard would skip it, and nobody would hear what to add. */}
+            <Button
+              type="button"
+              size="sm"
+              className="aria-disabled:hover:bg-primary min-w-24 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              aria-disabled={!message.complete}
+              aria-describedby={message.complete ? undefined : noticeId}
+              onClick={onCopy}
+            >
               {copied ? <Check /> : <Copy />}
               {copied ? 'Copied' : 'Copy'}
             </Button>
@@ -232,7 +241,7 @@ export function MessageCard({
                 {over > 0 && <span className="text-destructive font-medium"> · {over} over the limit</span>}
               </p>
               {/* The count changes with every letter, so only this is read out, once, on going over */}
-              <p role="status" className="text-muted-foreground">
+              <p id={noticeId} role="status" className="text-muted-foreground">
                 {over > 0 && <span className="sr-only">Over the limit. </span>}
                 {notice ?? (over > 0 ? `Shuffle all to try other lines. ${FIT_ADVICE}` : null)}
               </p>

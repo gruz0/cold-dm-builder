@@ -7,7 +7,7 @@ function Points({ points }: { points: { title: string; text: string }[] }) {
   return (
     <ul className="grid gap-x-10 gap-y-6 md:grid-cols-2 lg:grid-cols-3">
       {points.map(({ title, text }) => (
-        <li key={title} className="max-w-prose space-y-1">
+        <li key={title} className="max-w-lg space-y-1">
           <h3 className="text-base font-semibold text-balance">{title}</h3>
           <p className="text-muted-foreground text-pretty">{text}</p>
         </li>
@@ -31,7 +31,7 @@ export function HomeAbout({
           <h2 id="why" className="label-caps">
             Why try it
           </h2>
-          <p className="text-muted-foreground max-w-2xl text-pretty">
+          <p className="text-muted-foreground max-w-lg text-pretty">
             I’m{' '}
             <a href={LINKEDIN_URL} className="text-foreground underline underline-offset-2">
               Alex Kadyrov
