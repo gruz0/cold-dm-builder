@@ -12,6 +12,7 @@ import {
   type RequestFrom,
 } from '../content'
 import { effectiveFormat } from '../lib/builder'
+import { type Example, neededDetails } from '../lib/example'
 import { nextStep, type Step, stepsFor } from '../lib/steps'
 import type { Profile } from '../lib/storage'
 import { cn } from '../lib/utils'
@@ -32,7 +33,7 @@ interface GuidedStepProps {
   chosen: Step[]
   recipient: string
   // They pressed "Use this one" on an example, so its lines are what they get at the end
-  usingExample: boolean
+  example: Example | null
   // On the page for connection requests: leaves out the purposes that cannot be one
   requestsOnly: boolean
   // Where all the purposes are
@@ -72,6 +73,10 @@ const UNSAVED_DETAILS: Partial<Record<PurposeId, { title: string; hint: string }
     title: 'What did you talk about?',
     hint: 'It’s for this message only. Your name is the one thing saved, in this browser.',
   },
+  recommend: {
+    title: 'What did you work on together?',
+    hint: 'This gives them something to write about. It’s for this message only. Your name is the one thing saved, in this browser.',
+  },
 }
 
 function questionFor(step: Step, purpose: Purpose): { title: string; hint?: string } {
@@ -86,13 +91,13 @@ function questionFor(step: Step, purpose: Purpose): { title: string; hint?: stri
 }
 
 // What happens to the example they chose, which is no longer in front of them
-function exampleNote(step: Step, purpose: Purpose, isRequest: boolean): string | null {
+function exampleNote(step: Step, example: Example, isRequest: boolean): string | null {
   if (step === 'recipient') return 'You’ll get the message you picked, with your own details in it.'
   if (step !== 'details') return null
   // Longer details than the example's can push it over the limit
   if (isRequest) return 'You’ll get the message you picked, or other lines if your details make it too long.'
-  if (purpose.fields.every((field) => field.id === 'signature')) return 'You’ll get the message you picked.'
-  return 'You’ll get the message you picked. Fill in all the details to keep every line.'
+  const needed = neededDetails(example)
+  return `You’ll get the message you picked.${needed && ` Fill in ${needed} to keep every line.`}`
 }
 
 // Takes someone who has read on down the page back to the question
@@ -138,8 +143,8 @@ export function GuidedStep(props: GuidedStepProps) {
   const steps = stepsFor(purpose, answered)
   const position = steps.indexOf(step) + 1
   const question = questionFor(step, purpose)
-  const note = props.usingExample
-    ? exampleNote(step, purpose, effectiveFormat(purpose, profile.format) === 'request')
+  const note = props.example
+    ? exampleNote(step, props.example, effectiveFormat(purpose, profile.format) === 'request')
     : null
   const isLast = nextStep(step, purpose, answered) === null
   const body = useRef<HTMLFormElement>(null)

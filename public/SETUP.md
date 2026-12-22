@@ -57,8 +57,9 @@ Read the built-in lines before writing, and don't repeat or reword them. A line 
 | `connected` | A first hello to a new connection | Say what you do, then ask about them | `{service}` |
 | `intro` | Asking someone to introduce you to a person they may know | Say who you want to meet and why, then ask for the intro and make it easy to say no | `{target}`, `{reason}` |
 | `thanks` | Saying thanks after a call or a job interview | Say what was good about talking, then name the next step or close without pressure | `{topic}` |
+| `recommend` | Asking someone they've worked with for a LinkedIn recommendation | Say what they worked on together or why this person, then ask for the recommendation | `{project}`, `{highlight}` |
 
-A placeholder is filled from `profile.fields`, and a line is skipped while its field is empty. `{target}` (who the person wants to meet), `{reason}` (what they want to talk about) and `{topic}` (what they talked about) are different: they are typed in the app for each message and never saved, so use them in lines but don't add them to `profile.fields`. No other placeholder works, `{name}` included. `{a:role}` puts "a" or "an" in front of the role.
+A placeholder is filled from `profile.fields`, and a line is skipped while its field is empty. `{target}` (who the person wants to meet), `{reason}` (what they want to talk about), `{topic}` (what they talked about), `{project}` (what they worked on together) and `{highlight}` (what the recommendation could mention) are different: they are typed in the app for each message and never saved, so use them in lines but don't add them to `profile.fields`. No other placeholder works, `{name}` included. `{a:role}` puts "a" or "an" in front of the role.
 
 `reconnect` is always for people you've talked to: its openers are `"known"`, and it has no `"new"` ones.
 
@@ -69,6 +70,8 @@ A placeholder is filled from `profile.fields`, and a line is skipped while its f
 `intro` is written to the person who could make the introduction, not to the one they'd introduce. Don't write a line that says they know that person, because a connection on LinkedIn may be a stranger. `{target}` reads after "talk to", as in `someone on the payments team at Acme`, and `{reason}` reads after "about". A context line only says who and why, so every ask has to ask for the intro.
 
 `thanks` is for someone the person has just talked to, so its openers are `"known"`, and it has no `"new"` ones. It is a direct message only. The app doesn't know when they talked, or whether it was a call or an interview, so don't write a line that says. `{topic}` reads after "about", as in `how your team handles onboarding`. It is optional, so write some context lines without it.
+
+`recommend` is for someone the person has worked with, so its openers are `"known"`, and it has no `"new"` ones. It is a direct message only. The app doesn't know how long ago they worked together, or who was whose manager or client, so don't write a line that says. `{project}` reads after "on", as in `the billing redesign`, and `{highlight}` reads after "about", as in `how we handled the launch`. Both are optional, so write some context and ask lines without them. A context line only says what they did or why this person, so every ask has to ask for the recommendation.
 
 ## The fields
 

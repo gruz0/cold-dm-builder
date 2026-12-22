@@ -24,6 +24,7 @@ describe('the pages', () => {
       'just-connected',
       'asking-for-an-intro',
       'thank-you-after-interview',
+      'asking-for-a-recommendation',
       'connection-request',
     ])
   })

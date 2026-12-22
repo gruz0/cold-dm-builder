@@ -126,7 +126,7 @@ Ask for the setup from "Your saved setup" at the bottom of the page (**Copy setu
 ## Product and privacy conventions
 
 - Keep everything in the browser. No backend, no accounts, no AI or API calls.
-- Never save a recipient's name, including the list for several people, who they are asked to introduce and why, or what was talked about in a call. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
+- Never save a recipient's name, including the list for several people, who they are asked to introduce and why, what was talked about in a call, or what someone worked on with them. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
 - Copied messages are saved with their lines as written, placeholders and all, never the finished text, because that has names in it. They stay out of the copied setup, which goes to AIs and into bug reports. Counts are shown as counts: no percentages and no "best line", because one person's messages are a small sample.
 - Links carry their values after the `#`, never after a `?`, because a recipient's name must not reach a server. `takeLink()` clears them and has to run before `initAnalytics()` in `src/main.tsx`. A link must not set saved details, because anyone can make one.
 - "Suggest a line" opens an empty form or an email with only the questions. Don't fill them in from the app: what someone typed would leave the browser.

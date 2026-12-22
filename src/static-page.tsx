@@ -40,7 +40,7 @@ function FirstQuestion({ page, base }: { page: Page | null; base: string }) {
         onBack={null}
         onCancel={nothing}
         onFinish={nothing}
-        usingExample={false}
+        example={null}
         requestsOnly={page?.purposeId === null}
         homeUrl={base}
       />

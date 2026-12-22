@@ -53,6 +53,8 @@ const FILLED: Fields = {
   target: 'someone on the payments team at Acme',
   reason: 'how they handle merchant onboarding',
   topic: 'how your team handles onboarding',
+  project: 'the billing redesign',
+  highlight: 'how we handled the launch',
 }
 
 function settings(overrides: Partial<Settings> & { purposeId?: PurposeId } = {}): Settings {
@@ -1549,6 +1551,45 @@ describe('thanks after a call', () => {
     const { purpose } = settings({ purposeId: 'thanks' })
     expect(ownLineProblem('We talked at {company}.', purpose)).toBe(
       '{company} needs a field that “Thanks after a call” does not have. Use {topic} instead, or remove it.',
+    )
+  })
+})
+
+describe('asking for a recommendation', () => {
+  const recommend = (overrides: Partial<Settings> = {}) =>
+    buildPools(settings({ purposeId: 'recommend', ...overrides }))
+
+  it('is a direct message to someone you have worked with, whatever is saved', () => {
+    const { purpose } = settings({ purposeId: 'recommend' })
+    expect(effectiveFormat(purpose, 'request')).toBe('dm')
+    for (const relationship of ['new', 'known'] as const) {
+      expect(recommend({ relationship }).opener.candidates).toHaveLength(purpose.openers.known.length)
+    }
+  })
+
+  it('has more than one line for every part without the optional details, and more with them', () => {
+    const pools = recommend({ fields: { ...FILLED, project: '', highlight: '' } })
+    for (const part of ['opener', 'context', 'ask'] as const) {
+      expect(pools[part].candidates.length, part).toBeGreaterThan(1)
+    }
+    expect(recommend().context.candidates.length).toBeGreaterThan(pools.context.candidates.length)
+    expect(recommend().ask.candidates.length).toBeGreaterThan(pools.ask.candidates.length)
+  })
+
+  it('reads well when the details are typed with the word before them, or a full stop', () => {
+    for (const project of ['on the redesign', ' On  the redesign. ', 'the redesign?']) {
+      expect(fillLine('Our work on {project}, and the rest.', { ...FILLED, project }, 'a'), project).toBe(
+        'Our work on the redesign, and the rest.',
+      )
+    }
+    for (const highlight of ['about the launch', 'the launch.']) {
+      expect(fillLine('Maybe a line about {highlight}?', { ...FILLED, highlight }, 'a'), highlight).toBe(
+        'Maybe a line about the launch?',
+      )
+    }
+    // Only the whole word
+    expect(fillLine('Our work on {project}.', { ...FILLED, project: 'onboarding' }, 'a')).toBe(
+      'Our work on onboarding.',
     )
   })
 })

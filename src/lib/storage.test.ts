@@ -217,6 +217,13 @@ describe('details that can name someone else', () => {
     expect(profile.fields).toEqual(DEFAULT_PROFILE.fields)
     expect(profile.fields).not.toHaveProperty('topic')
   })
+
+  it('or what you worked on with someone', () => {
+    const fields = { project: 'the redesign', highlight: 'the launch' }
+    const profile = parseProfile(JSON.stringify({ purposeId: 'recommend', fields }))
+    expect(profile.purposeId).toBe('recommend')
+    expect(profile.fields).toEqual(DEFAULT_PROFILE.fields)
+  })
 })
 
 describe('parseSent', () => {

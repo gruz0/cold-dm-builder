@@ -7,6 +7,7 @@ import {
   type Example,
   FIRST_EXAMPLE,
   matchesExample,
+  neededDetails,
   pickExample,
   showExampleLines,
   shuffleExample,
@@ -73,6 +74,8 @@ describe('using an example', () => {
     target: 'someone at Initech',
     reason: 'their hiring',
     topic: 'their hiring plans',
+    project: 'the old website',
+    highlight: 'the launch',
   }
 
   function poolsWith(profile: Profile, fields: Fields) {
@@ -147,6 +150,22 @@ describe('using an example', () => {
     const next = pickExample(selection, FIRST_EXAMPLE)
     expect(next.picks.ps).toBe('ps-1')
     expect(next.locks).toEqual(selection.locks)
+  })
+})
+
+describe('neededDetails', () => {
+  const examplesOf = (purposeId: string) =>
+    pageExamples(PAGES.find((page) => page.purposeId === purposeId) as (typeof PAGES)[number])
+
+  it('names only the details that the lines of the example use', () => {
+    expect(neededDetails(FIRST_EXAMPLE)).toBe('your role and the kind of company')
+    const [withDetails, without] = examplesOf('recommend')
+    expect(neededDetails(withDetails)).toBe('what you worked on together and what they could mention')
+    expect(neededDetails(without)).toBe('')
+  })
+
+  it('names nothing for a purpose that only asks for your name', () => {
+    for (const example of examplesOf('reconnect')) expect(neededDetails(example)).toBe('')
   })
 })
 

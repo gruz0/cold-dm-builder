@@ -1,4 +1,4 @@
-import type { MessageFields } from '../content'
+import { isMessageField, type MessageFields, type Purpose } from '../content'
 import { type Random, type Selection, type ShuffleContext, shuffle, unlockedParts } from './builder'
 
 interface NextPerson {
@@ -8,9 +8,15 @@ interface NextPerson {
 }
 
 // What stays of the unsaved details. People ask several contacts for the same intro, but every call is about something
-// else, and the last one's topic must not end up in a message to someone who was not there.
+// else, and what one person worked on with you must not end up in a message to someone who was not there.
 export function detailsForNextPerson(fields: MessageFields): MessageFields {
-  return { ...fields, topic: '' }
+  return { ...fields, topic: '', project: '', highlight: '' }
+}
+
+// Whether moving on clears something they typed, so it can be said. Details of another purpose are not on the screen.
+export function clearsDetails(purpose: Purpose, fields: MessageFields): boolean {
+  const kept = detailsForNextPerson(fields)
+  return purpose.fields.some(({ id }) => isMessageField(id) && fields[id].trim() !== '' && kept[id] === '')
 }
 
 // Other lines for the next person, after copying a message for this one. The context still has this person's name: the

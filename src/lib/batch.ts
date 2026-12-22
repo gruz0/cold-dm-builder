@@ -294,6 +294,15 @@ export function refreshBatch(rows: BatchRow[], context: ShuffleContext, random: 
   return rows.map((row) => ({ ...row, picks: picked.get(row.id) ?? row.picks }))
 }
 
+// Whether someone on the list has other lines than before. Their details can change without that.
+export function hasOtherLines(before: BatchRow[], after: BatchRow[]): boolean {
+  const picksOf = new Map(before.map(({ id, picks }) => [id, picks]))
+  return after.some(({ id, picks }) => {
+    const old = picksOf.get(id)
+    return old !== undefined && (Object.keys(picks) as Part[]).some((part) => picks[part] !== old[part])
+  })
+}
+
 // A message for each name, in the same order. Someone whose message was already copied keeps it, so adding a name
 // to the list does not lose track of who is done.
 export function makeBatch(

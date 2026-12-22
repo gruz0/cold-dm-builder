@@ -77,6 +77,8 @@ interface MessageCardProps {
   onCopy: () => void
   // The message for this recipient has been copied
   canMoveOn: boolean
+  // Moving on also clears details they typed for this person
+  clearsDetails: boolean
   onNextPerson: () => void
   // Asks to pass the app on, under the message
   sharePrompt: ReactNode
@@ -148,6 +150,7 @@ export function MessageCard({
   onShuffleAll,
   onCopy,
   canMoveOn,
+  clearsDetails,
   onNextPerson,
   sharePrompt,
   openPart,
@@ -218,7 +221,13 @@ export function MessageCard({
               className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
               aria-disabled={!canMoveOn}
               aria-label="Next person"
-              title={canMoveOn ? 'Pick other lines and type the next name' : 'Copy this message first'}
+              title={
+                !canMoveOn
+                  ? 'Copy this message first'
+                  : clearsDetails
+                    ? 'Pick other lines, clear what you typed for this person, and type the next name'
+                    : 'Pick other lines and type the next name'
+              }
               onClick={onNextPerson}
             >
               <span>

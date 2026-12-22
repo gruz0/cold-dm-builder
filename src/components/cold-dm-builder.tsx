@@ -15,6 +15,7 @@ import {
 import {
   type BatchRow,
   countDifferent,
+  hasOtherLines,
   MAX_RECIPIENTS,
   makeBatch,
   parseNames,
@@ -64,7 +65,7 @@ import { applyExample, type Example, matchesExample, pickExample, showExampleLin
 import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
 import { applyLink, type LinkValues, linkOnPage, linkTo, takeLink } from '../lib/link'
-import { detailsForNextPerson, nextPerson } from '../lib/next-person'
+import { clearsDetails, detailsForNextPerson, nextPerson } from '../lib/next-person'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { scrollToShow } from '../lib/scroll'
@@ -127,6 +128,8 @@ interface State {
   history: History
   // Visible next to the counter: why a shuffle did nothing
   notice: string | null
+  // The notice that stays while the next name is typed, because "Next person" takes the keyboard to that field
+  keptNotice: string | null
   // For screen readers only
   status: string
   // The first-visit question being asked, or null once the builder itself is showing
@@ -205,6 +208,7 @@ function initialState(link: LinkValues, page: Page | null): State {
     selection: EMPTY_SELECTION,
     history: [],
     notice: null,
+    keptNotice: null,
     status: '',
     step: profile.setupDone ? null : 'purpose',
     answered: [],
@@ -214,6 +218,12 @@ function initialState(link: LinkValues, page: Page | null): State {
     example: null,
   }
   return openLink(withAllowedLines(state, EMPTY_SELECTION), link, page)
+}
+
+// Under the button that made the list. It stays until the list is used or made again, and not only until the next letter.
+const LIST_CHANGED: BatchNotice = {
+  rowId: null,
+  text: 'Some of these messages have other lines now, because something above changed.',
 }
 
 // Keeps every pick that is still allowed, in the message and in the list for several people. When that puts another line
@@ -231,10 +241,12 @@ function withAllowedLines(state: State, selection: Selection): State {
       : allowed
   // A line that could have stayed made room for another one. Back returns it.
   const gaveWay = parts.some((part) => !replaced.includes(part) && next.selection.picks[part] !== selection.picks[part])
+  const batch = refreshBatch(state.batch, derive(next).context)
   return {
     ...next,
     history: gaveWay ? remember(state.history, selection.picks) : state.history,
-    batch: refreshBatch(state.batch, derive(next).context),
+    batch,
+    batchNotice: hasOtherLines(state.batch, batch) ? LIST_CHANGED : state.batchNotice,
   }
 }
 
@@ -250,7 +262,8 @@ function change(
     hiddenLines?: string[]
   },
 ): State {
-  const next = { ...state, ...changes, notice: null, batchNotice: null, status: '' }
+  const batchNotice = state.batchNotice === LIST_CHANGED ? LIST_CHANGED : null
+  const next = { ...state, ...changes, notice: null, batchNotice, status: '' }
   // Going back to choose something else is choosing another message
   const example = next.example && matchesExample(next.profile, next.example) ? next.example : null
   return withAllowedLines({ ...next, example }, state.selection)
@@ -633,8 +646,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     copiedTimer.current = setTimeout(() => setCopied(false), 2000)
   }
 
-  // The same purpose, details and locks, for someone else. What you talked about goes, and a line that needs it goes too,
-  // even when it was locked.
+  // The same purpose, details and locks, for someone else. What you talked about or worked on goes, and a line that needs it
+  // goes too, even when it was locked.
   function startNextPerson() {
     if (!canMoveOn) {
       setState({ ...state, notice: copyBlocked ?? 'Copy this message first.', status: '' })
@@ -646,9 +659,24 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     setCopied(false)
     share.send('close')
     person.current = { number: person.current.number + 1, name: '' }
-    // Going back would show what the last person got
-    setState({ ...cleared, selection: next, history: [], recipient: '', copiedFor: null, notice, status: '' })
+    const droppedLocks = droppedLocksNotice(selection.locks, next.locks, profile)
+    setState({
+      ...cleared,
+      selection: next,
+      // Going back would show what the last person got
+      history: [],
+      recipient: '',
+      copiedFor: null,
+      notice: droppedLocks ?? notice,
+      keptNotice: droppedLocks,
+      status: clearsDetails(purpose, state.messageFields) ? 'What you typed for the last person was cleared.' : '',
+    })
     focusRecipient()
+  }
+
+  function typeRecipient(recipient: string) {
+    const notice = state.notice === state.keptNotice ? state.notice : null
+    setState({ ...state, recipient, notice, status: '' })
   }
 
   function makeMessages() {
@@ -862,14 +890,14 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
             answered={state.answered}
             chosen={state.chosen}
             recipient={state.recipient}
-            usingExample={state.example !== null}
+            example={state.example}
             requestsOnly={page?.purposeId === null}
             homeUrl={import.meta.env.BASE_URL}
             canCancel={profile.setupDone}
             onChoosePurpose={choosePurpose}
             onChooseRelationship={chooseRelationship}
             onChooseRequestFrom={chooseRequestFrom}
-            onRecipientChange={(recipient) => setState({ ...state, recipient, notice: null, status: '' })}
+            onRecipientChange={typeRecipient}
             onFieldChange={changeField}
             onToggleArticle={() =>
               updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
@@ -910,7 +938,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onToggleArticle={() =>
             updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
           }
-          onRecipientChange={(recipient) => setState({ ...state, recipient, notice: null, status: '' })}
+          onRecipientChange={typeRecipient}
         />
 
         <MessageCard
@@ -951,6 +979,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onShuffleAll={shuffleAll}
           onCopy={copy}
           canMoveOn={canMoveOn}
+          clearsDetails={clearsDetails(purpose, state.messageFields)}
           onNextPerson={startNextPerson}
           sharePrompt={
             <SharePrompt

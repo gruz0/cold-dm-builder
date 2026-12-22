@@ -78,7 +78,7 @@ export const HOME = {
     {
       title: 'Won’t everyone send the same message?',
       // src/pages.test.ts checks the number
-      text: 'The built-in lines make 2,579 different messages, and new ones stay away from the last 10 you copied. You can also add lines of your own, which nobody else has.',
+      text: 'The built-in lines make 2,759 different messages, and new ones stay away from the last 10 you copied. You can also add lines of your own, which nobody else has.',
     },
     {
       title: 'Will I get more replies?',
@@ -287,6 +287,31 @@ export const PAGES: PurposePage[] = [
         opener: 'thank you for being so open with me.',
         context: 'I learned a lot from talking to you.',
         ask: 'What would be a good next step from here?',
+      },
+    ],
+  },
+  {
+    purposeId: 'recommend',
+    slug: 'asking-for-a-recommendation',
+    label: 'Asking for a recommendation',
+    heading: 'Messages that ask for a LinkedIn recommendation',
+    intro:
+      'Say what you worked on together and what they could mention, so they don’t start from a blank page. There’s no AI in the app: shuffle ready-made lines, change any of them to sound like you, and nothing you type leaves your browser.',
+    title: 'How to ask for a LinkedIn recommendation | Cold DM Builder',
+    description:
+      'Short messages that ask someone you’ve worked with for a LinkedIn recommendation. Shuffle ready-made lines and make them yours. Free, no account.',
+    examples: [
+      {
+        relationship: 'known',
+        opener: 'I have a small favour to ask.',
+        context: 'I really enjoyed working with you on {project}.',
+        ask: 'Would you write me a short LinkedIn recommendation, maybe with a line about {highlight}?',
+      },
+      {
+        relationship: 'known',
+        opener: "quick favour, and it's fine to say no.",
+        context: "I'd rather people heard about my work from you than from me.",
+        ask: 'Could you write me a LinkedIn recommendation, and would it help if I sent a few points to start from?',
       },
     ],
   },
