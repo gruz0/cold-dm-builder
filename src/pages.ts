@@ -1,16 +1,8 @@
-import { EMPTY_MESSAGE_FIELDS, type Fields, PURPOSES, type PurposeId, type Relationship } from './content'
-import { buildPools, composeMessage } from './lib/builder'
+import type { PurposeId } from './content'
+import { type ExampleLines, makeExample } from './lib/example'
 
 // Each purpose has an address of its own, with its own title and preview image: /cold-dm-builder/hiring/
 // The build writes them (see scripts/purpose-pages.ts), and the app reads the address to know where it is.
-
-interface Example {
-  relationship: Relationship
-  // Built-in lines, exactly as they are in content.ts
-  opener: string
-  context: string
-  ask: string
-}
 
 export interface PurposePage {
   purposeId: PurposeId
@@ -23,7 +15,7 @@ export interface PurposePage {
   // For search results and link previews
   title: string
   description: string
-  examples: Example[]
+  examples: ExampleLines[]
 }
 
 export const HOME = {
@@ -227,29 +219,7 @@ export function pageAt(pathname: string, base: string): PurposePage | null {
   return PAGES.find((page) => page.slug === slug) ?? null
 }
 
-// A page's example as it would be copied. The details are the ones shown as placeholders in the form.
-export function exampleText(page: PurposePage, example: Example): string {
-  const purpose = PURPOSES.find((candidate) => candidate.id === page.purposeId) ?? PURPOSES[0]
-  const fields: Fields = { role: '', companyType: '', company: '', service: '', signature: '', ...EMPTY_MESSAGE_FIELDS }
-  for (const field of purpose.fields) fields[field.id] = field.placeholder
-  const switches = { openerOn: true, signoffOn: true, psOn: false }
-  const pools = buildPools({
-    purpose,
-    relationship: example.relationship,
-    format: 'dm',
-    fields,
-    articleOverride: null,
-    psLines: [],
-    signoffLines: [],
-    ownLines: [],
-    ...switches,
-  })
-  return composeMessage({
-    ...switches,
-    name: 'Sarah',
-    signature: fields.signature,
-    pools,
-    picks: { opener: example.opener, context: example.context, ask: example.ask, signoff: 'Best,', ps: null },
-    breaks: { opener: true, context: true, ask: true },
-  }).text
+// A page's example as it would be copied
+export function exampleText(page: PurposePage, example: ExampleLines): string {
+  return makeExample(page.purposeId, example).text
 }

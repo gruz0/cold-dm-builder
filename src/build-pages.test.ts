@@ -38,10 +38,10 @@ describe('the built pages', () => {
     }
   })
 
-  it('keeps the home page as it is in index.html, with its heading in the body', () => {
+  it('keeps the home page as it is in index.html, with its heading and one example in the body', () => {
     expect(files['index.html']).toContain(`<title>${HOME.title}</title>`)
     expect(files['index.html']).toContain(`${HOME.heading}</h1>`)
-    expect(files['index.html']).not.toContain('Hi Sarah,')
+    expect(files['index.html'].match(/Hi Sarah,/g)).toHaveLength(1)
   })
 
   it('serves the same pages in development', () => {
