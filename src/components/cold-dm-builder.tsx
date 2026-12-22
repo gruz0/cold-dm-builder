@@ -30,10 +30,12 @@ import {
   effectiveFormat,
   effectiveRelationship,
   isBreakable,
+  isRepeat,
   limitFor,
   type Message,
   messageFor,
   messageLength,
+  moveAwayFromRecent,
   newLineProblem,
   newSignoffProblem,
   nothingFits,
@@ -63,7 +65,7 @@ import { detailsForNextPerson, nextPerson } from '../lib/next-person'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { scrollToShow } from '../lib/scroll'
-import { linesIn, lineUse, writtenLine } from '../lib/sent'
+import { linesIn, lineUse, recentMixes, type SentMessage, writtenLine } from '../lib/sent'
 import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
 import { firstStep, nextStep, previousStep, type Step, stepAfterExample } from '../lib/steps'
 import {
@@ -71,6 +73,7 @@ import {
   loadOwnLines,
   loadProfile,
   loadPsLines,
+  loadSent,
   loadSignoffLines,
   type Profile,
   saveHiddenLines,
@@ -103,6 +106,8 @@ interface State {
   ownLines: OwnLine[]
   // Built-in lines that are never picked, by their text
   hiddenLines: string[]
+  // The copied messages, so that new ones are not like the latest. useSent saves them and keeps this up to date.
+  sentMessages: SentMessage[]
   // Typed for each message and never saved
   recipient: string
   // The same, for the details that can name someone else
@@ -140,7 +145,7 @@ interface Derived {
 }
 
 function derive(state: State): Derived {
-  const { profile, psLines, signoffLines, ownLines, hiddenLines } = state
+  const { profile, psLines, signoffLines, ownLines, hiddenLines, sentMessages } = state
   const purpose = PURPOSES.find((candidate) => candidate.id === profile.purposeId) ?? PURPOSES[0]
   // What applies to this purpose. The saved choice is left alone for the other purposes.
   const format = effectiveFormat(purpose, profile.format)
@@ -169,6 +174,7 @@ function derive(state: State): Derived {
     signoffOn: profile.signoffOn,
     psOn: profile.psOn,
     breaks: profile.lineBreaks,
+    recent: recentMixes(sentMessages, purpose.id, pools, { ownLines, signoffLines, psLines }),
   }
   return { purpose, settings, pools, context }
 }
@@ -182,6 +188,7 @@ function initialState(link: LinkValues, page: Page | null): State {
     signoffLines: loadSignoffLines(),
     ownLines: loadOwnLines(),
     hiddenLines: loadHiddenLines(),
+    sentMessages: loadSent() ?? [],
     recipient: '',
     copiedFor: null,
     messageFields: EMPTY_MESSAGE_FIELDS,
@@ -202,13 +209,18 @@ function initialState(link: LinkValues, page: Page | null): State {
 }
 
 // Keeps every pick that is still allowed, in the message and in the list for several people. When that puts another line
-// in the message, a connection request has to fit again: with other lines for the same parts if there are any, or else
-// with other lines for the rest too.
+// in the message, it should not be like the messages copied lately, and a connection request has to fit again: with
+// other lines for the same parts if there are any, or else with other lines for the rest too.
 function withAllowedLines(state: State, selection: Selection): State {
   const allowed = { ...state, selection: reconcile(selection, derive(state).pools) }
   const parts = Object.keys(selection.picks) as Part[]
   const replaced = parts.filter((part) => allowed.selection.picks[part] !== selection.picks[part])
-  const next = replaced.length > 0 ? fitRequest(fitRequest(allowed, replaced)) : allowed
+  const next =
+    replaced.length > 0
+      ? fitRequest(
+          fitRequest({ ...allowed, selection: moveAwayFromRecent(replaced, derive(allowed).context) }, replaced),
+        )
+      : allowed
   // A line that could have stayed made room for another one. Back returns it.
   const gaveWay = parts.some((part) => !replaced.includes(part) && next.selection.picks[part] !== selection.picks[part])
   return {
@@ -262,6 +274,8 @@ function openLink(state: State, link: LinkValues, page: Page | null): State {
   })
 }
 
+const REPEATED_MESSAGE = 'You copied a message with these lines recently. Change or unlock a line to make it different.'
+
 function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
@@ -301,6 +315,9 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const earlier = stepBack(state.history, context)
   // Typing another name is moving on already, and that one has not been copied
   const canMoveOn = state.copiedFor === state.recipient
+  // Not for the message they have just copied. Being over the limit matters more.
+  const repeated =
+    !canMoveOn && message.complete && isRepeat(context) && (limit === null || countCharacters(message.text) <= limit)
 
   useEffect(() => saveProfile(profile), [profile])
   // Hides the introduction. Before the effect that scrolls to the message, because it changes where that is.
@@ -312,6 +329,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   useEffect(() => saveOwnLines(ownLines), [ownLines])
   useEffect(() => saveHiddenLines(hiddenLines), [hiddenLines])
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
+  // Copied here or in another tab, marked or removed
+  useEffect(() => setState((current) => ({ ...current, sentMessages: sent.messages })), [sent.messages])
 
   // Another link opened in this tab only changes what is after the "#", so the page does not load again
   useEffect(() => {
@@ -858,7 +877,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onPremiumChange={(premium) => changeLimit({ premium })}
           characters={countCharacters(message.text)}
           limit={limit}
-          notice={state.notice}
+          notice={state.notice ?? (repeated ? REPEATED_MESSAGE : null)}
           status={state.status}
           copied={copied}
           activePart={activePart}

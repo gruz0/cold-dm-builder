@@ -4,13 +4,17 @@ import { FORMATS, type Line, PLACEHOLDER_FIELDS, PURPOSES, RELATIONSHIPS, SIGNOF
 import {
   buildPools,
   EMPTY_SELECTION,
+  type Mix,
   messageLength,
   placeholdersIn,
+  type Random,
   REQUEST_LIMIT,
+  reconcile,
   type Settings,
   type ShuffleContext,
 } from './lib/builder'
 import { exampleFields } from './lib/example'
+import { nextPerson } from './lib/next-person'
 import { DEFAULT_PROFILE } from './lib/storage'
 
 const FILLED = {
@@ -198,6 +202,52 @@ describe('a connection request without Premium', () => {
       expect(fitting.length).toBeGreaterThanOrEqual(MIN_MIXES)
     },
   )
+})
+
+describe('ten messages in a row with "Next person"', () => {
+  const none = { psLines: [], signoffLines: [], ownLines: [], hiddenLines: [] }
+  const on = { openerOn: true, signoffOn: true, psOn: false }
+  // The same "random" numbers on every run
+  const seeded = (seed: number): Random => {
+    let value = seed
+    return () => {
+      value = (value * 16807) % 2147483647
+      return value / 2147483647
+    }
+  }
+  const cases = PURPOSES.flatMap((purpose) =>
+    RELATIONSHIPS.filter(({ value }) => !purpose.relationship || purpose.relationship === value).flatMap(
+      ({ value: relationship }) =>
+        FORMATS.filter(({ value }) => !purpose.format || purpose.format === value).map(
+          ({ value: format }) => [purpose.label, relationship, format, purpose] as const,
+        ),
+    ),
+  )
+
+  it.each(cases)('are all different for %s / %s / %s', (_, relationship, format, purpose) => {
+    const fields = exampleFields(purpose)
+    const pools = buildPools({ purpose, relationship, format, fields, articleOverride: null, ...none, ...on })
+    for (let seed = 1; seed <= 5; seed += 1) {
+      const random = seeded(seed)
+      const recent: Mix[] = []
+      const context = {
+        ...on,
+        pools,
+        limit: format === 'request' ? REQUEST_LIMIT : null,
+        name: 'Sarah',
+        signature: fields.signature,
+        breaks: DEFAULT_PROFILE.lineBreaks,
+        recent,
+      }
+      let selection = nextPerson({ ...context, selection: reconcile(EMPTY_SELECTION, pools, random) }, random).selection
+      for (let index = 0; index < 10; index += 1) {
+        const { opener, context: line, ask } = selection.picks
+        recent.push({ opener, context: line, ask })
+        selection = nextPerson({ ...context, selection }, random).selection
+      }
+      expect(new Set(recent.map((mix) => JSON.stringify(mix))).size).toBe(10)
+    }
+  })
 })
 
 describe('the README', () => {

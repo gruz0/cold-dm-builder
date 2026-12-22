@@ -6,6 +6,7 @@ import {
   lineUse,
   localDate,
   MAX_SENT,
+  recentMixes,
   recordSent,
   type SentMessage,
   sentText,
@@ -156,6 +157,40 @@ describe('lineUse', () => {
     expect(lineUse(list, 'ask', 'hello there.', 'hiring')).toEqual({ copied: 0, replies: 0 })
     expect(lineUse(list, 'opener', 'hello again.', 'hiring')).toEqual({ copied: 0, replies: 0 })
     expect(lineUse(list, 'opener', 'Hello  there.', 'hiring').copied).toBe(2)
+  })
+})
+
+describe('recentMixes', () => {
+  const pool = (...keys: string[]) => ({
+    candidates: keys.map((key) => ({ key, text: key })),
+    unavailable: [],
+    hidden: [],
+    note: '',
+  })
+  const pools = {
+    opener: pool('hello there.', 'hi again.'),
+    context: pool('We need {a:role} at {company}.'),
+    ask: pool('Interested?', 'own:o1'),
+    signoff: pool('Best,'),
+    ps: pool(),
+  }
+
+  it('finds the lines that can be picked now, built-in and own, and leaves out the rest', () => {
+    const own = message('b', { lines: { opener: 'Hello  there.', context: 'Gone.', ask: ownLine.text } })
+    expect(recentMixes([message('a'), own], 'hiring', pools, userLines)).toEqual([
+      { opener: 'hello there.', context: 'We need {a:role} at {company}.', ask: 'Interested?' },
+      { opener: 'hello there.', context: null, ask: 'own:o1' },
+    ])
+  })
+
+  it('has the last ten for the purpose, whether or not they got a reply', () => {
+    const list = Array.from({ length: 12 }, (_, index) =>
+      message(`${index}`, { replied: index % 2 === 0, lines: { opener: index < 2 ? 'hi again.' : 'hello there.' } }),
+    )
+    const mixes = recentMixes([...list, message('other', { purposeId: 'role' })], 'hiring', pools, userLines)
+    expect(mixes).toHaveLength(10)
+    expect(mixes.every(({ opener }) => opener === 'hello there.')).toBe(true)
+    expect(recentMixes(list, 'intro', pools, userLines)).toEqual([])
   })
 })
 

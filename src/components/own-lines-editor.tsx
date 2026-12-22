@@ -180,6 +180,7 @@ export function OwnLinesEditor({
     const problem = onAdd(config.part, chosen, draftText, canBeDmOnly && dmOnly)
     if (problem) {
       setError(problem)
+      draftField.current?.focus()
       return
     }
     onDraftChange({ text: '', scope })

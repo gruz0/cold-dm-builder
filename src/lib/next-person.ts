@@ -16,7 +16,7 @@ export function detailsForNextPerson(fields: MessageFields): MessageFields {
 // Other lines for the next person, after copying a message for this one. The context still has this person's name: the
 // next name is not known yet, and in a connection request theirs keeps room for one about as long.
 export function nextPerson(context: ShuffleContext, random: Random = Math.random): NextPerson {
-  const result = shuffle(unlockedParts(context.selection, context), context, random)
+  const result = shuffle(unlockedParts(context.selection, context), context, random, { once: true })
   return {
     selection: result.selection,
     notice: result.notice && `These are the same lines as before. ${result.notice}`,

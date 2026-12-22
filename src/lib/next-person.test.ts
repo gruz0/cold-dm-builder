@@ -59,6 +59,16 @@ describe('nextPerson', () => {
     expect(nextPerson(context)).toEqual({ selection: context.selection, notice: null })
   })
 
+  it('is not like a message copied before the last one', () => {
+    const context = shuffleContext({ recent: [{ opener: 'o2', context: 'c2', ask: 'x' }, PICKS] })
+    context.pools.ask = pool('a1', 'a2', 'a3')
+    context.pools.opener = pool('o1', 'o2', 'o3')
+    for (let index = 0; index < 20; index += 1) {
+      const { opener, context: line } = nextPerson(context, () => index / 20).selection.picks
+      expect([opener, line]).toEqual(['o3', 'c2'])
+    }
+  })
+
   it('leaves room for a name as long as this one in a connection request', () => {
     // "Hi Sarah, " and " a1" leave 287 characters for the context, and "Hi, " alone would leave 293
     const tooLong = 'x'.repeat(290)

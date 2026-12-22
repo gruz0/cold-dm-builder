@@ -745,6 +745,8 @@ export interface ShuffleContext {
   signoffOn: boolean
   psOn: boolean
   breaks?: LineBreaks
+  // What was copied lately, from recentMixes. Shuffling stays away from it.
+  recent?: Mix[]
 }
 
 export interface ShuffleResult {
@@ -754,20 +756,69 @@ export interface ShuffleResult {
   notice: string | null
 }
 
+// The lines people would recognise a message by. Another sign-off or P.S. is not enough to make it a different one.
+export const MIX_PARTS = ['opener', 'context', 'ask'] as const
+export type Mix = Pick<Picks, (typeof MIX_PARTS)[number]>
+
+// How close a message is to the closest recent one: nothing or one line in common, more than that, or every line
+type Closeness = 'fresh' | 'close' | 'repeat'
+
+function closeness(picks: Picks, { openerOn, recent = [] }: Pick<ShuffleContext, 'openerOn' | 'recent'>): Closeness {
+  const parts = MIX_PARTS.filter((part) => picks[part] !== null && (part !== 'opener' || openerOn))
+  const shared = Math.max(0, ...recent.map((mix) => parts.filter((part) => mix[part] === picks[part]).length))
+  if (shared < 2) return 'fresh'
+  return shared === parts.length ? 'repeat' : 'close'
+}
+
+// Every line in the message was in one recent message
+export function isRepeat(context: ShuffleContext): boolean {
+  return closeness(context.selection.picks, context) === 'repeat'
+}
+
+// With fewer fresh mixes than this, pressing "Shuffle all" would go round the same few messages, so close ones get a
+// chance too
+const ENOUGH_FRESH = 5
+
+// The options that are least like the recent messages. A repeat is only left when there is nothing else.
+function awayFromRecent<T>(
+  options: T[],
+  picksOf: (option: T) => Picks,
+  context: ShuffleContext,
+  random: Random,
+  enoughFresh: number,
+): T[] {
+  if (!context.recent?.length) return options
+  const found: Record<Closeness, T[]> = { fresh: [], close: [], repeat: [] }
+  const freshMixes = new Set<string>()
+  for (const option of options) {
+    const picks = picksOf(option)
+    const kind = closeness(picks, context)
+    found[kind].push(option)
+    if (kind === 'fresh') freshMixes.add(JSON.stringify(MIX_PARTS.map((part) => picks[part])))
+  }
+  const { fresh, close, repeat } = found
+  if (fresh.length === 0) return close.length > 0 ? close : repeat
+  if (close.length === 0 || freshMixes.size >= enoughFresh) return fresh
+  return random() * enoughFresh < freshMixes.size ? fresh : close
+}
+
 const MAX_ENUMERATED = 5000
 const MAX_SAMPLED = 5000
+// Of those that pass: plenty to find one that is not like the recent messages
+const ENOUGH_SAMPLED = 500
 
-// A random combination (one candidate per list) that passes `accept`, all passing ones equally likely
-function pickCombination<T>(lists: T[][], accept: (combination: T[]) => boolean, random: Random): T[] | null {
-  if (lists.length === 0 || lists.some((list) => list.length === 0)) return null
+// The combinations (one candidate per list) that pass `accept`, or a random sample of them when there are too many
+function combinations<T>(lists: T[][], accept: (combination: T[]) => boolean, random: Random): T[][] {
+  if (lists.length === 0 || lists.some((list) => list.length === 0)) return []
 
   const total = lists.reduce((product, list) => product * list.length, 1)
   if (total > MAX_ENUMERATED) {
-    for (let attempt = 0; attempt < MAX_SAMPLED; attempt += 1) {
+    const sample: T[][] = []
+    for (let attempt = 0; attempt < MAX_SAMPLED && sample.length < ENOUGH_SAMPLED; attempt += 1) {
       const combination = lists.map((list) => randomItem(list, random))
-      if (accept(combination)) return combination
+      if (accept(combination)) sample.push(combination)
     }
-    return null
+    return sample
   }
 
   const accepted: T[][] = []
@@ -779,7 +830,7 @@ function pickCombination<T>(lists: T[][], accept: (combination: T[]) => boolean,
     for (const item of lists[index]) walk(index + 1, [...chosen, item])
   }
   walk(0, [])
-  return accepted.length > 0 ? randomItem(accepted, random) : null
+  return accepted
 }
 
 export function messageFor(context: ShuffleContext, picks: Picks): Message {
@@ -801,8 +852,14 @@ export function messageLength(context: ShuffleContext, picks: Picks): number {
 
 // Picks another line for each of `targets`: never the line shown now when there is another one, and in a
 // connection request never a line that pushes the whole message over the limit when a shorter one exists.
-// When nothing like that exists the current lines stay.
-export function shuffle(targets: Part[], context: ShuffleContext, random: Random = Math.random): ShuffleResult {
+// When nothing like that exists the current lines stay. It stays away from the recent
+// messages: as far as it can with `once`, for a pick that is not one of many in a row.
+export function shuffle(
+  targets: Part[],
+  context: ShuffleContext,
+  random: Random = Math.random,
+  { once = false } = {},
+): ShuffleResult {
   const { selection, pools, limit } = context
   const parts = targets.filter((part) => pools[part].candidates.length > 0)
   const unchanged = (notice: string | null): ShuffleResult => ({ selection, changed: false, notice })
@@ -822,26 +879,38 @@ export function shuffle(targets: Part[], context: ShuffleContext, random: Random
     const { candidates } = pools[part]
     return candidates.length === 1 ? candidates : candidates.filter((c) => c.key !== selection.picks[part])
   })
-  let combination = pickCombination(different, fits, random)
+  const best = (found: Candidate[][]) => awayFromRecent(found, withPicks, context, random, once ? 1 : ENOUGH_FRESH)
+  // The best ones are all as close as each other
+  const closenessOf = (found: Candidate[][]) => closeness(withPicks(found[0]), context)
+  let options = best(combinations(different, fits, random))
 
-  // Second choice, only when the limit rules that out: change as many parts as the limit allows
-  if (!combination && limit !== null) {
+  // Second choice, only when the limit rules that out or it comes too close to a recent message: change fewer parts
+  const now = options.length > 0 ? closenessOf(options) : null
+  if (now === null ? limit !== null : now === 'repeat' || (once && now === 'close')) {
     const all = parts.map((part) => pools[part].candidates)
     const sameAsNow = (candidate: Candidate[]) => candidate.every((c, index) => c.key === selection.picks[parts[index]])
-    combination = pickCombination(all, (candidate) => !sameAsNow(candidate) && fits(candidate), random)
+    const accept = (candidate: Candidate[]) => !sameAsNow(candidate) && fits(candidate)
+    const others = best(combinations(all, accept, random))
+    if (others.length > 0 && closenessOf(others) !== now) options = others
   }
 
-  if (!combination) {
+  if (options.length === 0) {
     return unchanged(limit === null ? 'There is no other line to pick here.' : nothingFits(limit))
   }
 
-  const picks = withPicks(combination)
+  const picks = withPicks(randomItem(options, random))
   const changed = parts.some((part) => picks[part] !== selection.picks[part])
   return {
     selection: { picks, locks: selection.locks },
     changed,
     notice: changed ? null : 'There is no other line to pick here.',
   }
+}
+
+// Lines that were just picked for `parts` without looking at the recent messages: other ones if they came out close
+export function moveAwayFromRecent(parts: Part[], context: ShuffleContext, random: Random = Math.random): Selection {
+  if (closeness(context.selection.picks, context) === 'fresh') return context.selection
+  return shuffle(parts, context, random, { once: true }).selection
 }
 
 // The parts "Shuffle all" is allowed to touch

@@ -14,13 +14,17 @@ import {
   greeting,
   guessArticle,
   isBreakable,
+  isRepeat,
   isSameLine,
   limitFor,
+  type Mix,
   messageLength,
+  moveAwayFromRecent,
   newLineProblem,
   newSignoffProblem,
   type OwnLine,
   ownLineProblem,
+  type Part,
   type Picks,
   type Pools,
   PREMIUM_REQUEST_LIMIT,
@@ -1233,6 +1237,117 @@ describe('shuffle', () => {
       expect(result.changed).toBe(true)
       expect(result.selection.picks).toMatchObject({ opener: 'p', ask: 'a' })
     })
+  })
+})
+
+describe('staying away from recent messages', () => {
+  const lines = (...keys: string[]) => ({
+    candidates: keys.map((key) => candidate(key, 20)),
+    note: '',
+    unavailable: [],
+    hidden: [],
+  })
+  const mix = (opener: string | null, context: string, ask: string): Mix => ({ opener, context, ask })
+  const DM = { openerOn: true, signoffOn: false, psOn: false }
+  // Every random number from 0 to 1, near enough
+  const VALUES = Array.from({ length: 50 }, (_, index) => index / 50)
+  const mixesOf = (targets: Part[], context: ShuffleContext, options?: { once: boolean }) =>
+    new Set(
+      VALUES.flatMap((first) =>
+        [0, 0.99, first].map((second) => shuffle(targets, context, cycle(second, first), options)),
+      )
+        .map(({ selection }) => selection.picks)
+        .map(({ opener, context, ask }) => `${opener}${context}${ask}`),
+    )
+
+  it('does not make the same message again while there is another one', () => {
+    const pools = manualPools({ ask: lines('a', 'b', 'd') })
+    const context = { ...shuffleContext(pools, {}, 'dm'), recent: [mix('o', 'c', 'b')] }
+    expect(mixesOf(['ask'], context)).toEqual(new Set(['ocd']))
+  })
+
+  it('makes it again when there is nothing else, instead of doing nothing', () => {
+    const pools = manualPools({ ask: lines('a', 'b') })
+    const result = shuffle(['ask'], { ...shuffleContext(pools, {}, 'dm'), recent: [mix('o', 'c', 'b')] })
+    expect(result.changed).toBe(true)
+    expect(result.selection.picks.ask).toBe('b')
+  })
+
+  it('keeps a line that is shown when changing them all would repeat a message', () => {
+    const pools = manualPools({ opener: lines('o', 'p'), ask: lines('a', 'b') })
+    const context = { ...shuffleContext(pools, {}, 'dm'), recent: [mix('p', 'c', 'b')] }
+    expect(mixesOf(['opener', 'ask'], context)).toEqual(new Set(['pca', 'ocb']))
+  })
+
+  it('has one line at most in common with a recent message when enough such messages are left', () => {
+    const pools = manualPools({
+      opener: lines('o', 'p', 'q', 'r'),
+      context: lines('c', 'd', 'e', 'f'),
+      ask: lines('a', 'b', 'g', 'h'),
+    })
+    const recent = [mix('p', 'd', 'b'), mix('q', 'e', 'g')]
+    const mixes = mixesOf(['opener', 'context', 'ask'], { ...shuffleContext(pools, {}, 'dm'), recent })
+    expect(mixes.size).toBeGreaterThan(5)
+    for (const text of mixes) {
+      for (const { opener, context, ask } of recent) {
+        expect([opener, context, ask].filter((key, index) => key === text[index]).length, text).toBeLessThan(2)
+      }
+    }
+  })
+
+  // "p" has two lines in common with the recent message, "q" and "r" have one
+  it('does not go back and forth between the last few fresh ones, except for a single pick', () => {
+    const pools = manualPools({ opener: lines('o', 'p', 'q', 'r') })
+    const context = { ...shuffleContext(pools, {}, 'dm'), recent: [mix('p', 'c', 'x')] }
+    expect(mixesOf(['opener'], context)).toEqual(new Set(['pca', 'qca', 'rca']))
+    expect(mixesOf(['opener'], context, { once: true })).toEqual(new Set(['qca', 'rca']))
+  })
+
+  it('still keeps a connection request within the limit', () => {
+    const pools = manualPools({
+      opener: {
+        ...lines('o', 'p'),
+        candidates: [candidate('o', 20), candidate('p', 20), candidate('q', PREMIUM_REQUEST_LIMIT)],
+      },
+    })
+    const context = { ...shuffleContext(pools, {}, 'request'), recent: [mix('p', 'c', 'a')] }
+    expect(mixesOf(['opener'], context)).toEqual(new Set(['pca']))
+  })
+
+  it('leaves the locked parts alone', () => {
+    const pools = manualPools({ opener: lines('o', 'p'), ask: lines('a', 'b') })
+    const context = { ...shuffleContext(pools, {}, 'dm'), recent: [mix('p', 'c', 'a')] }
+    expect(mixesOf(['opener'], context)).toEqual(new Set(['pca']))
+  })
+
+  it('knows a repeat by every line in the message', () => {
+    const context = shuffleContext(manualPools({}), {}, 'dm')
+    expect(isRepeat(context)).toBe(false)
+    expect(isRepeat({ ...context, recent: [mix('o', 'c', 'a')] })).toBe(true)
+    expect(isRepeat({ ...context, recent: [mix('p', 'c', 'a')] })).toBe(false)
+    // Each line was used, but not together
+    expect(isRepeat({ ...context, recent: [mix('o', 'c', 'x'), mix('x', 'c', 'a')] })).toBe(false)
+    // An opener that is off is not in the message, whatever is picked for it
+    expect(isRepeat({ ...context, openerOn: false, recent: [mix('p', 'c', 'a')] })).toBe(true)
+    expect(isRepeat({ ...context, recent: [mix(null, 'c', 'a')] })).toBe(false)
+  })
+
+  it('changes lines that were just picked only when they are close to a recent message', () => {
+    const pools = manualPools({ opener: lines('o', 'p') })
+    const context = shuffleContext(pools, {}, 'dm')
+    expect(moveAwayFromRecent(['opener'], { ...context, recent: [mix('p', 'c', 'x')] })).toBe(context.selection)
+    expect(moveAwayFromRecent(['opener'], { ...context, recent: [mix('o', 'c', 'x')] }).picks.opener).toBe('p')
+  })
+
+  it('works with more mixes than it looks through one by one', () => {
+    const many = (prefix: string) => lines(...Array.from({ length: 20 }, (_, index) => `${prefix}${index}`))
+    const pools = manualPools({ opener: many('o'), context: many('c'), ask: many('a') })
+    const recent = Array.from({ length: 10 }, (_, index) => mix(`o${index}`, `c${index}`, `a${index}`))
+    const context = { ...shuffleContext(pools, { opener: 'o0', context: 'c0', ask: 'a0' }, 'dm'), recent }
+    for (let index = 0; index < 20; index += 1) {
+      const { selection } = shuffle(unlockedParts(context.selection, DM), context)
+      expect(isRepeat({ ...context, selection })).toBe(false)
+    }
   })
 })
 

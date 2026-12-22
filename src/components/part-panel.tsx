@@ -97,8 +97,10 @@ function CopyEditor({
     // Enter submits too
     if (unchanged) return
     const problem = copying.problemWith(draft)
-    if (problem) setError(problem)
-    else onSaved(copying.save(original, draft))
+    if (problem) {
+      setError(problem)
+      field.current?.focus()
+    } else onSaved(copying.save(original, draft))
   }
 
   return (
