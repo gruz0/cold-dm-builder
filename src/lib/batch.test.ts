@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { type Fields, PURPOSES, type PurposeId } from '../content'
-import { type BatchRow, countDifferent, makeBatch, parseNames, refreshBatch, rowMessage, shuffleRow } from './batch'
+import {
+  type BatchRow,
+  countDifferent,
+  makeBatch,
+  parseNames,
+  refreshBatch,
+  repeatsRecent,
+  rowMessage,
+  shuffleRow,
+} from './batch'
 import {
   buildPools,
   countCharacters,
   EMPTY_SELECTION,
   type Locks,
   limitFor,
+  MIX_PARTS,
+  type Mix,
   type Part,
   type Random,
   REQUEST_LIMIT,
@@ -274,6 +285,102 @@ describe('shuffleRow', () => {
     const rows = make(['Sarah'], context)
     expect(shuffleRow(rows, rows[0].id, context)).toBeNull()
     expect(shuffleRow(rows, 'gone', context)).toBeNull()
+  })
+})
+
+describe('staying away from recent messages', () => {
+  const linesInCommon = (row: BatchRow, recent: Mix[]) =>
+    Math.max(...recent.map((mix) => MIX_PARTS.filter((part) => mix[part] === row.picks[part]).length))
+  // A list of ten that was copied before
+  const copiedBefore = (context: ShuffleContext, seed: number) =>
+    make(people(10), context, [], seeded(seed)).map((row) => row.picks)
+
+  it('never makes a recent message again while there is another mix, for any purpose', () => {
+    for (const purpose of PURPOSES) {
+      const relationship = purpose.relationship ?? 'new'
+      for (const format of purpose.format ? [purpose.format] : (['dm', 'request'] as const)) {
+        const plain = contextFor(purpose.id, { relationship, format })
+        for (let seed = 1; seed <= 5; seed += 1) {
+          const recent = copiedBefore(plain, seed)
+          const context = { ...plain, recent }
+          const rows = make(people(10), context, [], seeded(seed + 100))
+          expect(rows.filter((row) => linesInCommon(row, recent) === 3)).toEqual([])
+          expect(countDifferent(rows, context.pools)).toBe(10)
+        }
+      }
+    }
+  })
+
+  it('has one line at most in common with them when enough such mixes are left', () => {
+    const plain = contextFor('role')
+    const recent = copiedBefore(plain, 1)
+    const rows = make(people(10), { ...plain, recent }, [], seeded(2))
+    for (const row of rows) expect(linesInCommon(row, recent)).toBeLessThanOrEqual(1)
+  })
+
+  it('repeats a recent message before giving two people on the list the same one', () => {
+    const plain = contextFor('hiring', {}, { opener: true, context: true })
+    const asks = plain.pools.ask.candidates
+    const recent = [plain.selection.picks]
+    const context = { ...plain, recent }
+    const rows = make(people(asks.length), context)
+    expect(countDifferent(rows, context.pools)).toBe(asks.length)
+    expect(rows.filter((row) => repeatsRecent(row, context))).toHaveLength(1)
+    // With one person less there is no need to
+    const fewer = make(people(asks.length - 1), context)
+    expect(fewer.filter((row) => repeatsRecent(row, context))).toEqual([])
+  })
+
+  it('compares the finished text, so an own line that reads like a copied one counts as it', () => {
+    const plain = contextFor('hiring', {}, { opener: true, ask: true })
+    const text = plain.pools.context.candidates[0].text
+    const context = contextFor(
+      'hiring',
+      { ownLines: [{ id: 'copy', purposeId: 'hiring', part: 'context', relationship: 'both', text }] },
+      { opener: true, ask: true },
+    )
+    const { picks } = context.selection
+    const recent = [{ ...picks, context: context.pools.context.candidates[0].key }]
+    const row: BatchRow = { id: 'r', name: 'Sarah', picks: { ...picks, context: 'own:copy' }, copiedText: null }
+    expect(repeatsRecent(row, { ...context, recent })).toBe(true)
+    const others = context.pools.context.candidates.length - 2
+    for (const made of make(people(others), { ...context, recent })) {
+      expect(repeatsRecent(made, { ...context, recent })).toBe(false)
+    }
+  })
+
+  it('says so when a message is one of them, but not for the person it was copied for', () => {
+    const plain = contextFor('hiring', {}, { opener: true, context: true, ask: true })
+    const [row] = make(['Sarah'], plain)
+    expect(repeatsRecent(row, plain)).toBe(false)
+    const context = { ...plain, recent: [row.picks] }
+    expect(repeatsRecent(row, context)).toBe(true)
+    expect(repeatsRecent({ ...row, copiedText: 'sent' }, context)).toBe(false)
+    expect(repeatsRecent(row, { ...plain, recent: [{ ...row.picks, ask: null }] })).toBe(false)
+  })
+
+  it('leaves the messages on the list alone when one is copied', () => {
+    const context = contextFor('role')
+    const rows = make(people(5), context)
+    expect(refreshBatch(rows, { ...context, recent: rows.map((row) => row.picks) })).toEqual(rows)
+  })
+
+  it('shuffles one person without going round a few messages, and never to a recent one', () => {
+    for (const purposeId of ['hiring', 'services'] as const) {
+      const plain = contextFor(purposeId)
+      const recent = copiedBefore(plain, 4)
+      const context = { ...plain, recent }
+      const random = seeded(5)
+      let rows = make(people(10), context, [], random)
+      const seen = new Set<string>()
+      for (let round = 0; round < 40; round += 1) {
+        rows = shuffleRow(rows, rows[0].id, context, random) ?? rows
+        expect(linesInCommon(rows[0], recent)).toBeLessThan(3)
+        expect(countDifferent(rows, context.pools)).toBe(10)
+        seen.add(JSON.stringify(MIX_PARTS.map((part) => rows[0].picks[part])))
+      }
+      expect(seen.size).toBeGreaterThanOrEqual(6)
+    }
   })
 })
 

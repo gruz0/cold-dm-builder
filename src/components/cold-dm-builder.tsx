@@ -18,6 +18,7 @@ import {
   makeBatch,
   parseNames,
   refreshBatch,
+  repeatsRecent,
   rowMessage,
   shuffleRow,
 } from '../lib/batch'
@@ -1002,6 +1003,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           names={state.names}
           rows={state.batch}
           messageOf={(row) => rowMessage(row, context)}
+          isRepeat={(row) => repeatsRecent(row, context)}
           different={countDifferent(state.batch, pools)}
           limit={limit}
           missing={
