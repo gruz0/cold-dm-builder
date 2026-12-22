@@ -21,7 +21,7 @@ bun run dev
 | `src/content.ts` | The purposes and every line the builder picks from |
 | `src/pages.ts` | The page of each purpose, and the one for connection requests: its address, title, description, heading, example messages and list of lines |
 | `src/static-page.tsx`, `src/build-pages.tsx`, `src/lib/page-html.ts` | The HTML of those pages and the sitemap. They run in Node, from the Vite plugin in `scripts/purpose-pages.ts` |
-| `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
+| `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting, and shuffling away from the messages copied lately |
 | `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines, and what "Use this one" does with them |
 | `src/lib/batch.ts` | A message for each of several people: reading the list of names, and giving everyone a different mix of lines that fits |
 | `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines, own lines, hidden lines and copied messages in `localStorage`, guarded for blocked storage |
@@ -32,7 +32,7 @@ bun run dev
 | `src/lib/history.ts` | The Back button: earlier messages, and which of them can still be used |
 | `src/lib/next-person.ts` | The Next person button: other lines, with room left for another name, and which unsaved details stay |
 | `src/lib/link.ts` | Links that fill in the builder: read one, clear it from the address bar, and make one to share |
-| `src/lib/sent.ts` | The copied messages: what is kept of each, which got a reply, and how often a line was copied and answered |
+| `src/lib/sent.ts` | The copied messages: what is kept of each, which got a reply, how often a line was copied and answered, and which ones a new message should not be like |
 | `src/lib/share.ts` | When to ask, once, to pass the app on: after a copied message, once the person has left and come back |
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/scroll.ts` | How far to scroll to the message after the last first-visit question |

@@ -1,5 +1,15 @@
 import type { Format, PurposeId, Relationship } from '../content'
-import { isSameLine, type Message, type OwnLine, type Part, type Picks, type PsLine } from './builder'
+import {
+  isSameLine,
+  type Message,
+  MIX_PARTS,
+  type Mix,
+  type OwnLine,
+  type Part,
+  type Picks,
+  type Pools,
+  type PsLine,
+} from './builder'
 
 // The messages someone copied, and which of them got a reply. The app cannot know whether a copied message was sent, so
 // the page says "copied". Lines are kept as they are written, placeholders and all: who the message was for and what
@@ -62,6 +72,27 @@ export function recordSent(list: SentMessage[], message: SentMessage): SentMessa
 
 export function setReplied(list: SentMessage[], id: string, replied: boolean): SentMessage[] {
   return list.map((message) => (message.id === id ? { ...message, replied } : message))
+}
+
+// How many copied messages a new one should not be like
+const RECENT = 10
+
+// The latest messages copied for a purpose, as the lines that can be picked now. A line that cannot be is null.
+// Which of them got a reply makes no difference.
+export function recentMixes(list: SentMessage[], purposeId: PurposeId, pools: Pools, userLines: UserLines): Mix[] {
+  return list
+    .filter((message) => message.purposeId === purposeId)
+    .slice(-RECENT)
+    .map(({ lines }) => {
+      const mix: Mix = { opener: null, context: null, ask: null }
+      for (const part of MIX_PARTS) {
+        const copied = lines[part]
+        if (copied === undefined) continue
+        const same = ({ key }: { key: string }) => isSameLine(writtenLine(part, key, userLines) ?? '', copied)
+        mix[part] = pools[part].candidates.find(same)?.key ?? null
+      }
+      return mix
+    })
 }
 
 export interface LineUse {
