@@ -130,6 +130,15 @@ describe('createSnapshot', () => {
     // The built-in ones and the one own line that is in play
     expect(diagnostics.linesToPickFrom.opener).toBe(purpose.openers.known.length + 1)
   })
+
+  it('says why a sign-off is or is not in play', () => {
+    const signoffs = ['Warmly,', 'Best,', ' '].map((text, index) => ({ id: `s${index}`, text }))
+    expect(JSON.parse(snapshotOf([], signoffs).text).diagnostics.signoffLines).toEqual([
+      { id: 's0', used: true, reason: null },
+      { id: 's1', used: false, reason: 'it is the same as a built-in line' },
+      { id: 's2', used: false, reason: 'it is empty' },
+    ])
+  })
 })
 
 describe('parseSnapshot', () => {
@@ -311,6 +320,37 @@ describe('what a load reports', () => {
       { what: 'P.S. line 2 ("Two.")', why: 'the id "p" is already used by an earlier line', skipped: true },
       { what: 'P.S. line 3 ("No id.")', why: 'it needs an id, as text', skipped: true },
     ])
+  })
+
+  it('names lines that repeat another one, and keeps them', () => {
+    const extra = {
+      hiddenLines: ['Cheers,'],
+      ownLines: [
+        good,
+        // Another purpose than the one in the profile
+        { ...good, id: 'b', purposeId: 'hiring', relationship: 'known', text: 'Long time no talk.' },
+        { ...good, id: 'c' },
+      ],
+      signoffLines: [{ id: 's', text: 'Cheers,' }],
+    }
+    expect(issuesOf(extra)).toEqual([
+      {
+        what: 'Own line 2 ("Long time no talk.")',
+        why: 'it is the same as a built-in line, so it is not used',
+        skipped: false,
+      },
+      {
+        what: 'Own line 3 ("we met at the conference.")',
+        why: 'it is the same as another own line, so it is not used',
+        skipped: false,
+      },
+      {
+        what: 'Sign-off line 1 ("Cheers,")',
+        why: 'it is the same as a built-in line that is hidden, so it is not used',
+        skipped: false,
+      },
+    ])
+    expect(parseSnapshot(wrap(extra))).toMatchObject({ ownLines: [{}, {}, {}], signoffLines: [{}] })
   })
 
   it('says when a whole list is not a list', () => {

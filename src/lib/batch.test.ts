@@ -147,16 +147,18 @@ describe('makeBatch', () => {
     expect(countDifferent(make(people(3), context), context.pools)).toBe(1)
   })
 
-  it('does not count an own line that repeats a built-in one as another message', () => {
-    const plain = contextFor('hiring', {}, { opener: true, context: true })
-    const text = plain.pools.ask.candidates[0].text
+  it('does not count an own line that reads like a built-in one as another message', () => {
+    const plain = contextFor('hiring', {}, { opener: true, ask: true })
+    // Typed with the details in it, so it is another line until they are filled in
+    const text = plain.pools.context.candidates[0].text
     const context = contextFor(
       'hiring',
-      { ownLines: [{ id: 'copy', purposeId: 'hiring', part: 'ask', relationship: 'both', text }] },
-      { opener: true, context: true },
+      { ownLines: [{ id: 'copy', purposeId: 'hiring', part: 'context', relationship: 'both', text }] },
+      { opener: true, ask: true },
     )
-    const rows = make(people(context.pools.ask.candidates.length), context)
-    expect(countDifferent(rows, context.pools)).toBe(plain.pools.ask.candidates.length)
+    const { candidates } = context.pools.context
+    expect(candidates).toHaveLength(plain.pools.context.candidates.length + 1)
+    expect(countDifferent(make(people(candidates.length), context), context.pools)).toBe(candidates.length - 1)
   })
 
   it('keeps a message that was already copied, and avoids its lines for the others', () => {

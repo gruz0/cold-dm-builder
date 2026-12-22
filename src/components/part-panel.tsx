@@ -462,6 +462,7 @@ export function PartPanel({
   copying,
   hiding,
   onAdd,
+  repeatOf,
   onEdit,
   onToggleDmOnly,
   onRemove,
@@ -499,6 +500,7 @@ export function PartPanel({
           relationship={relationship}
           lines={ownLines.filter((line) => line.purposeId === purpose.id && line.part === part)}
           onAdd={onAdd}
+          repeatOf={repeatOf}
           onEdit={onEdit}
           onToggleDmOnly={onToggleDmOnly}
           onRemove={onRemove}

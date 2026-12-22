@@ -34,6 +34,8 @@ import {
   isBreakable,
   messageFor,
   messageLength,
+  newLineProblem,
+  newSignoffProblem,
   type OwnLine,
   type OwnLinePart,
   PART_LABELS,
@@ -41,10 +43,12 @@ import {
   type Pools,
   type PsLine,
   reconcile,
+  repeatOf,
   type Selection,
   type Settings,
   type ShuffleContext,
   shuffle,
+  signoffRepeatOf,
   textFor,
   toggleArticle,
   unlockedParts,
@@ -673,22 +677,20 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   ) as Record<Part, number>
 
   const ownHandlers: OwnLinesHandlers = {
-    onAdd: (part, relationship, text, dmOnly) =>
-      setState(
-        change(state, {
-          ownLines: [
-            ...ownLines,
-            {
-              id: newId('own'),
-              purposeId: purpose.id,
-              part,
-              relationship,
-              text: text.trim(),
-              ...(dmOnly ? { dmOnly: true } : {}),
-            },
-          ],
-        }),
-      ),
+    onAdd: (part, relationship, text, dmOnly) => {
+      const line: OwnLine = {
+        id: newId('own'),
+        purposeId: purpose.id,
+        part,
+        relationship,
+        text: text.trim(),
+        ...(dmOnly ? { dmOnly: true } : {}),
+      }
+      const problem = newLineProblem(line, settings)
+      if (!problem) setState(change(state, { ownLines: [...ownLines, line] }))
+      return problem
+    },
+    repeatOf: (line) => repeatOf(line, settings),
     onEdit: (id, text) =>
       setState(change(state, { ownLines: ownLines.map((line) => (line.id === id ? { ...line, text } : line)) })),
     onToggleDmOnly: (id, dmOnly) =>
@@ -850,7 +852,12 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   lengthIf={lengthIf}
                   onPick={(key) => pickLine(part, key)}
                   hiding={isPs ? undefined : hidingFor(part)}
-                  onAdd={(text) => setLines([...lines, { id: newId(isPs ? 'ps' : 'so'), text: text.trim() }])}
+                  onAdd={(text) => {
+                    const problem = isPs ? null : newSignoffProblem(text, lines, hiddenLines)
+                    if (!problem) setLines([...lines, { id: newId(isPs ? 'ps' : 'so'), text: text.trim() }])
+                    return problem
+                  }}
+                  repeatOf={(line) => (isPs ? null : signoffRepeatOf(line, lines, hiddenLines))}
                   onEdit={(id, text) => setLines(lines.map((line) => (line.id === id ? { ...line, text } : line)))}
                   onRemove={(id) => setLines(lines.filter((line) => line.id !== id))}
                   onRestore={(line, beforeId) => setLines(restoreLine(lines, line, beforeId))}

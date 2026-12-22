@@ -43,7 +43,7 @@ export function rowMessage(row: BatchRow, context: ShuffleContext): Message {
 const MIX: Part[] = ['opener', 'context', 'ask']
 const CLOSING: Part[] = ['signoff', 'ps']
 
-// By text and not by key, so an own line that repeats a built-in one does not count as another message
+// By text and not by key, so an own line that reads like another once the details are in does not count as one more
 function mixOf(picks: Picks, pools: Pools): string {
   return JSON.stringify(MIX.map((part) => textFor(part, pools, picks)))
 }

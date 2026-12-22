@@ -17,17 +17,22 @@ import {
   isBreakable,
   isSameLine,
   messageLength,
+  newLineProblem,
+  newSignoffProblem,
   type OwnLine,
   ownLineProblem,
   type Picks,
   type Pools,
   type Random,
   reconcile,
+  repeatOf,
   resolveArticle,
   type Selection,
   type Settings,
   type ShuffleContext,
   shuffle,
+  signoffRepeatOf,
+  textFor,
   toggleArticle,
   unlockedParts,
 } from './builder'
@@ -299,13 +304,6 @@ describe('your own lines', () => {
     expect(empty.candidates).toEqual([])
   })
 
-  it('keep their own key, even when the text matches a built-in line', () => {
-    const pools = buildPools(settings({ ownLines: [own({ text: "we've never spoken, so I'll keep it short." })] }))
-    const keys = pools.opener.candidates.map((candidate) => candidate.key)
-    expect(new Set(keys).size).toBe(keys.length)
-    expect(keys).toContain('own:one')
-  })
-
   it('are skipped, and not asked about, while they use a placeholder that cannot be filled', () => {
     const broken = own({ part: 'context', relationship: 'both', text: 'I run {company}.' })
     const pools = buildPools(settings({ fields: { ...FILLED, role: '' }, ownLines: [broken] }))
@@ -359,6 +357,124 @@ describe('your own lines', () => {
     const deleted = reconcile(picked, buildPools(settings()), cycle(0))
     expect(deleted.picks.opener).not.toBe('own:one')
     expect(deleted.locks.opener).toBe(false)
+  })
+})
+
+describe('own lines that repeat another line', () => {
+  const WHILE = "it's been a while."
+  const CURLY = ' It’s been a  while. '
+  // For "talked before" only
+  const BACK = "I'm back on the market and looking for {a:role} role."
+  const line = (overrides: Partial<OwnLine> = {}): OwnLine => ({
+    id: 'a',
+    purposeId: 'role',
+    part: 'opener',
+    relationship: 'known',
+    text: CURLY,
+    ...overrides,
+  })
+  const known = (config: Partial<Settings> = {}) => settings({ relationship: 'known', ...config })
+  const keys = (config: Settings, part: 'opener' | 'context' = 'opener') =>
+    buildPools(config)[part].candidates.map((candidate) => candidate.key)
+
+  it('are left out, so a line is picked no more often than the others', () => {
+    expect(keys(known({ ownLines: [line()] }))).toEqual(keys(known()))
+    expect(repeatOf(line(), known())).toBe('built-in')
+    expect(explainOwnLines(known({ ownLines: [line()] }))[0]).toMatchObject({
+      used: false,
+      reason: 'it is the same as a built-in line',
+    })
+  })
+
+  it('never make a shuffle show the same line again', () => {
+    const pools = buildPools(known({ ownLines: [line()] }))
+    const context: ShuffleContext = {
+      selection: { ...EMPTY_SELECTION, picks: { ...EMPTY_SELECTION.picks, opener: WHILE } },
+      pools,
+      format: 'dm',
+      name: '',
+      signature: '',
+      openerOn: true,
+      signoffOn: false,
+      psOn: false,
+    }
+    for (let step = 0; step < 20; step += 1) {
+      const { picks } = shuffle(['opener'], context, () => step / 20).selection
+      expect(isSameLine(textFor('opener', pools, picks) ?? '', WHILE)).toBe(false)
+    }
+  })
+
+  it('are said to be hidden when the built-in line is', () => {
+    const config = known({ ownLines: [line()], hiddenLines: [WHILE] })
+    expect(repeatOf(line(), config)).toBe('hidden')
+    expect(explainOwnLines(config)[0].reason).toBe('it is the same as a built-in line that is hidden')
+  })
+
+  it('are not repeats where the other line is not used', () => {
+    expect(repeatOf(line({ relationship: 'new' }), settings())).toBeNull()
+    expect(repeatOf(line({ part: 'ask' }), settings())).toBeNull()
+    expect(repeatOf(line({ purposeId: 'followup' }), settings({ purposeId: 'followup' }))).toBeNull()
+  })
+
+  it('for both relationships are left out only where they repeat', () => {
+    const both = line({ part: 'context', relationship: 'both', text: BACK })
+    expect(repeatOf(both, settings())).toBeNull()
+    expect(keys(settings({ ownLines: [both] }), 'context')).toContain('own:a')
+    expect(keys(known({ ownLines: [both] }), 'context')).not.toContain('own:a')
+    expect(repeatOf({ ...both, relationship: 'known' }, settings())).toBe('built-in')
+  })
+
+  it('of each other are used once, the first one', () => {
+    const mine = line({ text: 'we met in Dubai.' })
+    const again = { ...mine, id: 'b', text: 'We met in Dubai.' }
+    const config = known({ ownLines: [mine, again] })
+    expect(keys(config).filter((key) => key.startsWith('own:'))).toEqual(['own:a'])
+    expect(repeatOf(mine, config)).toBeNull()
+    expect(repeatOf(again, config)).toBe('own')
+  })
+
+  it('of each other keep the one that fits a connection request too', () => {
+    const dmOnly = line({ text: 'we met in Dubai.', dmOnly: true })
+    const anywhere = line({ id: 'b', text: 'we met in Dubai.' })
+    for (const format of ['dm', 'request'] as const) {
+      const config = known({ format, ownLines: [dmOnly, anywhere] })
+      expect(keys(config).filter((key) => key.startsWith('own:'))).toEqual(['own:b'])
+    }
+  })
+
+  it('are not left out for one that does not work', () => {
+    const broken = line({ part: 'context', relationship: 'both', text: 'I want to be {A:role} again.' })
+    const works = { ...broken, id: 'b', text: 'I want to be {a:role} again.' }
+    const empty = [line({ text: '' }), line({ id: 'c', text: ' ' })]
+    const config = settings({ ownLines: [broken, works, ...empty] })
+    expect(keys(config, 'context')).toContain('own:b')
+    expect(empty.map((own) => repeatOf(own, config))).toEqual([null, null])
+  })
+
+  it('cannot be added', () => {
+    const { id: _, ...draft } = line()
+    expect(newLineProblem(draft, known())).toContain('already have')
+    expect(newLineProblem(draft, known({ hiddenLines: [WHILE] }))).toContain('You hid this line')
+    expect(newLineProblem({ ...draft, text: 'we met in Dubai.' }, known())).toBeNull()
+    expect(newLineProblem({ ...draft, text: 'we met at {company}.' }, known())).toContain('{company}')
+    // The people it is chosen for count, not the ones selected now
+    expect(newLineProblem(draft, settings())).toContain('already have')
+    expect(newLineProblem({ ...draft, relationship: 'new' }, known())).toBeNull()
+  })
+
+  it('include sign-offs', () => {
+    const lines = [
+      { id: 'a', text: 'best,' },
+      { id: 'b', text: 'Warmly,' },
+      { id: 'c', text: 'warmly,' },
+      { id: 'd', text: 'Cheers,' },
+    ]
+    const config = settings({ signoffOn: true, signoffLines: lines, hiddenLines: ['Cheers,'] })
+    const own = buildPools(config).signoff.candidates.filter((candidate) => candidate.key.startsWith('own:'))
+    expect(own).toEqual([{ key: 'own:b', text: 'Warmly,' }])
+    expect(lines.map((item) => signoffRepeatOf(item, lines, ['Cheers,']))).toEqual(['built-in', null, 'own', 'hidden'])
+    expect(newSignoffProblem('Best,', [], [])).toContain('already have')
+    expect(newSignoffProblem('Yours,', lines, [])).toBeNull()
   })
 })
 
@@ -508,10 +624,11 @@ describe('hidden lines', () => {
     )
   })
 
-  it('never hide a line the user wrote, even with the same text', () => {
+  it('do not come back through a line of their own that says the same', () => {
     const own: OwnLine = { id: 'a', purposeId: 'role', part: 'opener', relationship: 'known', text: WHILE }
     const { opener } = pools({ relationship: 'known', hiddenLines: [WHILE], ownLines: [own] })
-    expect(opener.candidates.map((line) => line.key)).toContain('own:a')
+    expect(opener.candidates.map((line) => line.text)).not.toContain(WHILE)
+    expect(opener.hidden).toHaveLength(1)
   })
 
   it('are pointed to when a copy says the same', () => {
