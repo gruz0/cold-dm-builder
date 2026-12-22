@@ -98,12 +98,21 @@ function hasUnknownPlaceholder(text: string): boolean {
   return placeholdersIn(text).some((name) => !fieldFor(name))
 }
 
-// As it reads inside a line. Lines put their own "I" before the service and "about" before the reason and the topic, so
-// one typed with it would say it twice. Those two can also be followed by a comma, so they lose their own full stop.
+// Lines put their own word before these, so one typed with it would say it twice. They can also be followed by a comma or
+// a question mark, so they lose their own full stop.
+const LEADING_WORD: Partial<Record<FieldId, RegExp>> = {
+  reason: /^about\s+/i,
+  topic: /^about\s+/i,
+  highlight: /^about\s+/i,
+  project: /^on\s+/i,
+}
+
+// As it reads inside a line. The service comes after "I", which is also in the line.
 function fieldValue(field: FieldId, fields: Fields): string {
   const value = fields[field].trim()
   if (field === 'service') return value.replace(/^I\s+/i, '')
-  if (field === 'reason' || field === 'topic') return value.replace(/^about\s+/i, '').replace(/[.!?]+$/, '')
+  const leading = LEADING_WORD[field]
+  if (leading) return value.replace(leading, '').replace(/[.!?]+$/, '')
   return value
 }
 

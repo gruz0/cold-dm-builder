@@ -633,8 +633,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     copiedTimer.current = setTimeout(() => setCopied(false), 2000)
   }
 
-  // The same purpose, details and locks, for someone else. What you talked about goes, and a line that needs it goes too,
-  // even when it was locked.
+  // The same purpose, details and locks, for someone else. What you talked about or worked on goes, and a line that needs it
+  // goes too, even when it was locked.
   function startNextPerson() {
     if (!canMoveOn) {
       setState({ ...state, notice: copyBlocked ?? 'Copy this message first.', status: '' })

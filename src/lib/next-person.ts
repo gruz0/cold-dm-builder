@@ -8,9 +8,9 @@ interface NextPerson {
 }
 
 // What stays of the unsaved details. People ask several contacts for the same intro, but every call is about something
-// else, and the last one's topic must not end up in a message to someone who was not there.
+// else, and what one person worked on with you must not end up in a message to someone who was not there.
 export function detailsForNextPerson(fields: MessageFields): MessageFields {
-  return { ...fields, topic: '' }
+  return { ...fields, topic: '', project: '', highlight: '' }
 }
 
 // Other lines for the next person, after copying a message for this one. The context still has this person's name: the

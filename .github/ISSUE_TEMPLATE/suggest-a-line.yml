@@ -42,6 +42,7 @@ body:
         - Just connected
         - Asking for an intro
         - Thanks after a call
+        - Asking for a recommendation
     validations:
       required: true
   - type: dropdown

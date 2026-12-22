@@ -56,7 +56,7 @@ describe('createSnapshot', () => {
       relationship: 'new',
       requestFrom: 'unsure',
       format: 'dm',
-      fields: { ...profile.fields, target: 'Maria at Acme', reason: 'their billing', topic: '' },
+      fields: { ...profile.fields, ...EMPTY_MESSAGE_FIELDS, target: 'Maria at Acme', reason: 'their billing' },
       articleOverride: null,
       psOn: false,
       psLines: [],
@@ -121,6 +121,40 @@ describe('createSnapshot', () => {
     })
     expect(text).not.toContain('merger')
     expect(JSON.parse(text).diagnostics.messageWithoutName).toContain('We talked about {topic}.')
+  })
+
+  it('shows that what you worked on is filled in, but not what it says', () => {
+    const recommend = PURPOSES.find((candidate) => candidate.id === 'recommend') as (typeof PURPOSES)[number]
+    const profile = { ...DEFAULT_PROFILE, purposeId: recommend.id }
+    const settings: Settings = {
+      purpose: recommend,
+      relationship: 'known',
+      requestFrom: 'unsure',
+      format: 'dm',
+      fields: { ...profile.fields, ...EMPTY_MESSAGE_FIELDS, project: 'the merger', highlight: 'the layoffs' },
+      articleOverride: null,
+      psOn: false,
+      psLines: [],
+      openerOn: true,
+      signoffOn: false,
+      signoffLines: [],
+      ownLines: [],
+      hiddenLines: [],
+    }
+    const picks = { ...EMPTY_SELECTION.picks, context: recommend.context[0].text, ask: recommend.ask[1].text }
+    const text = createSnapshot({
+      profile,
+      psLines: [],
+      signoffLines: [],
+      ownLines: [],
+      hiddenLines: [],
+      selection: reconcile({ ...EMPTY_SELECTION, picks }, buildPools(settings), () => 0),
+      settings,
+    })
+    expect(text).not.toMatch(/merger|layoffs/)
+    const { messageWithoutName } = JSON.parse(text).diagnostics
+    expect(messageWithoutName).toContain('working with you on {project}.')
+    expect(messageWithoutName).toContain('a line about {highlight}?')
   })
 
   it('says why each own line is or is not in play', () => {
@@ -262,7 +296,7 @@ describe('what a load reports', () => {
     expect(issuesOf({ profile: { purposeId: 'selling', relationship: 'known', format: 7 } })).toEqual([
       {
         what: 'profile.purposeId',
-        why: '"selling" must be "role", "hiring", "reconnect", "services", "followup", "connected", "intro" or "thanks", so "role" was used',
+        why: '"selling" must be "role", "hiring", "reconnect", "services", "followup", "connected", "intro", "thanks" or "recommend", so "role" was used',
         skipped: false,
       },
       { what: 'profile.format', why: '7 must be "dm" or "request", so "dm" was used', skipped: false },
@@ -312,7 +346,7 @@ describe('what a load reports', () => {
       'Own line 5',
     ])
     expect(issues[0].why).toBe(
-      'purposeId "selling" must be "role", "hiring", "reconnect", "services", "followup", "connected", "intro" or "thanks"; part "ps" must be "opener", "context" or "ask"; relationship "sometimes" must be "new", "known" or "both"',
+      'purposeId "selling" must be "role", "hiring", "reconnect", "services", "followup", "connected", "intro", "thanks" or "recommend"; part "ps" must be "opener", "context" or "ask"; relationship "sometimes" must be "new", "known" or "both"',
     )
     expect(issues[1].why).toBe('the id "a" is already used by an earlier line')
     expect(issues[2].why).toBe('it is not an object')

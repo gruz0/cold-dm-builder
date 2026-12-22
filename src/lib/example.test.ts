@@ -73,6 +73,8 @@ describe('using an example', () => {
     target: 'someone at Initech',
     reason: 'their hiring',
     topic: 'their hiring plans',
+    project: 'the old website',
+    highlight: 'the launch',
   }
 
   function poolsWith(profile: Profile, fields: Fields) {

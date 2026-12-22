@@ -6,17 +6,27 @@ export type Format = 'dm' | 'request'
 // Who asked to connect, for a purpose about someone who is newly connected
 export type RequestSender = 'them' | 'me'
 export type RequestFrom = RequestSender | 'unsure'
-export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services' | 'followup' | 'connected' | 'intro' | 'thanks'
+export type PurposeId =
+  | 'role'
+  | 'hiring'
+  | 'reconnect'
+  | 'services'
+  | 'followup'
+  | 'connected'
+  | 'intro'
+  | 'thanks'
+  | 'recommend'
 // Kept in the browser between visits
 type SavedFieldId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
 // Typed for each message and never saved, because they can name someone else or say what was talked about
-export type MessageFieldId = 'target' | 'reason' | 'topic'
+// or worked on
+export type MessageFieldId = 'target' | 'reason' | 'topic' | 'project' | 'highlight'
 export type FieldId = SavedFieldId | MessageFieldId
 export type SavedFields = Record<SavedFieldId, string>
 export type MessageFields = Record<MessageFieldId, string>
 export type Fields = SavedFields & MessageFields
 
-export const EMPTY_MESSAGE_FIELDS: MessageFields = { target: '', reason: '', topic: '' }
+export const EMPTY_MESSAGE_FIELDS: MessageFields = { target: '', reason: '', topic: '', project: '', highlight: '' }
 
 export function isMessageField(field: FieldId): field is MessageFieldId {
   return Object.hasOwn(EMPTY_MESSAGE_FIELDS, field)
@@ -67,6 +77,8 @@ export const PLACEHOLDER_FIELDS: Record<string, FieldId> = {
   target: 'target',
   reason: 'reason',
   topic: 'topic',
+  project: 'project',
+  highlight: 'highlight',
 }
 
 export const RELATIONSHIPS: { value: Relationship; label: string; description: string }[] = [
@@ -117,6 +129,8 @@ export const FIELD_NOTE_NAMES: Record<FieldId, string> = {
   target: 'who you want to meet',
   reason: 'what you want to talk about',
   topic: 'what you talked about',
+  project: 'what you worked on together',
+  highlight: 'what they could mention',
   signature: 'your name for the sign-off',
 }
 
@@ -496,6 +510,59 @@ export const PURPOSES: Purpose[] = [
       t('What would be a good next step from here?'),
       t("I'd be glad to pick this up again whenever it suits you."),
       t('No need to reply, I just wanted to say thanks.'),
+    ],
+  },
+  {
+    id: 'recommend',
+    label: 'Asking for a recommendation',
+    description: 'For asking someone you have worked with to recommend you on LinkedIn.',
+    fields: [
+      {
+        id: 'project',
+        label: 'What you worked on together (optional)',
+        placeholder: 'the billing redesign',
+        hint: 'Finishes the sentence “I really enjoyed working with you on …”. Never saved.',
+      },
+      {
+        id: 'highlight',
+        label: 'What they could mention (optional)',
+        placeholder: 'how we handled the launch',
+        hint: 'Finishes the sentence “Maybe with a line about …”. Never saved.',
+      },
+      signature,
+    ],
+    // Only someone who has worked with you can recommend you
+    relationship: 'known',
+    // You know each other, so there is no request to send
+    format: 'dm',
+    // The app does not know how long ago you worked together, or who was whose manager or client, so no line says
+    openers: {
+      new: [],
+      known: [
+        t('I have a small favour to ask.'),
+        t("quick favour, and it's fine to say no."),
+        t("I hope you don't mind me asking for a favour."),
+        t("there's something I'd like to ask you."),
+        t("I'm after a small favour, and you came to mind."),
+      ],
+    },
+    // Some of these have to work without {project}, because it is optional
+    context: [
+      t('I really enjoyed working with you on {project}.'),
+      t("I'm updating my profile, and our work on {project} belongs on it."),
+      t('You saw my work on {project} up close.'),
+      t("I'm updating my profile, and a few words from you would mean a lot."),
+      t("You know what I'm like to work with."),
+      t("I'd rather people heard about my work from you than from me."),
+    ],
+    // No context line asks for the recommendation, so every one of these has to
+    ask: [
+      t('Would you write me a short LinkedIn recommendation?'),
+      t('Would you write me a short LinkedIn recommendation, maybe with a line about {highlight}?'),
+      t('Could you write me a LinkedIn recommendation that mentions {highlight}?'),
+      t('If you have a few minutes, would you write me a recommendation on LinkedIn?'),
+      t('Could you write me a LinkedIn recommendation, and would it help if I sent a few points to start from?'),
+      t('Would you mind writing two or three sentences about working with me, as a LinkedIn recommendation?'),
     ],
   },
 ]

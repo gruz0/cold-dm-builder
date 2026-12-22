@@ -35,6 +35,8 @@ const FILLED: Fields = {
   target: 'someone on the payments team at Acme',
   reason: 'how they handle merchant onboarding',
   topic: 'how your team handles onboarding',
+  project: 'the billing redesign',
+  highlight: 'how we handled the launch',
 }
 
 // Repeatable, and different on every call

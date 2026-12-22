@@ -32,12 +32,16 @@ function shuffleContext({
 }
 
 describe('detailsForNextPerson', () => {
-  it('forgets what you talked about, but keeps who you want to meet and why', () => {
-    expect(detailsForNextPerson({ target: 'Maria', reason: 'billing', topic: 'the merger' })).toEqual({
-      target: 'Maria',
-      reason: 'billing',
-      topic: '',
-    })
+  it('forgets what you talked about or worked on, but keeps who you want to meet and why', () => {
+    expect(
+      detailsForNextPerson({
+        target: 'Maria',
+        reason: 'billing',
+        topic: 'the merger',
+        project: 'the redesign',
+        highlight: 'the launch',
+      }),
+    ).toEqual({ target: 'Maria', reason: 'billing', topic: '', project: '', highlight: '' })
   })
 })
 

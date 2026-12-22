@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PURPOSES } from '../content'
 import { firstStep, nextStep, previousStep, stepAfterExample, stepsFor } from './steps'
 
-const [role, hiring, reconnect, services, followup, connected, intro, thanks] = PURPOSES
+const [role, hiring, reconnect, services, followup, connected, intro, thanks, recommend] = PURPOSES
 
 describe('first-visit steps', () => {
   it('start with the purpose and leave what has to be typed for last', () => {
@@ -12,7 +12,7 @@ describe('first-visit steps', () => {
   })
 
   it('skip "have you talked before" when the purpose already says so', () => {
-    for (const purpose of [reconnect, followup, thanks]) {
+    for (const purpose of [reconnect, followup, thanks, recommend]) {
       expect(stepsFor(purpose)).toEqual(['purpose', 'recipient', 'details'])
     }
   })

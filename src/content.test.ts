@@ -26,6 +26,8 @@ const FILLED = {
   target: 'someone on the payments team at Acme',
   reason: 'how they handle merchant onboarding',
   topic: 'how your team handles onboarding',
+  project: 'the billing redesign',
+  highlight: 'how we handled the launch',
 }
 
 function allLines(): { where: string; line: Line }[] {
@@ -38,7 +40,7 @@ function allLines(): { where: string; line: Line }[] {
 }
 
 describe('the lines', () => {
-  it('has lines for all eight purposes', () => {
+  it('has lines for all nine purposes', () => {
     expect(PURPOSES.map((purpose) => purpose.id)).toEqual([
       'role',
       'hiring',
@@ -48,6 +50,7 @@ describe('the lines', () => {
       'connected',
       'intro',
       'thanks',
+      'recommend',
     ])
   })
 
@@ -78,6 +81,19 @@ describe('the lines', () => {
     for (const { where, line } of allLines().filter(({ where }) => where.startsWith('thanks '))) {
       expect(line.text, where).not.toMatch(/\b(today|yesterday|this morning|earlier|last week)\b/i)
     }
+  })
+
+  it('does not say how long ago you worked together, or who worked for whom, when asking for a recommendation', () => {
+    for (const { where, line } of allLines().filter(({ where }) => where.startsWith('recommend '))) {
+      expect(line.text, where).not.toMatch(/\b(while|ago|ages|years?|recently|last)\b/i)
+      expect(line.text, where).not.toMatch(/\b(manager|boss|report|client|colleague|team)\b/i)
+    }
+  })
+
+  it('asks for the recommendation in every ask, because no context line does', () => {
+    const recommend = PURPOSES.find(({ id }) => id === 'recommend')
+    for (const { text } of recommend?.ask ?? []) expect(text).toMatch(/recommendation.*\?$/)
+    for (const { text } of recommend?.context ?? []) expect(text).not.toMatch(/recommendation/)
   })
 
   it('says who sent the connection request only in lines that are marked, and only where it is asked', () => {

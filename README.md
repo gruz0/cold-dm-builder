@@ -18,6 +18,7 @@ It's free and there's no account. There's no AI in it, and nothing you type leav
 | There's someone you haven't talked to in years, and it feels like you need a reason | [Reconnecting](https://gruz0.github.io/cold-dm-builder/reconnecting/) |
 | You've just connected with someone, and the chat is still empty | [Just connected](https://gruz0.github.io/cold-dm-builder/just-connected/) |
 | Someone you know, or almost know, could introduce you to the right person | [Asking for an intro](https://gruz0.github.io/cold-dm-builder/asking-for-an-intro/) |
+| You want a LinkedIn recommendation, and don't want to leave them with a blank page | [Asking for a recommendation](https://gruz0.github.io/cold-dm-builder/asking-for-a-recommendation/) |
 | You're hiring, and the person you want isn't looking | [Hiring](https://gruz0.github.io/cold-dm-builder/hiring/) |
 | You freelance or consult, and have to tell people what you do | [Offering services](https://gruz0.github.io/cold-dm-builder/offering-services/) |
 | You're not connected yet, and the note has to fit in 200 characters | [Connection requests](https://gruz0.github.io/cold-dm-builder/connection-request/) |
@@ -51,7 +52,7 @@ Most "LinkedIn message generators" are AI wrappers, and their output reads like 
 
 ## How many messages it can make
 
-The built-in lines make **2,579 different direct messages**, counting every mix of opener, context and ask:
+The built-in lines make **2,759 different direct messages**, counting every mix of opener, context and ask:
 
 | Purpose | Never talked | Talked before |
 | --- | ---: | ---: |
@@ -63,6 +64,7 @@ The built-in lines make **2,579 different direct messages**, counting every mix 
 | Just connected | 279 | – |
 | Asking for an intro | 240 | 160 |
 | Thanks after a call | – | 150 |
+| Asking for a recommendation | – | 180 |
 
 "Just connected" counts the messages for both answers to who sent the connection request: 210 if they did and 144 if you did, and 75 of those are the same.
 
@@ -72,7 +74,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 
 ### Put a message together
 
-- **Eight purposes.** Each has its own lines and asks only for the details it needs. Your own details are saved, so you fill them in once.
+- **Nine purposes.** Each has its own lines and asks only for the details it needs. Your own details are saved, so you fill them in once.
 - **Openers that fit.** The app asks whether you've talked before, unless the purpose already says so, and picks openers to match. For someone who has just connected, it asks who sent the request, so you never thank them for accepting one they sent.
 - **Shuffle and lock.** Shuffle one part or the whole message, lock the parts you like, and go back up to 20 steps.
 - **Choose by hand.** "Choose" lists every line for a part. The ones you can't use right now are greyed out, with the reason.
@@ -83,7 +85,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 
 - **A live character count.** The limit is 200 characters, or 300 with LinkedIn Premium. The name, the sign-off and the P.S. count too.
 - **Only lines that fit.** Shuffling stays within the limit, and leaves out openers that assume you're already connected.
-- **Not for every purpose.** Following up, just connected and thanks after a call are direct messages only.
+- **Not for every purpose.** Following up, just connected, thanks after a call and asking for a recommendation are direct messages only.
 
 ### Make the lines yours
 
@@ -120,7 +122,7 @@ The addresses are in the table under [When you might want it](#when-you-might-wa
 
 <https://gruz0.github.io/cold-dm-builder/connection-request/> opens the builder with "Connection request" chosen. It has two example messages for each of the five purposes that can be a connection request, with their character counts, and each has "Use this one". Longer details than the example's can push a message over the limit, and then other lines take over.
 
-The first question leaves out following up, just connected and thanks after a call, because they are direct messages only. If one of them is your saved purpose, the page asks for the purpose again, and you can keep yours. Keeping it, or switching to a direct message, takes you to the home page's address.
+The first question leaves out following up, just connected, thanks after a call and asking for a recommendation, because they are direct messages only. If one of them is your saved purpose, the page asks for the purpose again, and you can keep yours. Keeping it, or switching to a direct message, takes you to the home page's address.
 
 ## Links that fill in the builder
 
@@ -130,7 +132,7 @@ https://gruz0.github.io/cold-dm-builder/hiring/#talked=no&format=request&name=Sa
 
 | Key | Values |
 | --- | --- |
-| `purpose` | `role`, `hiring`, `reconnect`, `services`, `followup`, `connected`, `intro`, `thanks`. Only needed on the home page's address, as in `/cold-dm-builder/#purpose=hiring`. On a page of its own it wins over the page |
+| `purpose` | `role`, `hiring`, `reconnect`, `services`, `followup`, `connected`, `intro`, `thanks`, `recommend`. Only needed on the home page's address, as in `/cold-dm-builder/#purpose=hiring`. On a page of its own it wins over the page |
 | `name` | The recipient's first name, up to 60 characters |
 | `talked` | `no` or `yes` |
 | `format` | `dm` or `request` (a connection request). Not needed on the page for connection requests |
@@ -149,7 +151,7 @@ Your own browser history still keeps the link as you opened it, with the name. T
 
 ## Data and privacy
 
-Everything runs in the browser. There is no backend, no account and no AI. The prompt for your own AI holds your details and lines, and goes only where you paste it. Your details, your own lines and the list of lines you hid are kept in your browser's `localStorage` on your device only, and the recipients' names, who you want to be introduced to and why, and what you talked about in a call are never saved. The list of copied messages is kept there too: the date, the purpose, talked before, the message type, which got a reply, and the lines as they are written, with `{role}` and not your role. So it has no names, unless you typed one into a line of your own. The app works with storage blocked, it just doesn't remember.
+Everything runs in the browser. There is no backend, no account and no AI. The prompt for your own AI holds your details and lines, and goes only where you paste it. Your details, your own lines and the list of lines you hid are kept in your browser's `localStorage` on your device only, and the recipients' names, who you want to be introduced to and why, what you talked about in a call, and what you worked on with someone are never saved. The list of copied messages is kept there too: the date, the purpose, talked before, the message type, which got a reply, and the lines as they are written, with `{role}` and not your role. So it has no names, unless you typed one into a line of your own. The app works with storage blocked, it just doesn't remember.
 
 The app uses cookie-free Umami analytics on its production host for page visits and four fixed actions (an example used, a message shown, a message copied, the link to the app copied from the line under the message). That link ends in `?utm_source=share`, the same for everyone, so visits from it can be counted. Nothing you type is part of them.
 

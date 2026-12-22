@@ -72,6 +72,10 @@ const UNSAVED_DETAILS: Partial<Record<PurposeId, { title: string; hint: string }
     title: 'What did you talk about?',
     hint: 'It’s for this message only. Your name is the one thing saved, in this browser.',
   },
+  recommend: {
+    title: 'What did you work on together?',
+    hint: 'This gives them something to write about. It’s for this message only. Your name is the one thing saved, in this browser.',
+  },
 }
 
 function questionFor(step: Step, purpose: Purpose): { title: string; hint?: string } {
