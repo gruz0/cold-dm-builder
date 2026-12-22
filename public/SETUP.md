@@ -54,12 +54,15 @@ Read the built-in lines before writing, and don't repeat or reword them. The app
 | `reconnect` | Restarting a conversation | Say there's no agenda, then ask how they are | none |
 | `services` | Freelancers writing to potential clients | Say what you do, then ask if it's useful to them | `{service}` |
 | `followup` | A second message after no reply | Say you're still interested, then give an easy way to say no | none |
+| `connected` | A first hello to a new connection | Say what you do, then ask about them | `{service}` |
 
 A placeholder is filled from `profile.fields`, and a line is skipped while its field is empty. No other placeholder works, `{name}` included. `{a:role}` puts "a" or "an" in front of the role.
 
 `reconnect` is always for people you've talked to: its openers are `"known"`, and it has no `"new"` ones.
 
 `followup` is for someone who hasn't replied, so its openers are `"new"`, and it has no `"known"` ones. It is a direct message only. The app doesn't know what the first message said, so ask the person before writing a line that refers to it.
+
+`connected` is for someone who has just become a connection, so its openers are `"new"`, and it has no `"known"` ones. It is a direct message only. The app doesn't know who sent the connection request, so don't write a line that says who did, unless the person tells you it's always the same way round.
 
 ## The fields
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import readme from '../README.md?raw'
 import { FORMATS, type Line, PLACEHOLDER_FIELDS, PURPOSES, RELATIONSHIPS, SIGNOFFS } from './content'
 import { buildPools, placeholdersIn, type Settings } from './lib/builder'
 
@@ -20,8 +21,15 @@ function allLines(): { where: string; line: Line }[] {
 }
 
 describe('the lines', () => {
-  it('has lines for all five purposes', () => {
-    expect(PURPOSES.map((purpose) => purpose.id)).toEqual(['role', 'hiring', 'reconnect', 'services', 'followup'])
+  it('has lines for all six purposes', () => {
+    expect(PURPOSES.map((purpose) => purpose.id)).toEqual([
+      'role',
+      'hiring',
+      'reconnect',
+      'services',
+      'followup',
+      'connected',
+    ])
   })
 
   it.each(allLines().map(({ where, line }) => [where, line.text] as const))('%s: "%s" is one sentence', (_, text) => {
@@ -120,6 +128,23 @@ describe('the lines', () => {
         }
       }
     }
+  })
+})
+
+describe('the README', () => {
+  it('has the right number of messages for each purpose, and in total', () => {
+    let total = 0
+    for (const purpose of PURPOSES) {
+      const counts = RELATIONSHIPS.map(({ value: relationship }) => {
+        if (purpose.relationship && purpose.relationship !== relationship) return '–'
+        const usable = (lines: Line[]) => lines.filter((line) => !line.only || line.only === relationship).length
+        const count = purpose.openers[relationship].length * usable(purpose.context) * usable(purpose.ask)
+        total += count
+        return count.toLocaleString('en-US')
+      })
+      expect(readme).toContain(`| ${purpose.label} | ${counts.join(' | ')} |`)
+    }
+    expect(readme).toContain(`**${total.toLocaleString('en-US')} different direct messages**`)
   })
 })
 

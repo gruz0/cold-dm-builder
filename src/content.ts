@@ -3,7 +3,7 @@
 
 export type Relationship = 'new' | 'known'
 export type Format = 'dm' | 'request'
-export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services' | 'followup'
+export type PurposeId = 'role' | 'hiring' | 'reconnect' | 'services' | 'followup' | 'connected'
 export type FieldId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
 export type Fields = Record<FieldId, string>
 
@@ -78,6 +78,13 @@ export const PS_EXAMPLES = [
   "P.S. I wrote my first line of code around 2000, and I still haven't got bored of it.",
 ]
 
+const service: FieldSpec = {
+  id: 'service',
+  label: 'What you do',
+  placeholder: 'help early-stage founders ship their first product',
+  hint: 'Finishes the sentence “I …”, so start with a verb.',
+}
+
 const signature: FieldSpec = {
   id: 'signature',
   label: 'Your name for the sign-off (optional)',
@@ -109,17 +116,13 @@ export const PURPOSES: Purpose[] = [
         t("we've never spoken, so I'll keep it short."),
         t("we're connected but haven't talked before, so hello.", { dmOnly: true }),
         t("this is a cold message, but at least it's a short one."),
-        t('no pitch deck and no booking link, just one question.'),
+        t('no pitch deck and no booking link, just a short note.'),
         t("fair warning: this is a job-search message, but I'll keep it to three sentences."),
-        t(
-          "I'm not sure I'm the right fit for what you're working on, but doors don't open by themselves, so I'm knocking.",
-        ),
-        t(
-          "doors don't open by themselves, so I'm knocking, even though I'm not sure I'm a fit for anything on your side.",
-        ),
+        t("doors don't open by themselves, so I'm knocking."),
         t("I'll skip the small talk, since we've never spoken."),
         t("quick one, and I promise it's not a sales pitch."),
         t("this one's a job-search message, so feel free to skim."),
+        t('a short message felt better than another application form.'),
       ],
       known: [
         t("it's been a while."),
@@ -127,6 +130,8 @@ export const PURPOSES: Purpose[] = [
         t("we haven't talked in ages, so here's a quick hello."),
         t("it's been ages, so I'll get straight to the point."),
         t("I hope you don't mind a quick note after all this time."),
+        // Says nothing about time, for someone you talked to recently
+        t('I have a small favour to ask.'),
       ],
     },
     context: [
@@ -145,8 +150,10 @@ export const PURPOSES: Purpose[] = [
       t("If you're building something and need another pair of hands, or know someone who does, I'd love to chat."),
       t("If that's something you need now or later, or you know someone who does, let me know."),
       t("Do you know anyone who's hiring for that right now?"),
-      t("If a name comes to mind, I'd really appreciate an intro."),
+      t("If someone who's hiring comes to mind, I'd really appreciate an intro."),
       t('Who would you talk to first, if you were me?'),
+      t('Is your team looking for anyone like that, now or soon?'),
+      t("If there's nothing right now, a quick no is just as helpful."),
     ],
   },
   {
@@ -163,17 +170,20 @@ export const PURPOSES: Purpose[] = [
         t("we haven't met, but your profile stood out."),
         t("this is a cold message, but at least it's a short one."),
         t("we're connected here but have never actually talked.", { dmOnly: true }),
-        t("I'll keep this short, because I know you probably get a lot of these."),
+        t("I'll keep this short, because you probably get a lot of these."),
+        t("fair warning: this is a hiring message, but it's a short one."),
       ],
       known: [
         t("it's been a while."),
         t('long time no talk.'),
-        t("we haven't talked in ages, and you were the first person I thought of for this."),
+        t("we haven't talked in ages, but I thought of you for this."),
+        t('something came up and I thought of you.'),
       ],
     },
     context: [
       t("We're hiring {a:role} at {company}."),
-      t("I'm building {company} and looking for {a:role}."),
+      t("I'm looking for {a:role} to join us at {company}."),
+      t('We have an opening for {a:role} at {company}.'),
       t('{company} needs {a:role}, and your background looks like a close fit.'),
     ],
     ask: [
@@ -181,6 +191,7 @@ export const PURPOSES: Purpose[] = [
       t("Would you be open to a quick chat, even if you're happy where you are?"),
       t("If it's not for you, I'd be grateful if you passed it to someone it might suit."),
       t("If you're curious, I'm happy to share more, and if not, no hard feelings."),
+      t('Should I send you the details?'),
     ],
   },
   {
@@ -192,53 +203,57 @@ export const PURPOSES: Purpose[] = [
     relationship: 'known',
     openers: {
       new: [],
-      known: [t("it's been a while."), t('long time no talk.'), t("I realised we haven't talked in far too long.")],
+      known: [
+        t("it's been a while."),
+        t('long time no talk.'),
+        t("I realised we haven't talked in far too long."),
+        t("we've lost touch, and I'd like to fix that."),
+      ],
     },
     context: [
       t('No agenda, I just wanted to say hello.'),
-      t("I've been catching up with people I lost touch with, and you were near the top of the list."),
+      t("I've been catching up with people I used to talk to, and you came to mind."),
+      t("I've been meaning to write to you, and today I finally did."),
+      t("There's no favour coming, I promise."),
     ],
     ask: [
       t('What are you working on these days?'),
       t('How are things on your side?'),
-      t("Happy to catch up properly too, if you're up for a call."),
+      t("If you're up for a call sometime, I'd love to catch up properly."),
+      t("What's new since we last talked?"),
+      t("What's keeping you busy these days?"),
     ],
   },
   {
     id: 'services',
     label: 'Offering services',
     description: 'For freelancers and consultants writing to potential clients.',
-    fields: [
-      {
-        id: 'service',
-        label: 'What you do',
-        placeholder: 'help early-stage founders ship their first product',
-        hint: 'Finishes the sentence “I …”, so start with a verb.',
-      },
-      signature,
-    ],
+    fields: [service, signature],
     openers: {
       new: [
         t("we're connected here but have never actually talked.", { dmOnly: true }),
         t("we've never spoken, so I'll keep it short."),
         t("this is a cold message, but at least it's a short one."),
-        t('no pitch deck and no booking link, just one question.'),
+        t('no pitch deck and no booking link, just a short note.'),
         t("fair warning: this is a sales message, but I'll keep it to three sentences."),
+        t("we haven't met, so here's the short version."),
       ],
       known: [
         t("it's been a while."),
         t('long time no talk.'),
         t("we haven't talked in ages, so here's a quick hello."),
+        t('quick update from me.'),
       ],
     },
     context: [
       t('I {service}.'),
       t('These days I {service}.'),
-      // News to someone who knew you before
-      t("I've gone independent, and these days I {service}.", { only: 'known' }),
+      t("I {service}, and I'm taking on new clients."),
+      // Assumes they knew you before
+      t('Not sure if you knew, but these days I {service}.', { only: 'known' }),
     ],
     ask: [
-      t("Is that something you're dealing with right now, or not on your radar?"),
+      t('Is that something you could use right now, or is it not on your radar?'),
       t("If that's ever useful to you, or to someone you know, I'd love to hear about it."),
       t("If it's not for you, I'd be grateful if you passed my name to someone it might suit."),
       t('No pressure at all, I just wanted you to know in case it comes up.'),
@@ -257,7 +272,7 @@ export const PURPOSES: Purpose[] = [
     openers: {
       new: [
         t('following up on my note in case it got buried.'),
-        t('just bumping this up your inbox.'),
+        t('a quick nudge on my last message.'),
         t("one more try, and I'll keep it short."),
       ],
       known: [],
@@ -266,11 +281,43 @@ export const PURPOSES: Purpose[] = [
       t("I'm still keen to hear what you think."),
       t('What I asked still stands.'),
       t("I didn't want one missed message to be the end of it."),
+      t("My first message is right above, so I won't repeat it."),
+      t('I figured it was better to ask twice than to wonder.'),
     ],
     ask: [
       t("No worries at all if the timing's wrong."),
       t("If it's not for you, a quick no is completely fine."),
       t('Is it worth trying you again later, or should I leave it there?'),
+      t('Even a one-word reply would help.'),
+    ],
+  },
+  {
+    id: 'connected',
+    label: 'Just connected',
+    description: 'A first hello to someone who is new in your connections.',
+    fields: [service, signature],
+    relationship: 'new',
+    // You are connected already, so there is no request left to send
+    format: 'dm',
+    // The app does not know who sent the request, so no line says who did
+    openers: {
+      new: [
+        t('thanks for connecting.'),
+        t('good to be connected.', { dmOnly: true }),
+        t("we're connected now, so here's a proper hello.", { dmOnly: true }),
+        t("it'd be a shame to connect and never say a word, so hello."),
+      ],
+      known: [],
+    },
+    context: [
+      t('I {service}.'),
+      t('A bit about me: I {service}.'),
+      t("I like to know a bit about the people I'm connected to."),
+    ],
+    ask: [
+      t('What are you working on these days?'),
+      t('How did you end up doing what you do?'),
+      t("If there's anything I can help with, just ask."),
     ],
   },
 ]

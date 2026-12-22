@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PURPOSES } from '../content'
 import { nextStep, previousStep, stepsFor } from './steps'
 
-const [role, hiring, reconnect, services, followup] = PURPOSES
+const [role, hiring, reconnect, services, followup, connected] = PURPOSES
 
 describe('first-visit steps', () => {
   it('start with your name, then the purpose, then the recipient', () => {
@@ -24,6 +24,10 @@ describe('first-visit steps', () => {
 
   it('ask only for the name, the purpose and the recipient when following up', () => {
     expect(stepsFor(followup)).toEqual(['name', 'purpose', 'recipient'])
+  })
+
+  it('ask what you do, but not whether you have talked, when you have just connected', () => {
+    expect(stepsFor(connected)).toEqual(['name', 'purpose', 'recipient', 'details'])
   })
 
   it('walk forwards and back, and stop at the ends', () => {

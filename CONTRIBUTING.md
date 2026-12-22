@@ -56,7 +56,7 @@ The value of this app is in the lines. They are all in [`src/content.ts`](src/co
 - An opener that assumes you're already connected ("we're connected here but…") must be marked `dmOnly`, because a connection request goes to someone you aren't connected to yet.
 - Keep lines short, around 110 characters at most. A connection request has 300 characters for the whole message.
 
-`src/content.test.ts` checks these rules.
+`src/content.test.ts` checks these rules. It also checks the table of message counts in `README.md`, so update the table when you add or remove a line.
 
 `public/SETUP.md` repeats the writing rules, the purposes and the setup format for a user's AI. Change it with them. `src/lib/prompt.test.ts` checks that its example loads and that every purpose and placeholder is listed, but not the wording.
 
