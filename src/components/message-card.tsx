@@ -104,6 +104,16 @@ export function focusChoose(part: Part) {
   document.getElementById(chooseId(part))?.focus()
 }
 
+// After opening or closing a row's lines. A list above that closed can take the start of this one off the screen, and
+// closing a long one from its far end leaves the message above out of view.
+function settleRow(row: Element | null, opened: boolean, wasStuck: boolean) {
+  if (!row) return
+  const { top } = row.getBoundingClientRect()
+  if (opened) {
+    if (top < 0) row.scrollIntoView({ block: 'start' })
+  } else if (wasStuck || top < 0) row.scrollIntoView({ block: 'center' })
+}
+
 export function MessageCard({
   message,
   openerOn,
@@ -346,7 +356,11 @@ export function MessageCard({
                   <div
                     role="group"
                     aria-label={`${label} controls`}
-                    className="flex flex-wrap items-center justify-end gap-2"
+                    className={cn(
+                      'flex flex-wrap items-center justify-end gap-2',
+                      // The list can be longer than the screen, so the button that closes it stays in reach
+                      expanded && 'bg-background sticky top-0 z-10 -mt-1.5 mb-0 pt-1.5 pb-2',
+                    )}
                     onPointerEnter={() => onActivePartChange(part)}
                     onPointerLeave={() => onActivePartChange(null)}
                     onFocus={() => onActivePartChange(part)}
@@ -409,14 +423,19 @@ export function MessageCard({
                       aria-controls={`${panelId}-${part}`}
                       aria-label={`Choose or write ${inSentence} lines${ownCount > 0 ? ` (you have ${ownCount})` : ''}`}
                       title="Choose a line, or write your own"
-                      onClick={() => onOpenPartChange(expanded ? null : part)}
+                      onClick={(event) => {
+                        const row = event.currentTarget.closest('li')
+                        const wasStuck = expanded && row !== null && row.getBoundingClientRect().top < 0
+                        onOpenPartChange(expanded ? null : part)
+                        setTimeout(() => settleRow(row, !expanded, wasStuck))
+                      }}
                     >
                       Choose
                       {expanded ? <ChevronUp /> : <ChevronDown />}
                     </Button>
                   </div>
                   {expanded && (
-                    <div id={`${panelId}-${part}`} className="bg-muted space-y-4 border p-3">
+                    <div id={`${panelId}-${part}`} data-lines className="bg-muted space-y-4 border p-3">
                       {switchable && (
                         <div className="flex items-center justify-between gap-4">
                           <Label htmlFor={`${panelId}-${part}-switch`}>{SWITCHES[part as SwitchablePart].label}</Label>

@@ -77,6 +77,7 @@ export function SimpleLinesPanel({
     const problem = onAdd(draft.text)
     if (problem) {
       setError(problem)
+      draftField.current?.focus()
       return
     }
     onDraftChange({ text: '' })

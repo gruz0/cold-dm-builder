@@ -28,15 +28,22 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
   const [loaded, setLoaded] = useState(false)
   // Loading replaces what is saved, so it is asked once
   const [confirming, setConfirming] = useState(false)
+  const field = useRef<HTMLTextAreaElement>(null)
   const loadButton = useRef<HTMLButtonElement>(null)
   const resultText = useRef<HTMLParagraphElement>(null)
+
+  // The keyboard goes to what has to be changed
+  function reject(problem: string) {
+    setError(problem)
+    setIssues([])
+    field.current?.focus()
+  }
 
   // A setup that cannot be loaded says so at once, before anything is asked
   function askToLoad() {
     const parsed = parseSnapshot(pasted)
     if ('error' in parsed) {
-      setError(parsed.error)
-      setIssues([])
+      reject(parsed.error)
       return
     }
     setConfirming(true)
@@ -47,8 +54,7 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
     const result = onLoad(pasted)
     setReportCopied(false)
     if ('error' in result) {
-      setError(result.error)
-      setIssues([])
+      reject(result.error)
       return
     }
     setError(null)
@@ -72,6 +78,7 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
         {hint}
       </p>
       <Textarea
+        ref={field}
         id={id}
         rows={4}
         value={pasted}

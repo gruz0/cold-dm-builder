@@ -111,6 +111,10 @@
   * {
     @apply border-border outline-ring;
   }
+  /* The row above an open list of lines sticks to the top, so what has the keyboard stops below it */
+  html:has([data-lines]) {
+    scroll-padding-top: 4rem;
+  }
   body {
     @apply bg-background text-foreground;
   }

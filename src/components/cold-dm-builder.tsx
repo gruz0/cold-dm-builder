@@ -274,7 +274,7 @@ function openLink(state: State, link: LinkValues, page: Page | null): State {
   })
 }
 
-const REPEATED_MESSAGE = 'You copied a message with these lines recently.'
+const REPEATED_MESSAGE = 'You copied a message with these lines recently. Change or unlock a line to make it different.'
 
 function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
