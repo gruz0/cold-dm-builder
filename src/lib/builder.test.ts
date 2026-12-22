@@ -207,8 +207,8 @@ describe('buildPools', () => {
 
   it('names every field the closest line is missing', () => {
     const pools = buildPools(settings({ purposeId: 'hiring', fields: { ...FILLED, role: '', company: '' } }))
-    expect(pools.context.note).toBe('Add your role and your company to get this line.')
-    expect(pools.context.copyNote).toBe('Add your role and your company to copy this message.')
+    expect(pools.context.note).toBe('Add the role you’re hiring for and your company to get this line.')
+    expect(pools.context.copyNote).toBe('Add the role you’re hiring for and your company to copy this message.')
   })
 
   it('asks what you do before offering services', () => {
@@ -670,7 +670,9 @@ describe('lines that cannot be picked yet', () => {
     expect(lines).toHaveLength(settings({ purposeId: 'hiring' }).purpose.context.length)
     for (const line of lines) {
       // Named in the order the line uses them
-      expect(line.reason).toMatch(/^Add your (role and your company|company and your role) to use it\.$/)
+      expect(line.reason).toMatch(
+        /^Add (the role you’re hiring for and your company|your company and the role you’re hiring for) to use it\.$/,
+      )
     }
   })
 

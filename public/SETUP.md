@@ -77,7 +77,8 @@ A placeholder is filled from `profile.fields`, and a line is skipped while its f
 
 - `app` and `version`: always `"cold-dm-builder"` and `1`.
 - `profile`: keep what the person had. To fill in an empty one:
-  - `fields.role`: the role they want, or the one they're hiring for (one field for both).
+  - `fields.role`: the role they want. `{role}` and `{a:role}` use it in `role`.
+  - `fields.hiringRole`: the role they're hiring for. `{role}` and `{a:role}` use it in `hiring`. There is no `{hiringRole}`.
   - `fields.companyType`: with its article, as in `an early-stage startup`.
   - `fields.company`: their company.
   - `fields.service`: finishes the sentence "I …", so it starts with a verb.
@@ -110,6 +111,7 @@ This shows the shape only. Don't copy its lines or details.
   "profile": {
     "fields": {
       "role": "backend engineer",
+      "hiringRole": "",
       "companyType": "a small product company",
       "company": "",
       "service": "",

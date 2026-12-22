@@ -58,7 +58,6 @@ import {
   shuffle,
   signoffRepeatOf,
   textFor,
-  toggleArticle,
   unlockedParts,
 } from '../lib/builder'
 import { copyText } from '../lib/clipboard'
@@ -69,6 +68,7 @@ import { applyLink, type LinkValues, linkOnPage, linkTo, takeLink } from '../lib
 import { clearsDetails, detailsForNextPerson, droppedPsNotice, nextPerson } from '../lib/next-person'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
+import { articleOverrideFor, fieldsFor, withDetail, withOtherArticle } from '../lib/role'
 import { scrollToShow } from '../lib/scroll'
 import { linesIn, lineUse, recentMixes, type SentMessage, writtenLine } from '../lib/sent'
 import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
@@ -164,8 +164,8 @@ function derive(state: State): Derived {
     relationship: profile.relationship,
     requestFrom: profile.requestFrom,
     format,
-    fields: { ...profile.fields, ...state.messageFields },
-    articleOverride: profile.articleOverride,
+    fields: fieldsFor(profile, state.messageFields),
+    articleOverride: articleOverrideFor(profile),
     openerOn: profile.openerOn,
     psOn: profile.psOn,
     psLines,
@@ -838,7 +838,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       setState(change(state, { messageFields: { ...state.messageFields, [field]: value } }))
       return
     }
-    updateProfile({ fields: { ...profile.fields, [field]: value } })
+    updateProfile(withDetail(profile, field, value))
   }
 
   // Not the same as having lines to choose from: a P.S. can be waiting to be chosen
@@ -923,9 +923,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
             onChooseRequestFrom={chooseRequestFrom}
             onRecipientChange={typeRecipient}
             onFieldChange={changeField}
-            onToggleArticle={() =>
-              updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
-            }
+            onToggleArticle={() => updateProfile(withOtherArticle(profile))}
             onNext={() => go(nextStep(step, purpose, state.answered))}
             onBack={previous ? () => go(previous) : null}
             onCancel={() => {
@@ -959,9 +957,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onRelationshipChange={(relationship: Relationship) => changeFit({ profile: { ...profile, relationship } })}
           onRequestFromChange={(requestFrom: RequestFrom) => changeFit({ profile: { ...profile, requestFrom } })}
           onFieldChange={changeField}
-          onToggleArticle={() =>
-            updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
-          }
+          onToggleArticle={() => updateProfile(withOtherArticle(profile))}
           onRecipientChange={typeRecipient}
         />
 

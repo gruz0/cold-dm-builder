@@ -17,14 +17,15 @@ export type PurposeId =
   | 'thanks'
   | 'recommend'
 // Kept in the browser between visits
-type SavedFieldId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
+export type DetailId = 'role' | 'companyType' | 'company' | 'service' | 'signature'
 // Typed for each message and never saved, because they can name someone else or say what was talked about
 // or worked on
 export type MessageFieldId = 'target' | 'reason' | 'topic' | 'project' | 'highlight'
-export type FieldId = SavedFieldId | MessageFieldId
-export type SavedFields = Record<SavedFieldId, string>
+export type FieldId = DetailId | MessageFieldId
+// The role for "Hiring" is saved apart from the one they are looking for. src/lib/role.ts picks the right one.
+export type SavedFields = Record<DetailId | 'hiringRole', string>
 export type MessageFields = Record<MessageFieldId, string>
-export type Fields = SavedFields & MessageFields
+export type Fields = Record<DetailId | MessageFieldId, string>
 
 export const EMPTY_MESSAGE_FIELDS: MessageFields = { target: '', reason: '', topic: '', project: '', highlight: '' }
 
@@ -47,6 +48,8 @@ interface FieldSpec {
   label: string
   placeholder: string
   hint?: string
+  // What a note calls it, when that is not the name in FIELD_NOTE_NAMES
+  noteName?: string
 }
 
 export interface Purpose {
@@ -121,7 +124,7 @@ export const FORMATS: { value: Format; label: string }[] = [
 ]
 
 // What each field is called when a note asks the user to fill it in
-export const FIELD_NOTE_NAMES: Record<FieldId, string> = {
+const FIELD_NOTE_NAMES: Record<FieldId, string> = {
   role: 'your role',
   companyType: 'the kind of company',
   company: 'your company',
@@ -132,6 +135,10 @@ export const FIELD_NOTE_NAMES: Record<FieldId, string> = {
   project: 'what you worked on together',
   highlight: 'what they could mention',
   signature: 'your name for the sign-off',
+}
+
+export function fieldNoteName(field: FieldId, purpose: Purpose): string {
+  return purpose.fields.find(({ id }) => id === field)?.noteName ?? FIELD_NOTE_NAMES[field]
 }
 
 // The closing lines to pick from, for every purpose. The user adds their own next to these.
@@ -226,7 +233,12 @@ export const PURPOSES: Purpose[] = [
     label: 'Hiring',
     description: 'For founders and hiring managers writing to a candidate.',
     fields: [
-      { id: 'role', label: 'Role you’re hiring for', placeholder: 'product designer' },
+      {
+        id: 'role',
+        label: 'Role you’re hiring for',
+        placeholder: 'product designer',
+        noteName: 'the role you’re hiring for',
+      },
       { id: 'company', label: 'Your company', placeholder: 'Acme' },
       signature,
     ],
