@@ -24,13 +24,13 @@ function SegmentedControl<T extends string>({
       aria-labelledby={labelledBy}
       value={value}
       onValueChange={(next) => onValueChange(next as T)}
-      className={cn('bg-muted grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-1 rounded-lg p-1', className)}
+      className={cn('grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]', className)}
     >
       {options.map((option) => (
         <RadioGroupPrimitive.Item
           key={option.value}
           value={option.value}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground cursor-pointer rounded-sm px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-[3px]"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring data-[state=checked]:border-primary data-[state=checked]:text-foreground cursor-pointer border-b px-3 pt-2 pb-2.5 text-sm font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-[3px] data-[state=checked]:border-b-[3px] data-[state=checked]:pb-2"
         >
           {option.label}
         </RadioGroupPrimitive.Item>

@@ -32,8 +32,8 @@ export default function App({ link, initialPage }: { link: LinkValues; initialPa
         </div>
       </main>
 
-      <footer className="text-muted-foreground border-t px-4 py-6 text-center text-sm">
-        <div className="mb-4">
+      <footer className="text-muted-foreground container mx-auto max-w-6xl px-4 pb-8 text-sm">
+        <div className="mb-4 border-t pt-6">
           <PurposeLinks page={page} base={BASE} />
         </div>
         <p>

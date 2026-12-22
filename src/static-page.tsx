@@ -17,19 +17,21 @@ export function StaticPage({ page, base }: { page: PurposePage | null; base: str
           {page ? (
             <div className="space-y-8 [.set-up_&]:hidden">
               {/* About as high as the first question, so the examples stay where they are when it appears */}
-              <div className="min-h-79 sm:min-h-74" />
+              <div className="min-h-77 min-[23.4375rem]:min-h-72 md:min-h-67" />
               <PageExamples page={page} />
             </div>
           ) : (
             <div className="space-y-8 [.from-link_&]:hidden [.set-up_&]:hidden">
               <ExampleCard example={FIRST_EXAMPLE} action={null} />
-              <div className="min-h-79 sm:min-h-74" />
+              <div className="min-h-77 min-[23.4375rem]:min-h-72 md:min-h-67" />
             </div>
           )}
         </div>
       </main>
-      <footer className="border-t px-4 py-6 text-center text-sm">
-        <PurposeLinks page={page} base={base} />
+      <footer className="container mx-auto max-w-6xl px-4 pb-8 text-sm">
+        <div className="border-t pt-6">
+          <PurposeLinks page={page} base={base} />
+        </div>
       </footer>
     </div>
   )

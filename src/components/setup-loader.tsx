@@ -117,7 +117,7 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
         </p>
       )}
       {issues.length > 0 && (
-        <div role="status" className="border-destructive/40 space-y-3 rounded-lg border p-3 text-sm">
+        <div role="status" className="border-destructive space-y-3 border p-3 text-sm">
           <p className="font-medium">Loaded, but {skipped ? 'some lines were left out' : 'something has a problem'}</p>
           {[true, false].map((left) => {
             const group = issues.filter((issue) => issue.skipped === left)

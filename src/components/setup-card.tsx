@@ -42,7 +42,7 @@ export function SetupCard({
         {/* The purpose is the heading: it says what is being set up, and the pencil changes it */}
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="mr-auto">
-            <h2 className="text-lg">{purpose.label}</h2>
+            <h2>{purpose.label}</h2>
           </CardTitle>
           <CopyLink key={link} link={link} />
           <Button

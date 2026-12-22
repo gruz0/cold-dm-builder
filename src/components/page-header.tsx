@@ -5,19 +5,22 @@ import { HOME, type PurposePage } from '../pages'
 export function PageHeader({ page, base, action }: { page: PurposePage | null; base: string; action: ReactNode }) {
   const { heading, intro } = page ?? HOME
   return (
-    <header className="relative space-y-4 text-center">
+    <header className="relative space-y-4">
       <div className="flex min-h-9 justify-end sm:absolute sm:top-0 sm:right-0">{action}</div>
       <div className="space-y-2">
         {page && (
-          <p className="text-sm font-medium">
+          <p className="text-sm font-semibold">
             <a href={base} className="underline underline-offset-2">
               {HOME.heading}
             </a>
           </p>
         )}
-        <h1 className="text-2xl font-bold text-balance sm:px-32 md:text-3xl lg:text-4xl">{heading}</h1>
+        {/* The bar after the last word is a typewriter's cursor, drawn so it is not part of the heading's text */}
+        <h1 className="font-typed after:bg-primary text-3xl font-bold text-balance after:ml-1 after:inline-block after:h-[0.1em] after:w-[0.55em] after:content-[''] sm:pr-32 lg:text-5xl">
+          {heading}
+        </h1>
       </div>
-      <p className="text-muted-foreground mx-auto max-w-2xl text-base text-pretty lg:text-lg">{intro}</p>
+      <p className="text-muted-foreground max-w-2xl text-base text-pretty lg:text-lg">{intro}</p>
     </header>
   )
 }

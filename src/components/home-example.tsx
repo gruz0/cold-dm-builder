@@ -13,16 +13,16 @@ function labelFor({ purpose, relationship }: Example): string {
 // Also written into the HTML at build time, so it has no state and reads nothing from the browser
 export function ExampleCard({ example, action }: { example: Example; action: ReactNode }) {
   return (
-    <section aria-labelledby="example" className="bg-card mx-auto w-full max-w-xl space-y-3 rounded-xl border p-5">
+    <section aria-labelledby="example" className="sheet mr-2 max-w-2xl space-y-3 p-4 sm:p-5">
       <div className="flex min-h-8 items-center justify-between gap-4">
-        <h2 id="example" className="font-semibold">
+        <h2 id="example" className="label-caps">
           A message it can make
         </h2>
         {action}
       </div>
       <p className="text-muted-foreground text-sm">{labelFor(example)}</p>
       {/* As high as the longest message, so a shuffle does not move the question below */}
-      <div className="min-h-68 space-y-2 text-sm break-words whitespace-pre-line min-[23.4375rem]:min-h-63 sm:min-h-48">
+      <div className="min-h-82 font-typed space-y-2 text-sm leading-normal sm:text-[0.9375rem] break-words whitespace-pre-line min-[23.4375rem]:min-h-72 sm:min-h-59">
         {example.text.split('\n\n').map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}

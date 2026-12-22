@@ -34,7 +34,8 @@ bun run dev
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
 | `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `ai-setup.tsx` is the prompt for the user's AI, `setup-loader.tsx` is the paste box it shares with the bug report panel. `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's gear; `batch-card.tsx` is the list for several people; `danger-zone.tsx` deletes what you tick (logic in `src/lib/reset.ts`) |
-| `src/components/ui` | Vendored shadcn/ui primitives, plus the segmented control |
+| `src/components/ui` | Buttons, fields, cards and toggles (started from shadcn/ui and restyled), plus the segmented control |
+| `src/styles.css` | Colours, fonts and the few shared styles (see [Design](#design)) |
 | `src/analytics.ts` | Umami loader and the fixed event list |
 | `src/theme.ts` | Light, dark and system theme handling |
 
@@ -51,6 +52,19 @@ bun run dev
 | `bun run preview` | Preview the production build locally (use `bunx vite preview --base /cold-dm-builder/` to match GitHub Pages) |
 | `bun run test` | Run the test suite once |
 | `bun run capture:og` | Recreate `public/og-image.png` and one image for each purpose in `public/og/` (1200×630) from the running app |
+
+## Design
+
+The look is called "Carbon copy": a typed letter. Keep new screens to it.
+
+- **Rules, not boxes.** A section starts with a double rule (`rule-top`) and a `label-caps` heading. No rounded corners and no drop shadows.
+- **Three fonts.** IBM Plex Sans (`font-sans`) for the interface, IBM Plex Mono for headings (`label-caps`), and Courier Prime (`font-typed`) for anything that is, or goes into, the message: the message itself, the lines and the fields. They are served with the app from the `@fontsource` packages imported in `src/main.tsx`. Don't link a font service.
+- **One accent**, carbon blue (`primary`). The solid fill is for the main action only.
+- **The message's parts** have a highlighter colour each (`part-*`), used under the text (`marker`) and on the part's row. The row's label says the same, for anyone who can't tell the colours apart.
+- **A sheet of paper** (`sheet`) is only for a message or an example of one.
+- **Colours** are variables in `src/styles.css`, one set for light and one for dark. Add a colour to both, and to the pairs in `src/styles.test.ts`, which checks text at 4.5:1 and field lines and focus rings at 3:1.
+
+The home example reserves the height of the longest message it can make, and the built pages reserve the height of the first question (`src/components/home-example.tsx`, `src/static-page.tsx`). After changing a font, a type size or a longer line, check at 320 and 390 px that shuffling the example doesn't move what is below it.
 
 ## Changing the lines
 

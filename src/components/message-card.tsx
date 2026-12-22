@@ -21,11 +21,11 @@ import { Switch } from './ui/switch'
 // Each part gets its own tint in the message and the same colour on its row, so the two can be matched by eye.
 // The row's label and the highlight on hover or focus do the same job for anyone who cannot tell the tints apart.
 const PART_STYLES: Record<Part, { mark: string; dot: string }> = {
-  opener: { mark: 'bg-chart-2/20', dot: 'bg-chart-2' },
-  context: { mark: 'bg-chart-4/25', dot: 'bg-chart-4' },
-  ask: { mark: 'bg-chart-1/20', dot: 'bg-chart-1' },
-  signoff: { mark: 'bg-foreground/10', dot: 'bg-muted-foreground' },
-  ps: { mark: 'bg-chart-3/20', dot: 'bg-chart-3' },
+  opener: { mark: '[--marker:var(--part-opener)]', dot: 'bg-part-opener' },
+  context: { mark: '[--marker:var(--part-context)]', dot: 'bg-part-context' },
+  ask: { mark: '[--marker:var(--part-ask)]', dot: 'bg-part-ask' },
+  signoff: { mark: '[--marker:var(--part-signoff)]', dot: 'bg-part-signoff' },
+  ps: { mark: '[--marker:var(--part-ps)]', dot: 'bg-part-ps' },
 }
 
 type SwitchablePart = 'opener' | 'signoff' | 'ps'
@@ -126,7 +126,7 @@ export function MessageCard({
         {/* In the heading, so a longer or shorter message never moves these buttons */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <CardTitle>
-            <h2 id="your-message" tabIndex={-1} className="scroll-mt-10 text-lg outline-none">
+            <h2 id="your-message" tabIndex={-1} className="scroll-mt-10 outline-none">
               Your message
             </h2>
           </CardTitle>
@@ -190,20 +190,21 @@ export function MessageCard({
                   value={format}
                   options={FORMATS}
                   onValueChange={onFormatChange}
-                  className="w-full grid-cols-1 min-[23.4375rem]:w-auto min-[23.4375rem]:grid-cols-2 [&>button]:py-1.5 [&>button]:whitespace-nowrap"
+                  className="w-full grid-cols-1 min-[23.4375rem]:w-auto min-[23.4375rem]:grid-cols-2 [&>button]:whitespace-nowrap"
                 />
               </>
             )}
           </div>
 
-          <div className="bg-muted/40 min-h-44 rounded-lg border p-4 leading-relaxed break-words whitespace-pre-wrap">
+          {/* The margin leaves room for the sheet underneath */}
+          <div className="sheet font-typed mr-2 mb-2 min-h-44 p-4 leading-relaxed sm:text-[1.0625rem] break-words whitespace-pre-wrap sm:p-6">
             {message.segments.map((segment, index) => {
               const key = `${index}-${segment.kind}-${segment.part ?? ''}`
               if (segment.kind === 'plain' || !segment.part) return <span key={key}>{segment.text}</span>
               const active = activePart === segment.part
               const field = segment.field
               const noteClass = cn(
-                'text-muted-foreground rounded border border-dashed px-1 text-sm italic',
+                'text-muted-foreground border border-dashed px-1 font-sans text-sm italic',
                 active && 'border-foreground/60',
               )
               if (segment.kind === 'note' && field) {
@@ -231,9 +232,10 @@ export function MessageCard({
                   key={key}
                   data-part={segment.part}
                   className={cn(
-                    'rounded px-0.5 [box-decoration-break:clone]',
+                    'marker',
                     PART_STYLES[segment.part].mark,
-                    active && 'ring-foreground/50 ring-2',
+                    // Under the pointer or the keyboard, the highlighter covers the whole line
+                    active && 'ring-foreground/50 bg-(--marker) ring-2',
                   )}
                 >
                   {segment.text}
@@ -253,7 +255,7 @@ export function MessageCard({
             ))}
           </ul>
 
-          <ul className="space-y-2">
+          <ul>
             {ROWS.map((part) => {
               const label = PART_LABELS[part]
               const expanded = openPart === part
@@ -264,7 +266,7 @@ export function MessageCard({
               // With no opener, the context always starts on a new line under the greeting, so there is nothing to choose
               const forcedBreak = part === 'context' && !openerOn
               return (
-                <li key={part} className="space-y-2">
+                <li key={part} className="space-y-2 border-b py-1.5">
                   {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the button row; hover and focus only highlight the matching text in the message */}
                   <div
                     role="group"
@@ -277,7 +279,7 @@ export function MessageCard({
                   >
                     <span
                       aria-hidden
-                      className={cn('size-3 shrink-0 rounded-full', PART_STYLES[part].dot, !live && 'opacity-40')}
+                      className={cn('h-2.5 w-5 shrink-0', PART_STYLES[part].dot, !live && 'opacity-40')}
                     />
                     <span className="flex flex-1 items-baseline gap-2 text-sm font-medium">
                       <span className={cn(!live && 'text-muted-foreground')}>{label}</span>
@@ -338,7 +340,7 @@ export function MessageCard({
                     </Button>
                   </div>
                   {expanded && (
-                    <div id={`${panelId}-${part}`} className="bg-muted/30 space-y-4 rounded-lg border p-3">
+                    <div id={`${panelId}-${part}`} className="bg-muted space-y-4 border p-3">
                       {switchable && (
                         <div className="flex items-center justify-between gap-4">
                           <Label htmlFor={`${panelId}-${part}-switch`}>{SWITCHES[part as SwitchablePart].label}</Label>

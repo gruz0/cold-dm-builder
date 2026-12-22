@@ -97,7 +97,7 @@ function ScopeSelect({
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value as Scope)}
-      className="border-input bg-background basis-full sm:basis-auto focus-visible:border-ring focus-visible:ring-ring h-9 rounded-md border px-2 text-base shadow-xs focus-visible:outline-hidden focus-visible:ring-[3px] md:text-sm dark:bg-input/30"
+      className="border-input bg-card basis-full sm:basis-auto focus-visible:border-ring focus-visible:ring-ring h-9 border px-2 text-base focus-visible:outline-hidden focus-visible:ring-[3px] md:text-sm"
     >
       {scopes.map((scope) => (
         <option key={scope} value={scope}>

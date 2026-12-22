@@ -78,12 +78,12 @@ function ChoiceButton({
       aria-current={selected ? 'true' : undefined}
       onClick={onClick}
       className={cn(
-        'hover:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-[3px]',
+        'bg-card hover:bg-accent focus-visible:ring-ring flex w-full cursor-pointer items-start justify-between gap-3 border p-4 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-[3px]',
         selected && 'border-primary ring-primary ring-1',
       )}
     >
       <span className="space-y-1">
-        <span className="block font-medium">{label}</span>
+        <span className="block font-semibold">{label}</span>
         <span className="text-muted-foreground block text-sm">{description}</span>
       </span>
       {selected && <Check className="mt-1 size-4 shrink-0" aria-label="Currently selected" />}
@@ -167,15 +167,15 @@ export function GuidedStep(props: GuidedStepProps) {
   const empty = step === 'name' ? !name : step === 'recipient' ? !props.recipient.trim() : false
 
   return (
-    <Card className="mx-auto w-full max-w-xl">
+    <Card className="w-full max-w-2xl">
       <CardContent className="space-y-6">
         <div className="space-y-2">
           {!canCancel && (
-            <p className="text-muted-foreground text-sm tabular-nums">
+            <p className="text-muted-foreground label-caps tabular-nums">
               Step {position} of {steps.length}
             </p>
           )}
-          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
+          <h2 ref={heading} tabIndex={-1} className="font-typed text-2xl font-bold outline-none">
             {question.title}
           </h2>
           {question.hint && <p className="text-muted-foreground text-sm">{question.hint}</p>}

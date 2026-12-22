@@ -68,10 +68,8 @@ export function DangerZone({ counts, onDelete }: DangerZoneProps) {
   }
 
   return (
-    <details className="border-destructive/50 bg-card rounded-xl border p-4 shadow-sm">
-      <summary className="text-destructive cursor-pointer text-sm font-medium">
-        Danger zone: delete what is saved here
-      </summary>
+    <details className="border-destructive border-t-[3px] border-double py-4">
+      <summary className="text-destructive label-caps cursor-pointer">Danger zone: delete what is saved here</summary>
       <div className="mt-4 space-y-4">
         <p className="text-muted-foreground text-sm">
           Choose what to delete from this browser. It can’t be undone. To keep a copy first, use “Copy or load this
