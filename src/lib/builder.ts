@@ -145,6 +145,8 @@ export interface Pool {
   hidden: Candidate[]
   // Shown in the part's place while there is nothing to pick
   note: string
+  // The same for the whole message, which cannot be copied without this line. Only when details are missing.
+  copyNote?: string
   // The first field the note asks for, so the page can take the user there
   field?: FieldId
   // The note is about lines to add or show again, so the page can open the part's panel
@@ -492,12 +494,18 @@ function builtInPool(part: OwnLinePart, settings: Settings): Pool {
     const missing = missingFields(line.text, settings.fields)
     if (!needed || missing.length < needed.length) needed = missing
   }
-  const note =
-    needed && needed.length > 0
-      ? `Add ${join(needed.map((field) => FIELD_NOTE_NAMES[field]))} to get this line.`
-      : 'There is no line for this combination yet.'
-
-  return { candidates, unavailable, hidden, note, field: needed?.[0] }
+  if (!needed?.length) {
+    return { candidates, unavailable, hidden, note: 'There is no line for this combination yet.' }
+  }
+  const add = `Add ${join(needed.map((field) => FIELD_NOTE_NAMES[field]))}`
+  return {
+    candidates,
+    unavailable,
+    hidden,
+    note: `${add} to get this line.`,
+    copyNote: `${add} to copy this message.`,
+    field: needed[0],
+  }
 }
 
 function psPool(settings: Settings): Pool {

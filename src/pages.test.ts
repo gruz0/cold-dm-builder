@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import readme from '../README.md?raw'
 import { PURPOSES } from './content'
 import { countCharacters, REQUEST_LIMIT } from './lib/builder'
-import { ALL_PAGES, PAGES, pageAt, pageExamples, pageFits, pageFor, pageLines, REQUEST_PAGE } from './pages'
+import { ALL_PAGES, HOME, PAGES, pageAt, pageExamples, pageFits, pageFor, pageLines, REQUEST_PAGE } from './pages'
 
 const BASE = '/cold-dm-builder/'
 
@@ -53,6 +54,14 @@ describe('the pages', () => {
       "Hi Sarah,\n\nI'll keep this short, because you probably get a lot of these.\n\nWe're hiring a product designer at Acme.\n\nWould you be open to a quick chat, even if you're happy where you are?\n\nBest,\nAlex",
     )
     for (const page of PAGES) for (const { text } of pageExamples(page)) expect(text).not.toMatch(/[{}]/)
+  })
+})
+
+describe('the home page', () => {
+  it('gives the number of messages that the README gives, which is checked against the lines', () => {
+    const total = readme.match(/\*\*([\d,]+) different direct messages\*\*/)?.[1]
+    expect(total).toBeDefined()
+    expect(HOME.questions.map(({ text }) => text).join(' ')).toContain(`${total} different messages`)
   })
 })
 

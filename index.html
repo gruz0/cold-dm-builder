@@ -39,6 +39,8 @@
         document.documentElement.classList.toggle('from-link', location.hash.length > 1)
       } catch {}
     </script>
+    <!-- Linked here and not imported in main.tsx, or the development server shows the page without it for a moment -->
+    <link rel="stylesheet" href="/src/styles.css" />
     <title>Cold DM Builder: short LinkedIn messages, no AI</title>
   </head>
   <body>

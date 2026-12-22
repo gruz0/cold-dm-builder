@@ -121,7 +121,7 @@ export const PURPOSES: Purpose[] = [
       { id: 'role', label: 'Role you’re looking for', placeholder: 'founding engineer' },
       {
         id: 'companyType',
-        label: 'Kind of company',
+        label: 'Kind of company (optional)',
         placeholder: 'an early-stage startup',
         hint: 'Include “a” or “an”.',
       },

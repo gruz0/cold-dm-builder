@@ -19,7 +19,7 @@ bun run dev
 | Path | Purpose |
 | --- | --- |
 | `src/content.ts` | The purposes and every line the builder picks from |
-| `src/pages.ts` | The page of each purpose, and the one for connection requests: its address, title, description, heading, example messages and list of lines |
+| `src/pages.ts` | The page of each purpose, and the one for connection requests: its address, title, description, heading, example messages and list of lines. Also the home page's intro, reasons to try it and questions |
 | `src/static-page.tsx`, `src/build-pages.tsx`, `src/lib/page-html.ts` | The HTML of those pages and the sitemap. They run in Node, from the Vite plugin in `scripts/purpose-pages.ts` |
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting, and shuffling away from the messages copied lately |
 | `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines, and what "Use this one" does with them |
@@ -63,7 +63,7 @@ bun run dev
 The look is called "Carbon copy": a typed letter. Keep new screens to it.
 
 - **Rules, not boxes.** A section starts with a double rule (`rule-top`) and a `label-caps` heading. No rounded corners and no drop shadows.
-- **Three fonts.** IBM Plex Sans (`font-sans`) for the interface, IBM Plex Mono for headings (`label-caps`), and Courier Prime (`font-typed`) for anything that is, or goes into, the message: the message itself, the lines and the fields. They are served with the app from the `@fontsource` packages imported in `src/main.tsx`. Don't link a font service.
+- **Three fonts.** IBM Plex Sans (`font-sans`) for the interface, IBM Plex Mono for headings (`label-caps`), and Courier Prime (`font-typed`) for anything that is, or goes into, the message: the message itself, the lines and the fields. They are served with the app from the `@fontsource` packages imported in `src/styles.css`. Don't link a font service. Until they arrive, the text is shown in the "Fallback" fonts in `src/styles.css`, which are sized to match so that nothing moves. After changing a font, measure those numbers again.
 - **One accent**, carbon blue (`primary`). The solid fill is for the main action only.
 - **The message's parts** have a highlighter colour each (`part-*`), used under the text (`marker`) and on the part's row. The row's label says the same, for anyone who can't tell the colours apart.
 - **A sheet of paper** (`sheet`) is only for a message or an example of one.
@@ -85,7 +85,7 @@ People without a development setup can [suggest a line](https://github.com/gruz0
 
 Hidden lines are saved by their text, so a line you reword comes back for anyone who hid it.
 
-`src/content.test.ts` checks these rules. It also checks the table of message counts in `README.md`, so update the table when you add or remove a line.
+`src/content.test.ts` checks these rules. It also checks the table of message counts in `README.md`, so update the table when you add or remove a line, and the number in the home page's questions (`src/pages.ts`).
 
 `public/SETUP.md` repeats the writing rules, the purposes and the setup format for a user's AI. Change it with them. `src/lib/prompt.test.ts` checks that its example loads and that every purpose and placeholder is listed, but not the wording.
 
@@ -98,7 +98,7 @@ Hidden lines are saved by their text, so a line you reword comes back for anyone
 - The list of every line comes from `src/content.ts`, filled in with the details that the form shows as placeholders, so there is nothing to change here when a line changes.
 - `REQUEST_PAGE` is the page for connection requests, about the message type and not a purpose, so its `purposeId` is `null`. It needs two examples for every purpose that can be a connection request, and each has to fit in 200 characters. `src/pages.test.ts` checks both.
 - After adding a purpose or changing a heading, run `bun run capture:og` and look at the images.
-- `PageHeader`, `GuidedStep`, `ExampleCard`, `PageExamples`, `PageLines` and `PurposeLinks` are also rendered in Node, so they can't use the browser or `import.meta.env`.
+- `PageHeader`, `GuidedStep`, `ExampleCard`, `PageExamples`, `PageLines`, `HomeAbout` and `PurposeLinks` are also rendered in Node, so they can't use the browser or `import.meta.env`.
 
 ## Favicons
 
