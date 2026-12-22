@@ -29,6 +29,7 @@ function FirstQuestion({ page, base }: { page: Page | null; base: string }) {
         answered={answered}
         chosen={[]}
         recipient=""
+        missing={[]}
         canCancel={false}
         onChoosePurpose={nothing}
         onChooseRelationship={nothing}

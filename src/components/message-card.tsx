@@ -71,8 +71,8 @@ interface MessageCardProps {
   onSignoffOnChange: (on: boolean) => void
   onPsOnChange: (on: boolean) => void
   // There is an earlier message to return to
-  canGoBack: boolean
-  onBack: () => void
+  canUndo: boolean
+  onUndo: () => void
   onShuffleAll: () => void
   onCopy: () => void
   // The message for this recipient has been copied
@@ -105,6 +105,31 @@ function chooseId(part: Part) {
 // Takes the keyboard to a row's "Choose", scrolling it into view
 export function focusChoose(part: Part) {
   document.getElementById(chooseId(part))?.focus()
+}
+
+// The least of a row's lines that has to be on screen after opening them from the message
+const ENOUGH_LINES = 280
+
+// After opening a row's lines from the message, which is above the rows on a narrow screen
+function settleOpened(part: Part) {
+  const row = document.getElementById(chooseId(part))?.closest('li')
+  if (!row) return
+  const { top } = row.getBoundingClientRect()
+  if (top < 0 || top > window.innerHeight - ENOUGH_LINES) row.scrollIntoView({ block: 'start' })
+}
+
+// How long the second click of a double click can take
+const DOUBLE_CLICK = 500
+
+// Opening a row's lines can scroll them under the pointer, and the second click of a double click would then choose one
+function dropSecondClick() {
+  const drop = (event: MouseEvent) => {
+    if (event.detail < 2) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  window.addEventListener('click', drop, { capture: true })
+  setTimeout(() => window.removeEventListener('click', drop, { capture: true }), DOUBLE_CLICK)
 }
 
 // After opening or closing a row's lines. A list above that closed can take the start of this one off the screen, and
@@ -145,8 +170,8 @@ export function MessageCard({
   onOpenerOnChange,
   onSignoffOnChange,
   onPsOnChange,
-  canGoBack,
-  onBack,
+  canUndo,
+  onUndo,
   onShuffleAll,
   onCopy,
   canMoveOn,
@@ -170,6 +195,12 @@ export function MessageCard({
   }
   const panelId = useId()
 
+  function showLines(part: Part) {
+    onShowPanel(part)
+    dropSecondClick()
+    setTimeout(() => settleOpened(part))
+  }
+
   return (
     <Card className={className}>
       <CardHeader>
@@ -188,17 +219,16 @@ export function MessageCard({
               variant="outline"
               size="sm"
               className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-              aria-disabled={!canGoBack}
-              aria-label="Back to the previous message"
-              title="Back to the previous message"
-              onClick={onBack}
+              aria-disabled={!canUndo}
+              title="Go back to the previous message"
+              onClick={onUndo}
             >
               <Undo2 />
-              <span className="hidden sm:inline">Back</span>
+              <span className="sr-only sm:not-sr-only">Undo</span>
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={onShuffleAll}>
               <Shuffle />
-              <span className="sr-only sm:not-sr-only">Shuffle all</span>
+              Shuffle all
             </Button>
             {/* A fixed width, so "Copied" does not nudge the button beside it. Not `disabled` while something is
                 missing: the keyboard would skip it, and nobody would hear what to add. */}
@@ -315,7 +345,7 @@ export function MessageCard({
                   <button
                     key={key}
                     type="button"
-                    onClick={() => (field ? focusField(field) : onShowPanel(part))}
+                    onClick={() => (field ? focusField(field) : showLines(part))}
                     className={cn(
                       noteClass,
                       'hover:text-foreground hover:border-foreground/60 focus-visible:ring-ring cursor-pointer text-left whitespace-normal focus-visible:outline-hidden focus-visible:ring-[3px]',
@@ -330,12 +360,21 @@ export function MessageCard({
                   {segment.text}
                 </span>
               ) : (
+                // biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the pointer. The keyboard and screen readers have the same in the row's "Choose", and here the message reads as text
+                // biome-ignore lint/a11y/useKeyWithClickEvents: the same
                 <span
                   key={key}
-                  data-part={segment.part}
+                  data-part={part}
+                  onClick={() => {
+                    // They were selecting the text, to copy it themselves
+                    if (window.getSelection()?.isCollapsed === false) return
+                    showLines(part)
+                  }}
+                  onPointerEnter={() => onActivePartChange(part)}
+                  onPointerLeave={() => onActivePartChange(null)}
                   className={cn(
-                    'marker',
-                    PART_STYLES[segment.part].mark,
+                    'marker cursor-pointer',
+                    PART_STYLES[part].mark,
                     // Under the pointer or the keyboard, the highlighter covers the whole line
                     active && 'ring-foreground/50 bg-(--marker) ring-2',
                   )}
@@ -345,6 +384,11 @@ export function MessageCard({
               )
             })}
           </div>
+
+          {/* For the pointer only, like the shortcut it is about. The padding clears the sheet underneath. */}
+          <p aria-hidden data-pointer-hint className="text-muted-foreground pt-2 text-sm">
+            Click or tap a highlighted line to change it.
+          </p>
 
           {sharePrompt}
         </div>

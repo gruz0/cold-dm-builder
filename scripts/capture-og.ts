@@ -41,6 +41,8 @@ async function capture(browser: Browser, ownPage: Page | null, output: string) {
       [data-slot=card]:has(#your-message) { visibility: visible; gap: 0.75rem; padding: 0.75rem 1.5rem 0; }
       /* Bigger than on screen, so it can be read in a small preview */
       #your-message { font: 700 1.5rem var(--font-typed); letter-spacing: 0; text-transform: none; }
+      /* Nobody can click a line in an image */
+      [data-pointer-hint] { display: none; }
       /* A little tighter than on screen, so the longest message fits */
       .sheet { padding-block: 0.875rem; font-size: 0.9375rem; line-height: 1.45; }`,
   })

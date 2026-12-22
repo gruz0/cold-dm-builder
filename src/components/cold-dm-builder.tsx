@@ -72,6 +72,7 @@ import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { articleOverrideFor, fieldsFor, withDetail, withOtherArticle } from '../lib/role'
 import { scrollToShow } from '../lib/scroll'
 import { linesIn, lineUse, localDate, mergeSent, recentMixes, type SentMessage, writtenLine } from '../lib/sent'
+import { bringBack, putAside, type SetAside } from '../lib/set-aside'
 import { createSetup, createSetupFile, createSnapshot, parseSnapshot, type SetupSource } from '../lib/snapshot'
 import { firstStep, nextStep, previousStep, type Step, stepAfterExample } from '../lib/steps'
 import {
@@ -126,7 +127,9 @@ interface State {
   // Who the message was last copied for, which is '' without a name. Null when it has not been copied for anyone yet.
   copiedFor: string | null
   selection: Selection
-  // The messages shown before this one, for the Back button
+  // Lines that a switch or an emptied detail took out of the message, to put back when they can be used again
+  setAside: SetAside
+  // The messages shown before this one, for the Undo button
   history: History
   // Visible next to the counter: why a shuffle did nothing
   notice: string | null
@@ -208,6 +211,7 @@ function initialState(link: LinkValues, page: Page | null): State {
     batch: [],
     batchNotice: null,
     selection: EMPTY_SELECTION,
+    setAside: {},
     history: [],
     notice: null,
     keptNotice: null,
@@ -231,21 +235,26 @@ const LIST_CHANGED: BatchNotice = {
 // Keeps every pick that is still allowed, in the message and in the list for several people. When that puts another line
 // in the message, it should not be like the messages copied lately, and a connection request has to fit again: with
 // other lines for the same parts if there are any, or else with other lines for the rest too.
-function withAllowedLines(state: State, selection: Selection): State {
-  const allowed = { ...state, selection: reconcile(selection, derive(state).pools) }
+// With `keepLines`, a line that has to go is remembered, and one that can be used again comes back.
+function withAllowedLines(state: State, shown: Selection, keepLines = false): State {
+  const { pools } = derive(state)
+  const selection = keepLines ? bringBack(shown, state.setAside, pools) : shown
+  const cameBack = (Object.keys(shown.picks) as Part[]).some((part) => selection.picks[part] !== shown.picks[part])
+  const allowed = { ...state, selection: reconcile(selection, pools) }
   const parts = Object.keys(selection.picks) as Part[]
   const replaced = parts.filter((part) => allowed.selection.picks[part] !== selection.picks[part])
   const next =
-    replaced.length > 0
+    replaced.length > 0 || cameBack
       ? fitRequest(
           fitRequest({ ...allowed, selection: moveAwayFromRecent(replaced, derive(allowed).context) }, replaced),
         )
       : allowed
-  // A line that could have stayed made room for another one. Back returns it.
+  // A line that could have stayed made room for another one. Undo returns it.
   const gaveWay = parts.some((part) => !replaced.includes(part) && next.selection.picks[part] !== selection.picks[part])
   const batch = refreshBatch(state.batch, derive(next).context)
   return {
     ...next,
+    setAside: keepLines ? putAside(state.setAside, shown, next.selection, pools) : state.setAside,
     history: gaveWay ? remember(state.history, selection.picks) : state.history,
     batch,
     batchNotice: hasOtherLines(state.batch, batch) ? LIST_CHANGED : state.batchNotice,
@@ -263,12 +272,13 @@ function change(
     ownLines?: OwnLine[]
     hiddenLines?: string[]
   },
+  keepLines = false,
 ): State {
   const batchNotice = state.batchNotice === LIST_CHANGED ? LIST_CHANGED : null
   const next = { ...state, ...changes, notice: null, batchNotice, status: '' }
   // Going back to choose something else is choosing another message
   const example = next.example && matchesExample(next.profile, next.example) ? next.example : null
-  return withAllowedLines({ ...next, example }, state.selection)
+  return withAllowedLines({ ...next, example }, state.selection, keepLines)
 }
 
 // A connection request that is over the limit: try other lines once, for every unlocked part unless told otherwise
@@ -395,12 +405,13 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     } else target?.scrollIntoView({ block: 'nearest' })
   }, [state.step])
 
+  // For the switches and the details. Turning a part off and on, or typing a detail again, gives the same line.
   function updateProfile(patch: Partial<Profile>) {
-    setState(change(state, { profile: { ...profile, ...patch } }))
+    setState(change(state, { profile: { ...profile, ...patch } }, true))
   }
 
   // Applies a change that can take a locked line out of the message. The lock said it would stay, so say that it did not.
-  // Changing the answer back does not put the line back in the message. Back does.
+  // Changing the answer back does not put the line back in the message. Undo does.
   function changeFit(changes: Parameters<typeof change>[1]) {
     const next = change(state, changes)
     const replaced = (Object.keys(selection.picks) as Part[]).some(
@@ -529,7 +540,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       return
     }
     const line = textFor(part, derive(next).pools, next.selection.picks)
-    // Showing the line again does not put it back in the message. Back does.
+    // Showing the line again does not put it back in the message. Undo does.
     const history = remember(state.history, selection.picks)
     setState({ ...next, history, status: line ? `${said} ${PART_LABELS[part]} is now: ${line}` : said })
   }
@@ -572,7 +583,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     const patch: Partial<Profile> =
       part === 'opener' ? { openerOn: true } : part === 'signoff' ? { signoffOn: true } : { psOn: true }
     setState({
-      ...change(state, { profile: { ...profile, ...patch } }),
+      ...change(state, { profile: { ...profile, ...patch } }, true),
       status: `${PART_LABELS[part]} is on.`,
     })
     // The app has no P.S. lines of its own, so the next thing to do is to write one
@@ -610,7 +621,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     shuffleParts(targets, (picks) => `Message shuffled. ${compose(picks).text}`)
   }
 
-  function goBack() {
+  function undo() {
     if (!earlier) return
     setState({
       ...state,
@@ -689,6 +700,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       selection: next,
       // Going back would show what the last person got
       history: [],
+      setAside: {},
       recipient: '',
       copiedFor: null,
       notice: dropped ?? notice,
@@ -850,7 +862,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
   function changeField(field: FieldId, value: string) {
     if (isMessageField(field)) {
-      setState(change(state, { messageFields: { ...state.messageFields, [field]: value } }))
+      setState(change(state, { messageFields: { ...state.messageFields, [field]: value } }, true))
       return
     }
     updateProfile(withDetail(profile, field, value))
@@ -929,6 +941,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
             answered={state.answered}
             chosen={state.chosen}
             recipient={state.recipient}
+            missing={(missingPart && pools[missingPart].missing) ?? []}
             example={state.example}
             requestsOnly={page?.purposeId === null}
             homeUrl={import.meta.env.BASE_URL}
@@ -1009,8 +1022,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onOpenerOnChange={(openerOn) => updateProfile({ openerOn })}
           onSignoffOnChange={(signoffOn) => updateProfile({ signoffOn })}
           onPsOnChange={(psOn) => updateProfile({ psOn })}
-          canGoBack={earlier !== null}
-          onBack={goBack}
+          canUndo={earlier !== null}
+          onUndo={undo}
           onShuffleAll={shuffleAll}
           onCopy={copy}
           canMoveOn={canMoveOn}
