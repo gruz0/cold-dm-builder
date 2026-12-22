@@ -255,6 +255,9 @@ export const PURPOSES: Purpose[] = [
         t('no pitch deck and no booking link, just a short note.'),
         t("fair warning: this is a sales message, but I'll keep it to three sentences."),
         t("we haven't met, so here's the short version."),
+        // Short, so that a connection request still fits with the rest of the message
+        t("we haven't met, so I'll be brief."),
+        t('a short one from a stranger.'),
       ],
       known: [
         t("it's been a while."),
@@ -275,6 +278,9 @@ export const PURPOSES: Purpose[] = [
       t("If that's ever useful to you, or to someone you know, I'd love to hear about it."),
       t("If it's not for you, I'd be grateful if you passed my name to someone it might suit."),
       t('No pressure at all, I just wanted you to know in case it comes up.'),
+      // Short, for a connection request
+      t('Is that something you need right now?'),
+      t('Could you use a hand with that?'),
     ],
   },
   {
@@ -363,6 +369,9 @@ export const PURPOSES: Purpose[] = [
         t("we've never spoken, so I'll keep it short."),
         t("this is a cold message, but at least it's a short one."),
         t("we've never spoken, so feel free to say no to this."),
+        // Short, so that a connection request still fits with the rest of the message
+        t("we haven't met, so I'll be brief."),
+        t('a short one from a stranger.'),
       ],
       known: [
         t("it's been a while."),
@@ -377,6 +386,9 @@ export const PURPOSES: Purpose[] = [
       t("I'd love to talk to {target} about {reason}."),
       t("I'm trying to reach {target}, and I noticed you might know them."),
       t('I want to ask {target} about {reason}, and I thought you might know them.'),
+      // Short, for a connection request, so there is no room for the reason
+      t("I'm trying to reach {target}."),
+      t("I'd love to meet {target}."),
     ],
     // No context line asks for the intro, so every one of these has to
     ask: [
@@ -385,8 +397,10 @@ export const PURPOSES: Purpose[] = [
       t('Could you put us in touch, or would you rather not?'),
       t('If you know them well enough, would you mind introducing us?'),
       t('Would you be comfortable introducing us, or is there a better way to go about it?'),
-      // Short, so that a connection request still fits with the rest of the message
+      // Short, for a connection request
       t('Would you be up for introducing us?'),
+      t('Could you introduce us?'),
+      t('Do you know them well enough to introduce us?'),
     ],
   },
   {

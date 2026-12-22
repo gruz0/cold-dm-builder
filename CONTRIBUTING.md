@@ -77,7 +77,7 @@ The value of this app is in the lines. They are all in [`src/content.ts`](src/co
 - No "I hope this message finds you well", no "I'm reaching out because", no exclamation marks, emoji or arrows.
 - Openers that mention time ("it's been a while") go in "talked before" only. Openers that say you've never spoken go in "never talked" only.
 - An opener that assumes you're already connected ("we're connected here but…") must be marked `dmOnly`, because a connection request goes to someone you aren't connected to yet.
-- Keep lines short, around 110 characters at most. A connection request has 200 characters for the whole message (300 with LinkedIn Premium), so every purpose that allows one needs some short lines. `src/content.test.ts` checks that at least one whole message fits in 200.
+- Keep lines short, around 110 characters at most. A connection request has 200 characters for the whole message (300 with LinkedIn Premium), so every purpose that allows one needs some short lines. `src/content.test.ts` checks that at least 30 mixes of opener, context and ask fit in 200, with the example details.
 
 Hidden lines are saved by their text, so a line you reword comes back for anyone who hid it.
 

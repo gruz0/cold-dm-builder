@@ -108,10 +108,10 @@ export const PAGES: PurposePage[] = [
     label: 'Offering services',
     heading: 'LinkedIn messages to potential clients',
     intro:
-      'For freelancers and consultants: say what you do in one line, then ask if it’s useful. The lines were written by a person, not an AI, and nothing you type leaves your browser.',
+      'For freelancers and consultants: say what you do in one line, then ask if it’s useful. There’s no AI in the app: shuffle ready-made lines, change any of them to sound like you, and nothing you type leaves your browser.',
     title: 'LinkedIn messages to potential clients | Cold DM Builder',
     description:
-      'Short LinkedIn messages to potential clients, for freelancers and consultants. Written by a person, not an AI. Free, no account.',
+      'Short LinkedIn messages to potential clients, for freelancers and consultants. Shuffle ready-made lines and make them yours. Free, no account.',
     examples: [
       {
         relationship: 'new',
