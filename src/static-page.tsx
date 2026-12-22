@@ -9,14 +9,14 @@ import { FIRST_EXAMPLE } from './lib/example'
 import { firstStep, type Step } from './lib/steps'
 import { DEFAULT_PROFILE } from './lib/storage'
 import { cn } from './lib/utils'
-import type { PurposePage } from './pages'
+import type { Page } from './pages'
 
 const nothing = () => {}
 
 // The first question, as the app will show it, so nothing moves when it starts. It cannot be used before that, so it
 // is inert: a click or a name typed here would be lost. A link may have answered it, so then it only takes the room.
-function FirstQuestion({ page }: { page: PurposePage | null }) {
-  const answered: Step[] = page ? ['purpose'] : []
+function FirstQuestion({ page, base }: { page: Page | null; base: string }) {
+  const answered: Step[] = page?.purposeId ? ['purpose'] : []
   const purpose = PURPOSES.find(({ id }) => id === page?.purposeId) ?? PURPOSES[0]
   return (
     <div inert className="[.from-link_&]:invisible">
@@ -39,13 +39,15 @@ function FirstQuestion({ page }: { page: PurposePage | null }) {
         onCancel={nothing}
         onFinish={nothing}
         usingExample={false}
+        requestsOnly={page?.purposeId === null}
+        homeUrl={base}
       />
     </div>
   )
 }
 
 // What is in the HTML before the app starts, for search engines and slow connections. The app replaces it.
-export function StaticPage({ page, base }: { page: PurposePage | null; base: string }) {
+export function StaticPage({ page, base }: { page: Page | null; base: string }) {
   return (
     <div className="flex min-h-screen flex-col">
       <main className="container mx-auto max-w-6xl flex-1 px-4 py-8 md:py-12">
@@ -55,13 +57,13 @@ export function StaticPage({ page, base }: { page: PurposePage | null; base: str
               "from-link" for someone with a link that fills it in, who gets no example on the home page */}
           {page ? (
             <div className="space-y-8 [.set-up_&]:hidden">
-              <FirstQuestion page={page} />
+              <FirstQuestion page={page} base={base} />
               <PageExamples page={page} used={null} onUse={null} />
-              <PageLines page={page} onStart={null} />
+              {page.purposeId && <PageLines page={page} onStart={null} />}
             </div>
           ) : (
             <div className={cn(HOME_COLUMNS, '[.from-link_&]:hidden [.set-up_&]:hidden')}>
-              <FirstQuestion page={null} />
+              <FirstQuestion page={null} base={base} />
               <ExampleCard example={FIRST_EXAMPLE} action={null} used={false} onUse={null} />
             </div>
           )}

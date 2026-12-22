@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PURPOSES } from './content'
-import { PAGES, pageAt, pageExamples, pageFor, pageLines } from './pages'
+import { countCharacters, REQUEST_LIMIT } from './lib/builder'
+import { ALL_PAGES, PAGES, pageAt, pageExamples, pageFits, pageFor, pageLines, REQUEST_PAGE } from './pages'
 
 const BASE = '/cold-dm-builder/'
 
@@ -13,7 +14,7 @@ describe('the pages', () => {
 
   // People have shared these. A changed one is a dead link, because GitHub Pages has no redirects.
   it('keeps its addresses', () => {
-    expect(PAGES.map((page) => page.slug)).toEqual([
+    expect(ALL_PAGES.map((page) => page.slug)).toEqual([
       'looking-for-a-role',
       'hiring',
       'reconnecting',
@@ -22,12 +23,13 @@ describe('the pages', () => {
       'just-connected',
       'asking-for-an-intro',
       'thank-you-after-interview',
+      'connection-request',
     ])
   })
 
   it('has its own words on every page', () => {
     for (const key of ['title', 'description', 'heading', 'intro'] as const) {
-      expect(new Set(PAGES.map((page) => page[key])).size, key).toBe(PAGES.length)
+      expect(new Set(ALL_PAGES.map((page) => page[key])).size, key).toBe(ALL_PAGES.length)
     }
   })
 
@@ -51,6 +53,60 @@ describe('the pages', () => {
       "Hi Sarah,\n\nI'll keep this short, because you probably get a lot of these.\n\nWe're hiring a product designer at Acme.\n\nWould you be open to a quick chat, even if you're happy where you are?\n\nBest,\nAlex",
     )
     for (const page of PAGES) for (const { text } of pageExamples(page)) expect(text).not.toMatch(/[{}]/)
+  })
+})
+
+describe('the page for connection requests', () => {
+  const requests = PURPOSES.filter(({ format }) => format !== 'dm')
+
+  it('has two examples for every purpose that can be one, and none for the others', () => {
+    expect(REQUEST_PAGE.examples.map(({ purposeId }) => purposeId)).toEqual(requests.flatMap(({ id }) => [id, id]))
+  })
+
+  it('shows both relationships when the purpose has both', () => {
+    for (const { id, relationship } of requests) {
+      const shown = REQUEST_PAGE.examples.filter(({ purposeId }) => purposeId === id).map((lines) => lines.relationship)
+      expect(shown, id).toEqual(relationship ? [relationship, relationship] : ['new', 'known'])
+    }
+  })
+
+  it('has examples that use lines a connection request can have', () => {
+    for (const { purposeId, relationship, opener, context, ask } of REQUEST_PAGE.examples) {
+      const purpose = PURPOSES.find(({ id }) => id === purposeId)
+      const usable = (lines: { text: string; only?: string; dmOnly?: boolean }[] = []) =>
+        lines.filter((line) => !line.dmOnly && (!line.only || line.only === relationship)).map((line) => line.text)
+      expect(usable(purpose?.openers[relationship])).toContain(opener)
+      expect(usable(purpose?.context)).toContain(context)
+      expect(usable(purpose?.ask)).toContain(ask)
+    }
+  })
+
+  it('has examples that fit without Premium, each a different whole message', () => {
+    const texts = pageExamples(REQUEST_PAGE).map(({ text }) => text)
+    for (const text of texts) {
+      expect(countCharacters(text), text).toBeLessThanOrEqual(REQUEST_LIMIT)
+      expect(text).not.toMatch(/[{}]/)
+    }
+    expect(new Set(texts).size).toBe(texts.length)
+  })
+})
+
+describe('whether a page still fits', () => {
+  it('is about the purpose on a purpose’s page, whatever the format', () => {
+    expect(pageFits(pageFor('hiring'), 'hiring', 'dm', false)).toBe(true)
+    expect(pageFits(pageFor('hiring'), 'hiring', 'request', false)).toBe(true)
+    expect(pageFits(pageFor('hiring'), 'role', 'dm', true)).toBe(false)
+  })
+
+  it('is about the format on the page for connection requests, whatever the purpose', () => {
+    expect(pageFits(REQUEST_PAGE, 'role', 'request', false)).toBe(true)
+    expect(pageFits(REQUEST_PAGE, 'intro', 'request', false)).toBe(true)
+    expect(pageFits(REQUEST_PAGE, 'role', 'dm', false)).toBe(false)
+  })
+
+  it('waits for the answer while the purpose is being asked', () => {
+    expect(pageFits(REQUEST_PAGE, 'followup', 'dm', true)).toBe(true)
+    expect(pageFits(REQUEST_PAGE, 'followup', 'dm', false)).toBe(false)
   })
 })
 
@@ -90,7 +146,7 @@ describe('the lines on a page', () => {
 
 describe('finding the page at an address', () => {
   it('knows every page, with or without the slash at the end', () => {
-    for (const page of PAGES) {
+    for (const page of ALL_PAGES) {
       expect(pageAt(`${BASE}${page.slug}/`, BASE)).toBe(page)
       expect(pageAt(`${BASE}${page.slug}`, BASE)).toBe(page)
       expect(pageAt(`${BASE}${page.slug}/index.html`, BASE)).toBe(page)

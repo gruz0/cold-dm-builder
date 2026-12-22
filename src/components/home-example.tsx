@@ -5,7 +5,7 @@ import { type Example, FIRST_EXAMPLE, shuffleExample } from '../lib/example'
 import { Button } from './ui/button'
 import { UseExample } from './use-example'
 
-function labelFor({ purpose, relationship }: Example): string {
+export function exampleLabel({ purpose, relationship }: Example): string {
   // A purpose for one relationship has nothing to tell apart
   if (purpose.relationship) return purpose.label
   return `${purpose.label} · ${RELATIONSHIPS.find(({ value }) => value === relationship)?.label}`
@@ -36,7 +36,7 @@ export function ExampleCard({
         </h2>
         {action}
       </div>
-      <p className="text-muted-foreground text-sm">{labelFor(example)}</p>
+      <p className="text-muted-foreground text-sm">{exampleLabel(example)}</p>
       {/* As high as the longest message, so a shuffle does not change the size of the card */}
       <div
         id="example-message"
@@ -80,7 +80,7 @@ export function HomeExample({ used, onUse }: { used: Example | null; onUse: (exa
       />
       {/* Says nothing until the first shuffle */}
       <p role="status" className="sr-only">
-        {example === start ? '' : `${labelFor(example)}. ${example.text}`}
+        {example === start ? '' : `${exampleLabel(example)}. ${example.text}`}
       </p>
     </div>
   )

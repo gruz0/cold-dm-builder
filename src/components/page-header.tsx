@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { HOME, type PurposePage } from '../pages'
+import { HOME, type Page } from '../pages'
 
 // Also written into the HTML at build time, so it has no state and reads nothing from the browser
-export function PageHeader({ page, base, action }: { page: PurposePage | null; base: string; action: ReactNode }) {
+export function PageHeader({ page, base, action }: { page: Page | null; base: string; action: ReactNode }) {
   const { heading, intro } = page ?? HOME
   return (
     <header className="relative space-y-4">

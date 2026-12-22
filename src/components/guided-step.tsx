@@ -9,6 +9,7 @@ import {
   RELATIONSHIPS,
   type Relationship,
 } from '../content'
+import { effectiveFormat } from '../lib/builder'
 import { nextStep, type Step, stepsFor } from '../lib/steps'
 import type { Profile } from '../lib/storage'
 import { cn } from '../lib/utils'
@@ -28,6 +29,10 @@ interface GuidedStepProps {
   recipient: string
   // They pressed "Use this one" on an example, so its lines are what they get at the end
   usingExample: boolean
+  // On the page for connection requests: leaves out the purposes that cannot be one
+  requestsOnly: boolean
+  // Where all the purposes are
+  homeUrl: string
   // Someone who is already set up and only wants another purpose can back out
   canCancel: boolean
   onChoosePurpose: (id: PurposeId) => void
@@ -75,9 +80,11 @@ function questionFor(step: Step, purpose: Purpose): { title: string; hint?: stri
 }
 
 // What happens to the example they chose, which is no longer in front of them
-function exampleNote(step: Step, purpose: Purpose): string | null {
+function exampleNote(step: Step, purpose: Purpose, isRequest: boolean): string | null {
   if (step === 'recipient') return 'You’ll get the message you picked, with your own details in it.'
   if (step !== 'details') return null
+  // Longer details than the example's can push it over the limit
+  if (isRequest) return 'You’ll get the message you picked, or other lines if your details make it too long.'
   if (purpose.fields.every((field) => field.id === 'signature')) return 'You’ll get the message you picked.'
   return 'You’ll get the message you picked. Fill in all the details to keep every line.'
 }
@@ -125,7 +132,9 @@ export function GuidedStep(props: GuidedStepProps) {
   const steps = stepsFor(purpose, answered)
   const position = steps.indexOf(step) + 1
   const question = questionFor(step, purpose)
-  const note = props.usingExample ? exampleNote(step, purpose) : null
+  const note = props.usingExample
+    ? exampleNote(step, purpose, effectiveFormat(purpose, profile.format) === 'request')
+    : null
   const isLast = nextStep(step, purpose, answered) === null
   const body = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -148,7 +157,7 @@ export function GuidedStep(props: GuidedStepProps) {
   if (step === 'purpose') {
     content = (
       <div className="space-y-3">
-        {PURPOSES.map((option) => (
+        {PURPOSES.filter(({ format }) => !props.requestsOnly || format !== 'dm').map((option) => (
           <ChoiceButton
             key={option.id}
             label={option.label}
@@ -209,6 +218,15 @@ export function GuidedStep(props: GuidedStepProps) {
             {question.title}
           </h2>
           {question.hint && <p className="text-muted-foreground text-sm">{question.hint}</p>}
+          {step === 'purpose' && props.requestsOnly && (
+            <p className="text-muted-foreground text-sm">
+              These can be a connection request. For a direct message, start on the{' '}
+              <a href={props.homeUrl} className="text-foreground underline underline-offset-2">
+                home page
+              </a>
+              .
+            </p>
+          )}
           {note && <p className="text-sm">{note}</p>}
         </div>
 

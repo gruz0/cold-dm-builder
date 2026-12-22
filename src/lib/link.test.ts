@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PURPOSES } from '../content'
-import { pageAt, pageFor } from '../pages'
+import { pageAt, pageFor, REQUEST_PAGE } from '../pages'
 import { applyLink, linkOnPage, linkTo, parseLink, takeLink } from './link'
 import { DEFAULT_PROFILE } from './storage'
 
@@ -114,7 +114,7 @@ describe('applying a link', () => {
   })
 })
 
-describe('a link to a purpose’s own page', () => {
+describe('a link to a page of its own', () => {
   it('takes the purpose from the page', () => {
     expect(linkOnPage({ name: 'Sarah' }, pageFor('hiring'))).toEqual({ purposeId: 'hiring', name: 'Sarah' })
     expect(linkOnPage({}, pageFor('hiring'))).toEqual({ purposeId: 'hiring' })
@@ -122,6 +122,12 @@ describe('a link to a purpose’s own page', () => {
 
   it('lets the link name another purpose', () => {
     expect(linkOnPage({ purposeId: 'role' }, pageFor('hiring'))).toEqual({ purposeId: 'role' })
+  })
+
+  it('takes the format from the page for connection requests, unless the link has another one', () => {
+    expect(linkOnPage({ name: 'Sarah' }, REQUEST_PAGE)).toEqual({ format: 'request', name: 'Sarah' })
+    expect(linkOnPage({ purposeId: 'hiring' }, REQUEST_PAGE)).toEqual({ format: 'request', purposeId: 'hiring' })
+    expect(linkOnPage({ format: 'dm' }, REQUEST_PAGE)).toEqual({ format: 'dm' })
   })
 
   it('adds nothing on the home page', () => {

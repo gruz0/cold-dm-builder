@@ -19,7 +19,7 @@ bun run dev
 | Path | Purpose |
 | --- | --- |
 | `src/content.ts` | The purposes and every line the builder picks from |
-| `src/pages.ts` | The page of each purpose: its address, title, description, heading, example messages and list of lines |
+| `src/pages.ts` | The page of each purpose, and the one for connection requests: its address, title, description, heading, example messages and list of lines |
 | `src/static-page.tsx`, `src/build-pages.tsx`, `src/lib/page-html.ts` | The HTML of those pages and the sitemap. They run in Node, from the Vite plugin in `scripts/purpose-pages.ts` |
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
 | `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines, and what "Use this one" does with them |
@@ -55,7 +55,7 @@ bun run dev
 | `bun run lint` | Run the Biome linter |
 | `bun run preview` | Preview the production build locally (use `bunx vite preview --base /cold-dm-builder/` to match GitHub Pages) |
 | `bun run test` | Run the test suite once |
-| `bun run capture:og` | Recreate `public/og-image.png` and one image for each purpose in `public/og/` (1200×630) from the running app |
+| `bun run capture:og` | Recreate `public/og-image.png` and one image for each of the other pages in `public/og/` (1200×630) from the running app |
 
 ## Design
 
@@ -93,6 +93,7 @@ Hidden lines are saved by their text, so a line you reword comes back for anyone
 - Never change a slug that has been released. People have shared it, and GitHub Pages has no redirects.
 - Examples are built-in lines, copied exactly. When you reword a line in `src/content.ts` that is used in one, change it here too. `src/pages.test.ts` fails if you forget.
 - The list of every line comes from `src/content.ts`, filled in with the details that the form shows as placeholders, so there is nothing to change here when a line changes.
+- `REQUEST_PAGE` is the page for connection requests, about the message type and not a purpose, so its `purposeId` is `null`. It needs two examples for every purpose that can be a connection request, and each has to fit in 200 characters. `src/pages.test.ts` checks both.
 - After adding a purpose or changing a heading, run `bun run capture:og` and look at the images.
 - `PageHeader`, `GuidedStep`, `ExampleCard`, `PageExamples`, `PageLines` and `PurposeLinks` are also rendered in Node, so they can't use the browser or `import.meta.env`.
 
@@ -124,7 +125,7 @@ Ask for the setup from "Your saved setup" at the bottom of the page (**Copy setu
 - Never save a recipient's name, including the list for several people, who they are asked to introduce and why, or what was talked about in a call. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
 - Copied messages are saved with their lines as written, placeholders and all, never the finished text, because that has names in it. They stay out of the copied setup, which goes to AIs and into bug reports. Counts are shown as counts: no percentages and no "best line", because one person's messages are a small sample.
 - Links carry their values after the `#`, never after a `?`, because a recipient's name must not reach a server. `takeLink()` clears them and has to run before `initAnalytics()` in `src/main.tsx`. A link must not set saved details, because anyone can make one.
-- Choosing another purpose on a purpose's page goes to the home page's address, not to the new purpose's. Analytics reports the address, and what someone picks is not its business.
+- Choosing another purpose on a purpose's page, or a direct message on the page for connection requests, goes to the home page's address, not to a page about the new choice. Analytics reports the address, and what someone picks is not its business.
 - Analytics events are fixed names with no properties (`example-used`, `message-generated`, `message-copied`, `share-link-copied`). Never send message text, names or saved fields.
 - Don't claim reply rates or results, and don't state other LinkedIn limits: they change and can't be checked here.
 

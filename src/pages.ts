@@ -1,12 +1,12 @@
-import { type Line, PURPOSES, type PurposeId, RELATIONSHIPS, type Relationship } from './content'
+import { type Format, type Line, PURPOSES, type PurposeId, RELATIONSHIPS, type Relationship } from './content'
 import { fillLine, guessArticle } from './lib/builder'
 import { type Example, type ExampleLines, exampleFields, makeExample } from './lib/example'
 
 // Each purpose has an address of its own, with its own title and preview image: /cold-dm-builder/hiring/
+// Connection requests have one too, for every purpose that can be sent as one.
 // The build writes them (see scripts/purpose-pages.ts), and the app reads the address to know where it is.
 
-export interface PurposePage {
-  purposeId: PurposeId
+interface PageText {
   // Part of the address. People share it, so it should never change.
   slug: string
   // The name of the page in links to it
@@ -16,8 +16,20 @@ export interface PurposePage {
   // For search results and link previews
   title: string
   description: string
+}
+
+export interface PurposePage extends PageText {
+  purposeId: PurposeId
   examples: ExampleLines[]
 }
+
+// About a kind of message, not a purpose, so the purpose is still a question there
+export interface RequestPage extends PageText {
+  purposeId: null
+  examples: (ExampleLines & { purposeId: PurposeId })[]
+}
+
+export type Page = PurposePage | RequestPage
 
 export const HOME = {
   title: 'Cold DM Builder: short LinkedIn messages, no AI',
@@ -229,6 +241,95 @@ export const PAGES: PurposePage[] = [
   },
 ]
 
+export const REQUEST_PAGE: RequestPage = {
+  purposeId: null,
+  // No number in it, because LinkedIn can change the limit and the address has to stay
+  slug: 'connection-request',
+  label: 'Connection requests',
+  heading: 'LinkedIn connection request messages',
+  intro:
+    'A hello, what it’s about and one question, in 200 characters, or 300 with LinkedIn Premium. Their name and your sign-off count too. There’s no AI in the app: shuffle ready-made lines that fit, change any of them to sound like you, and nothing you type leaves your browser.',
+  title: 'LinkedIn connection request messages | Cold DM Builder',
+  description:
+    'LinkedIn connection request messages that fit in 200 characters, with the name and the sign-off. Shuffle ready-made lines and make them yours. Free, no account.',
+  // Two for each purpose that can be a connection request, in the order of PURPOSES. All of them fit without Premium.
+  examples: [
+    {
+      purposeId: 'role',
+      relationship: 'new',
+      opener: "doors don't open by themselves, so I'm knocking.",
+      context: "I'm looking for my next role as {a:role}.",
+      ask: 'Is your team looking for anyone like that, now or soon?',
+    },
+    {
+      purposeId: 'role',
+      relationship: 'known',
+      opener: "it's been a while.",
+      context: "I'm looking for {a:role} role at {company_type}.",
+      ask: "If you hear of anything, I'd be grateful if you thought of me.",
+    },
+    {
+      purposeId: 'hiring',
+      relationship: 'new',
+      opener: "we haven't met, but your profile stood out.",
+      context: "We're hiring {a:role} at {company}.",
+      ask: "Would you be open to a quick chat, even if you're happy where you are?",
+    },
+    {
+      purposeId: 'hiring',
+      relationship: 'known',
+      opener: "we haven't talked in ages, but I thought of you for this.",
+      context: 'We have an opening for {a:role} at {company}.',
+      ask: "Not sure you're looking, but if you are, I'd love to talk.",
+    },
+    {
+      purposeId: 'reconnect',
+      relationship: 'known',
+      opener: "it's been a while.",
+      context: "I've been meaning to write to you, and today I finally did.",
+      ask: "What's new since we last talked?",
+    },
+    {
+      purposeId: 'reconnect',
+      relationship: 'known',
+      opener: 'long time no talk.',
+      context: 'No agenda, I just wanted to say hello.',
+      ask: "What's keeping you busy these days?",
+    },
+    {
+      purposeId: 'services',
+      relationship: 'new',
+      opener: "we haven't met, so I'll be brief.",
+      context: 'I {service}.',
+      ask: 'Is that something you need right now?',
+    },
+    {
+      purposeId: 'services',
+      relationship: 'known',
+      opener: 'quick update from me.',
+      context: 'These days I {service}.',
+      ask: 'No pressure at all, I just wanted you to know in case it comes up.',
+    },
+    {
+      purposeId: 'intro',
+      relationship: 'new',
+      opener: 'a short one from a stranger.',
+      context: "I'm trying to reach {target}.",
+      ask: 'Do you know them well enough to introduce us?',
+    },
+    {
+      purposeId: 'intro',
+      relationship: 'known',
+      opener: 'I have a small favour to ask.',
+      context: "I'd love to talk to {target} about {reason}.",
+      ask: 'Could you introduce us?',
+    },
+  ],
+}
+
+// Every page but the home page, in the order of the links to them
+export const ALL_PAGES: Page[] = [...PAGES, REQUEST_PAGE]
+
 export function pageFor(purposeId: PurposeId): PurposePage {
   const page = PAGES.find((candidate) => candidate.purposeId === purposeId)
   if (!page) throw new Error(`There is no page for the purpose "${purposeId}".`)
@@ -236,17 +337,25 @@ export function pageFor(purposeId: PurposeId): PurposePage {
 }
 
 // The page at an address, or null for the home page. `base` is where the app is served, with a slash at the end.
-export function pageAt(pathname: string, base: string): PurposePage | null {
+export function pageAt(pathname: string, base: string): Page | null {
   if (!pathname.startsWith(base)) return null
   const slug = pathname
     .slice(base.length)
     .replace(/index\.html$/, '')
     .replace(/\/$/, '')
-  return PAGES.find((page) => page.slug === slug) ?? null
+  return ALL_PAGES.find((page) => page.slug === slug) ?? null
 }
 
-export function pageExamples(page: PurposePage): Example[] {
-  return page.examples.map((lines) => makeExample(page.purposeId, lines))
+// Whether the page is still about the message being written. `asking` is while the purpose is being asked: on the page
+// for connection requests, a saved purpose that cannot be one is about to be replaced.
+export function pageFits(page: Page, purposeId: PurposeId, format: Format, asking: boolean): boolean {
+  if (page.purposeId) return page.purposeId === purposeId
+  return asking || format === 'request'
+}
+
+export function pageExamples(page: Page): Example[] {
+  if (page.purposeId) return page.examples.map((lines) => makeExample(page.purposeId, lines))
+  return page.examples.map((lines) => makeExample(lines.purposeId, lines))
 }
 
 export interface LineGroup {

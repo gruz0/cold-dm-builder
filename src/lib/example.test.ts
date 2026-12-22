@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_MESSAGE_FIELDS, type Fields, PURPOSES } from '../content'
-import { PAGES, pageExamples } from '../pages'
+import { PAGES, pageExamples, REQUEST_PAGE } from '../pages'
 import { buildPools, EMPTY_SELECTION, effectiveFormat, reconcile } from './builder'
 import {
   applyExample,
@@ -96,6 +96,14 @@ describe('using an example', () => {
     for (const example of examples) {
       const profile = applyExample(DEFAULT_PROFILE, example)
       expect(matchesExample(profile, example)).toBe(true)
+      const selection = pickExample(EMPTY_SELECTION, example)
+      expect(reconcile(selection, poolsWith(profile, EVERY_FIELD))).toEqual(selection)
+    }
+  })
+
+  it('keeps every line of the ones on the page for connection requests', () => {
+    for (const example of pageExamples(REQUEST_PAGE)) {
+      const profile = applyExample({ ...DEFAULT_PROFILE, format: 'request' }, example)
       const selection = pickExample(EMPTY_SELECTION, example)
       expect(reconcile(selection, poolsWith(profile, EVERY_FIELD))).toEqual(selection)
     }

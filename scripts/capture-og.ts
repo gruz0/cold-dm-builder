@@ -1,12 +1,12 @@
 import { mkdir } from 'node:fs/promises'
 import { type Browser, chromium } from 'playwright-core'
 import { PURPOSES } from '../src/content'
-import { PAGES, type PurposePage } from '../src/pages'
+import { ALL_PAGES, type Page } from '../src/pages'
 
-// Renders the 1200x630 Open Graph images from the running app: the home page's, and one for each purpose.
+// Renders the 1200x630 Open Graph images from the running app: the home page's, and one for each of the others.
 const address = 'http://127.0.0.1:4173/'
 
-async function capture(browser: Browser, purposePage: PurposePage | null, output: string) {
+async function capture(browser: Browser, ownPage: Page | null, output: string) {
   // Zoomed in, so the text stays readable in a small preview: 1040x546 becomes 1200x630
   const page = await browser.newPage({
     viewport: { width: 1040, height: 546 },
@@ -19,9 +19,9 @@ async function capture(browser: Browser, purposePage: PurposePage | null, output
     // The same lines every time, so the image only changes when the page does
     Math.random = () => 0
   })
-  await page.goto(address + (purposePage ? `${purposePage.slug}/` : ''), { waitUntil: 'networkidle' })
+  await page.goto(address + (ownPage ? `${ownPage.slug}/` : ''), { waitUntil: 'networkidle' })
   // The details that the form shows as placeholders
-  const purpose = PURPOSES.find(({ id }) => id === (purposePage?.purposeId ?? 'role')) ?? PURPOSES[0]
+  const purpose = PURPOSES.find(({ id }) => id === (ownPage?.purposeId ?? 'role')) ?? PURPOSES[0]
   // They fold away once they are filled in, or when only the name is asked for
   await page.locator('[data-slot=card] details').evaluateAll((all) => {
     for (const details of all) (details as HTMLDetailsElement).open = true
@@ -30,10 +30,10 @@ async function capture(browser: Browser, purposePage: PurposePage | null, output
   await page.fill('#recipient', 'Sarah')
   await page.locator('#recipient').blur()
   // Every preview would say "Your message" otherwise, and nothing would tell the pages apart
-  if (purposePage) {
+  if (ownPage) {
     await page.locator('#your-message').evaluate((heading, text) => {
       heading.textContent = text
-    }, purposePage.heading)
+    }, ownPage.heading)
   }
   await page.addStyleTag({
     content: `*, *::before, *::after { animation: none !important; transition: none !important; }
@@ -79,7 +79,7 @@ try {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] })
   await mkdir('public/og', { recursive: true })
   await capture(browser, null, 'public/og-image.png')
-  for (const page of PAGES) await capture(browser, page, `public/og/${page.slug}.png`)
+  for (const page of ALL_PAGES) await capture(browser, page, `public/og/${page.slug}.png`)
   await browser.close()
 } finally {
   server.kill()

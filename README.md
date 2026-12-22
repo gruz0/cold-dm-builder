@@ -39,6 +39,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 - Eight purposes: looking for a role, hiring, reconnecting, offering services (for freelancers and consultants), following up on a message that got no reply, saying hello to someone you've just connected with, asking for an intro to someone they may know, and saying thanks after a call or a job interview. A first visit asks one question at a time (purpose, talked before, the recipient's name, your details) and then shows the builder. Reconnecting, following up, just connected and thanks after a call skip "talked before". Your own name comes last, with the details, and goes under your sign-off. Reconnecting and following up need nothing else from you. After that, the card is headed by the purpose, and the pencil next to it asks the first question again. The details that are saved fold into one line, with "Edit", once they're filled in. What changes with each message stays in view
 - An example message on the home page, beside the first question of a first visit, or below it on a small screen. Shuffle shows one for another purpose, made from the built-in lines with made-up names and details. "Use this one" answers the purpose and "talked before", asks for the rest, and then shows that message with your details in it. It's gone once the questions are answered, and a link that fills in the builder skips it
 - A page for each purpose, such as [`/hiring/`](https://gruz0.github.io/cold-dm-builder/hiring/), with two example messages, each with "Use this one", every built-in line it can use, and that purpose already chosen (see [A page for each purpose](#a-page-for-each-purpose))
+- A page for connection requests, [`/connection-request/`](https://gruz0.github.io/cold-dm-builder/connection-request/), with ten examples that fit in 200 characters and the message type already chosen (see [A page for connection requests](#a-page-for-connection-requests))
 - Never talked or talked before, which decides which openers can be picked (reconnecting and thanks after a call always mean talked before, and following up and just connected have their own openers)
 - Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to 200 characters, the limit on LinkedIn's help page, counted live including the name, the P.S. and the sign-off. "I have LinkedIn Premium" under the count raises it to 300, the limit LinkedIn's own form shows with Premium, and is remembered. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up, just connected and thanks after a call are direct messages only, so they have no toggle
 - Shuffle one part (opener, context, ask, sign-off, P.S.) or all of them, and lock a part to keep it. The crossed arrows shuffle that part and the padlock locks it, with a key above the rows. "Choose" opens the part's panel, where a switch leaves an empty line before the opener, context or ask, if the message reads better broken up
@@ -80,6 +81,12 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 
 Each has its own title, description and preview image, so a shared link says what it is for. It is the same builder with the same saved details. The first questions skip the purpose, and choosing another one takes you to the home page's address.
 
+## A page for connection requests
+
+<https://gruz0.github.io/cold-dm-builder/connection-request/> opens the builder with "Connection request" chosen. It has two example messages for each of the five purposes that can be a connection request, with their character counts, and each has "Use this one". Longer details than the example's can push a message over the limit, and then other lines take over.
+
+The first question leaves out following up, just connected and thanks after a call, because they are direct messages only. If one of them is your saved purpose, the page asks for the purpose again, and you can keep yours. Keeping it, or switching to a direct message, takes you to the home page's address.
+
 ## Links that fill in the builder
 
 ```
@@ -88,10 +95,10 @@ https://gruz0.github.io/cold-dm-builder/hiring/#talked=no&format=request&name=Sa
 
 | Key | Values |
 | --- | --- |
-| `purpose` | `role`, `hiring`, `reconnect`, `services`, `followup`, `connected`, `intro`, `thanks`. Only needed on the home page's address, as in `/cold-dm-builder/#purpose=hiring`. On a purpose's own page it wins over the page |
+| `purpose` | `role`, `hiring`, `reconnect`, `services`, `followup`, `connected`, `intro`, `thanks`. Only needed on the home page's address, as in `/cold-dm-builder/#purpose=hiring`. On a page of its own it wins over the page |
 | `name` | The recipient's first name, up to 60 characters |
 | `talked` | `no` or `yes` |
-| `format` | `dm` or `request` (a connection request) |
+| `format` | `dm` or `request` (a connection request). Not needed on the page for connection requests |
 
 Every key is optional, and anything the builder doesn't know is ignored. On a first visit, the questions a link answers are skipped. After that, the link's purpose, talked before and message type replace your last choices, as if you had clicked them. Your own details and lines can't be set by a link.
 

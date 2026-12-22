@@ -1,5 +1,5 @@
 import { type Format, PURPOSES, type Purpose, type PurposeId, type Relationship } from '../content'
-import { type PurposePage, pageFor } from '../pages'
+import { type Page, pageFor } from '../pages'
 import type { Step } from './steps'
 import type { Profile } from './storage'
 
@@ -53,9 +53,10 @@ export function takeLink(): LinkValues {
   return parseLink(hash)
 }
 
-// A purpose's own page chooses the purpose, unless the link names another one
-export function linkOnPage(link: LinkValues, page: PurposePage | null): LinkValues {
-  return page ? { purposeId: page.purposeId, ...link } : link
+// A purpose's own page chooses the purpose, and the one for connection requests chooses that, unless the link says otherwise
+export function linkOnPage(link: LinkValues, page: Page | null): LinkValues {
+  if (!page) return link
+  return page.purposeId ? { purposeId: page.purposeId, ...link } : { format: 'request', ...link }
 }
 
 // The choices a link makes, as if they had been clicked, and the first-visit questions it already answers.
