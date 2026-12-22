@@ -48,7 +48,7 @@ export interface Saved {
 
 // What there is to delete for each item, to disable the ones that are already empty
 export function resetCounts(saved: Saved): Record<ResetItem, number> {
-  const { fields, articleOverride } = saved.profile
+  const { fields, articleOverride, hiringArticleOverride } = saved.profile
   return {
     ownLines: saved.ownLines.length,
     signoffLines: saved.signoffLines.length,
@@ -57,8 +57,11 @@ export function resetCounts(saved: Saved): Record<ResetItem, number> {
     sentMessages: saved.sentMessages.length,
     name: fields.signature.trim() ? 1 : 0,
     details:
-      [fields.role, fields.companyType, fields.company, fields.service].filter((value) => value.trim()).length +
-      (articleOverride ? 1 : 0),
+      [fields.role, fields.hiringRole, fields.companyType, fields.company, fields.service].filter((value) =>
+        value.trim(),
+      ).length +
+      (articleOverride ? 1 : 0) +
+      (hiringArticleOverride ? 1 : 0),
     // Choices always exist: they are what the page is set to
     choices: 1,
   }
@@ -72,10 +75,12 @@ export function applyReset(saved: Saved, choice: ResetChoice): Saved {
   if (choice.name) profile.fields.signature = ''
   if (choice.details) {
     profile.fields.role = ''
+    profile.fields.hiringRole = ''
     profile.fields.companyType = ''
     profile.fields.company = ''
     profile.fields.service = ''
     profile.articleOverride = null
+    profile.hiringArticleOverride = null
   }
   if (choice.choices) {
     profile = {
@@ -110,12 +115,12 @@ const LABELS: Record<ResetItem, (count: number) => string> = {
   hiddenLines: () => 'your list of hidden lines',
   sentMessages: () => 'your list of copied messages',
   name: () => 'your name',
-  details: () => 'your role, company, kind of company and what you do',
+  details: () => 'your roles, company, kind of company and what you do',
   choices: () =>
     'your choices (purpose, talked before, who sent the request, message type, LinkedIn Premium, which parts are on, line breaks and locks)',
 }
 
-// "your name and your role, company, kind of company and what you do", for the question before deleting
+// "your name and your roles, company, kind of company and what you do", for the question before deleting
 export function describeReset(choice: ResetChoice, counts: Record<ResetItem, number>): string {
   const parts = RESET_ITEMS.filter((item) => choice[item]).map((item) => LABELS[item](counts[item]))
   if (parts.length < 2) return parts.join('')

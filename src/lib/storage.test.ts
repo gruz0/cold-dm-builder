@@ -30,12 +30,14 @@ describe('parseProfile', () => {
     const saved = {
       fields: {
         role: 'UX designer',
+        hiringRole: 'MBA intern',
         companyType: 'a studio',
         company: 'Acme',
         service: 'fix billing',
         signature: 'Alex',
       },
       articleOverride: { word: 'ux', article: 'a' },
+      hiringArticleOverride: { word: 'mba', article: 'an' },
       purposeId: 'hiring',
       relationship: 'known',
       requestFrom: 'them',
@@ -48,6 +50,32 @@ describe('parseProfile', () => {
       setupDone: false,
     }
     expect(parseProfile(JSON.stringify(saved))).toEqual(saved)
+  })
+
+  describe('a save from when both purposes had the same role', () => {
+    const override = { word: 'ux', article: 'a' }
+    const rolesOf = (purposeId: string) => {
+      const saved = { fields: { role: 'UX designer' }, articleOverride: override, purposeId }
+      const { fields, articleOverride, hiringArticleOverride } = parseProfile(JSON.stringify(saved))
+      return { role: fields.role, hiringRole: fields.hiringRole, articleOverride, hiringArticleOverride }
+    }
+    const looking = { role: 'UX designer', articleOverride: override }
+    const hiring = { hiringRole: 'UX designer', hiringArticleOverride: override }
+
+    it('goes to the purpose it was last used for', () => {
+      expect(rolesOf('role')).toEqual({ ...looking, hiringRole: '', hiringArticleOverride: null })
+      expect(rolesOf('hiring')).toEqual({ ...hiring, role: '', articleOverride: null })
+    })
+
+    it('goes to both when the last purpose was another one', () => {
+      expect(rolesOf('followup')).toEqual({ ...looking, ...hiring })
+    })
+
+    it('is only divided once', () => {
+      const first = parseProfile(JSON.stringify({ fields: { role: 'UX designer' }, purposeId: 'role' }))
+      const later = parseProfile(JSON.stringify({ ...first, purposeId: 'hiring' }))
+      expect(later.fields).toEqual(first.fields)
+    })
   })
 
   it('ignores values it does not recognise, field by field', () => {

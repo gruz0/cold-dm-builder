@@ -30,8 +30,8 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
   },
   name: { label: 'Your name', hint: (count) => (count ? 'The name under your sign-off' : 'Not entered') },
   details: {
-    label: 'Your role, company, kind of company and what you do',
-    hint: (count) => (count ? 'And the a/an choice for the role' : 'Not entered'),
+    label: 'Your roles, company, kind of company and what you do',
+    hint: (count) => (count ? 'And the a/an choice for each role' : 'Not entered'),
   },
   choices: {
     label: 'Your choices',

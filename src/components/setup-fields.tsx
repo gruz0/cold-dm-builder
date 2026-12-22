@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { FieldId, Fields, Purpose } from '../content'
 import { type Article, resolveArticle } from '../lib/builder'
+import { articleOverrideFor } from '../lib/role'
 import type { Profile } from '../lib/storage'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -69,8 +70,8 @@ export function DetailsFields({
   onToggleArticle,
   className = 'space-y-4',
 }: DetailsFieldsProps) {
-  const role = profile.fields.role.trim()
-  const article: Article = resolveArticle(profile.fields.role, profile.articleOverride)
+  const role = fields.role.trim()
+  const article: Article = resolveArticle(role, articleOverrideFor(profile))
   const otherArticle: Article = article === 'a' ? 'an' : 'a'
 
   return (

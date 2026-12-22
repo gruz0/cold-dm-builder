@@ -1,7 +1,6 @@
 import type { Format, PurposeId, Relationship, RequestFrom, SavedFields } from '../content'
 import { PURPOSES, REQUEST_FROM, SIGNOFFS } from '../content'
 import {
-  type Article,
   type ArticleOverride,
   isSameLine,
   type LineBreaks,
@@ -31,6 +30,8 @@ const SHARE_KEY = 'cold-dm-builder:share-asked'
 export interface Profile {
   fields: SavedFields
   articleOverride: ArticleOverride | null
+  // The same, for the role they are hiring for
+  hiringArticleOverride: ArticleOverride | null
   purposeId: PurposeId
   relationship: Relationship
   requestFrom: RequestFrom
@@ -48,8 +49,9 @@ export interface Profile {
 }
 
 export const DEFAULT_PROFILE: Profile = {
-  fields: { role: '', companyType: '', company: '', service: '', signature: '' },
+  fields: { role: '', hiringRole: '', companyType: '', company: '', service: '', signature: '' },
   articleOverride: null,
+  hiringArticleOverride: null,
   purposeId: 'role',
   relationship: 'new',
   // Nobody has answered yet, so no line may say who sent the request
@@ -81,6 +83,32 @@ function parseJson(raw: string | null): unknown {
   }
 }
 
+function parseOverride(value: unknown): ArticleOverride | null {
+  if (!isRecord(value) || typeof value.word !== 'string') return null
+  return value.article === 'a' || value.article === 'an' ? { word: value.word, article: value.article } : null
+}
+
+type Roles = Pick<Profile, 'articleOverride' | 'hiringArticleOverride'> & Pick<SavedFields, 'role' | 'hiringRole'>
+
+// There used to be one role for both purposes. A save from then, or a setup written for then, has it go to the purpose
+// it was last used for. When that was another purpose there is no telling, so both get it and nothing is lost.
+function parseRoles(saved: Record<string, unknown>, fields: Record<string, unknown>, purposeId: PurposeId): Roles {
+  const role = text(fields.role)
+  const articleOverride = parseOverride(saved.articleOverride)
+  if (fields.hiringRole !== undefined) {
+    const hiringArticleOverride = parseOverride(saved.hiringArticleOverride)
+    return { role, articleOverride, hiringRole: text(fields.hiringRole), hiringArticleOverride }
+  }
+  const forHiring = purposeId !== 'role'
+  const forLooking = purposeId !== 'hiring'
+  return {
+    role: forLooking ? role : '',
+    articleOverride: forLooking ? articleOverride : null,
+    hiringRole: forHiring ? role : '',
+    hiringArticleOverride: forHiring ? articleOverride : null,
+  }
+}
+
 // Anything missing or unrecognised falls back to the default, so an old or hand-edited save cannot break the page
 export function parseProfile(raw: string | null): Profile {
   const saved = parseJson(raw)
@@ -88,19 +116,21 @@ export function parseProfile(raw: string | null): Profile {
 
   const fields = isRecord(saved.fields) ? saved.fields : {}
   const breaks = isRecord(saved.lineBreaks) ? saved.lineBreaks : {}
-  const override = isRecord(saved.articleOverride) ? saved.articleOverride : null
-  const article: Article | null = override?.article === 'a' || override?.article === 'an' ? override.article : null
+  const purposeId = PURPOSES.find((purpose) => purpose.id === saved.purposeId)?.id ?? DEFAULT_PROFILE.purposeId
+  const { role, hiringRole, articleOverride, hiringArticleOverride } = parseRoles(saved, fields, purposeId)
 
   return {
     fields: {
-      role: text(fields.role),
+      role,
+      hiringRole,
       companyType: text(fields.companyType),
       company: text(fields.company),
       service: text(fields.service),
       signature: text(fields.signature),
     },
-    articleOverride: article && typeof override?.word === 'string' ? { word: override.word, article } : null,
-    purposeId: PURPOSES.find((purpose) => purpose.id === saved.purposeId)?.id ?? DEFAULT_PROFILE.purposeId,
+    articleOverride,
+    hiringArticleOverride,
+    purposeId,
     relationship: saved.relationship === 'known' ? 'known' : 'new',
     requestFrom: REQUEST_FROM.find(({ value }) => value === saved.requestFrom)?.value ?? DEFAULT_PROFILE.requestFrom,
     format: saved.format === 'request' ? 'request' : 'dm',

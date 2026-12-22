@@ -1,8 +1,8 @@
 import {
-  FIELD_NOTE_NAMES,
   type FieldId,
   type Fields,
   type Format,
+  fieldNoteName,
   type Line,
   PLACEHOLDER_FIELDS,
   type Purpose,
@@ -516,7 +516,9 @@ function builtInPool(part: OwnLinePart, settings: Settings): Pool {
     if (text) {
       candidates.push({ key: line.key, text })
     } else {
-      const needs = join(missingFields(line.text, settings.fields).map((field) => FIELD_NOTE_NAMES[field]))
+      const needs = join(
+        missingFields(line.text, settings.fields).map((field) => fieldNoteName(field, settings.purpose)),
+      )
       unavailable.push({ key: line.key, text: line.text, reason: `Add ${needs} to use it.` })
     }
   }
@@ -538,7 +540,7 @@ function builtInPool(part: OwnLinePart, settings: Settings): Pool {
   if (!needed?.length) {
     return { candidates, unavailable, hidden, note: 'There is no line for this combination yet.' }
   }
-  const add = `Add ${join(needed.map((field) => FIELD_NOTE_NAMES[field]))}`
+  const add = `Add ${join(needed.map((field) => fieldNoteName(field, settings.purpose)))}`
   return {
     candidates,
     unavailable,

@@ -1,7 +1,7 @@
 import {
   EMPTY_MESSAGE_FIELDS,
-  FIELD_NOTE_NAMES,
   type Fields,
+  fieldNoteName,
   PLACEHOLDER_FIELDS,
   PURPOSES,
   type Purpose,
@@ -163,9 +163,9 @@ export function matchesExample(profile: Profile, { purpose, relationship, reques
 }
 
 // The details its lines cannot do without, as a list to read, or '' when every line works without any
-export function neededDetails({ picks }: Example): string {
+export function neededDetails({ purpose, picks }: Example): string {
   const names = Object.values(picks).flatMap((line) => placeholdersIn(line ?? ''))
-  return join([...new Set(names.map((name) => FIELD_NOTE_NAMES[PLACEHOLDER_FIELDS[name]]))])
+  return join([...new Set(names.map((name) => fieldNoteName(PLACEHOLDER_FIELDS[name], purpose)))])
 }
 
 // Puts the example's lines in the message. It has to wait until the details are filled in: a line whose details are

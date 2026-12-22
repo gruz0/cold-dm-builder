@@ -8,8 +8,16 @@ const own: OwnLine = { id: 'o1', purposeId: 'role', part: 'opener', relationship
 const saved: Saved = {
   profile: {
     ...DEFAULT_PROFILE,
-    fields: { role: 'designer', companyType: 'a studio', company: 'Acme', service: 'fix billing', signature: 'Alex' },
-    articleOverride: { word: 'ux', article: 'a' } as never,
+    fields: {
+      role: 'designer',
+      hiringRole: 'MBA intern',
+      companyType: 'a studio',
+      company: 'Acme',
+      service: 'fix billing',
+      signature: 'Alex',
+    },
+    articleOverride: { word: 'ux', article: 'a' },
+    hiringArticleOverride: { word: 'mba', article: 'an' },
     purposeId: 'hiring',
     relationship: 'known',
     requestFrom: 'me',
@@ -63,10 +71,11 @@ describe('applyReset', () => {
     expect(next.profile.setupDone).toBe(true)
   })
 
-  it('deletes the role, company, kind of company and service with the a/an choice, but not the name', () => {
+  it('deletes both roles, company, kind of company and service with the a/an choice, but not the name', () => {
     const next = applyReset(saved, only('details'))
-    expect(next.profile.fields).toEqual({ role: '', companyType: '', company: '', service: '', signature: 'Alex' })
+    expect(next.profile.fields).toEqual({ ...DEFAULT_PROFILE.fields, signature: 'Alex' })
     expect(next.profile.articleOverride).toBeNull()
+    expect(next.profile.hiringArticleOverride).toBeNull()
   })
 
   it('puts the choices back and asks the first questions again, keeping details and lines', () => {
@@ -75,6 +84,7 @@ describe('applyReset', () => {
       ...DEFAULT_PROFILE,
       fields: saved.profile.fields,
       articleOverride: saved.profile.articleOverride,
+      hiringArticleOverride: saved.profile.hiringArticleOverride,
     })
     expect(next.profile.setupDone).toBe(false)
     expect(next.ownLines).toEqual(saved.ownLines)
@@ -109,7 +119,7 @@ describe('resetCounts', () => {
       hiddenLines: 2,
       sentMessages: 1,
       name: 1,
-      details: 5,
+      details: 7,
       choices: 1,
     })
     expect(resetCounts(applyReset(saved, only('ownLines', 'name', 'details')))).toMatchObject({
