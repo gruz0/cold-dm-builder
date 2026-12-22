@@ -27,8 +27,8 @@ export function CopyLink({ link }: { link: string }) {
         Share your choices
       </h3>
       <p className="text-muted-foreground max-w-md text-sm">
-        The link opens the builder with the purpose, talked before and message type you chose. Names and your details
-        are not in it.
+        The link opens the builder with the purpose, whether you’ve talked before, and the message type. Names and your
+        details are not in it.
       </p>
       {/* Wraps for someone with large text on a narrow screen */}
       <Button

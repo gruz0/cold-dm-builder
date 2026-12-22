@@ -104,15 +104,15 @@ export function applyReset(saved: Saved, choice: ResetChoice): Saved {
 }
 
 const LABELS: Record<ResetItem, (count: number) => string> = {
-  ownLines: (count) => `${count} of your openers, context lines and asks`,
-  signoffLines: (count) => `${count} of your sign-off lines`,
-  psLines: (count) => `${count} of your P.S. lines`,
+  ownLines: (count) => `your openers, context lines and asks (${count})`,
+  signoffLines: (count) => `your sign-off lines (${count})`,
+  psLines: (count) => `your P.S. lines (${count})`,
   hiddenLines: () => 'your list of hidden lines',
   sentMessages: () => 'your list of copied messages',
   name: () => 'your name',
   details: () => 'your role, company, kind of company and what you do',
   choices: () =>
-    'your choices (purpose, talked before, who sent the request, message type, LinkedIn Premium, which parts are on, line breaks and locks)',
+    'your choices (purpose, whether you’ve talked before, who sent the request, message type, LinkedIn Premium, which parts are on, line breaks and locks)',
 }
 
 // "your name and your role, company, kind of company and what you do", for the question before deleting

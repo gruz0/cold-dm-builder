@@ -25,7 +25,7 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
     label: 'Your copied messages',
     hint: (count) =>
       count
-        ? `${count} with the lines they used, also lines you deleted since, and which got a reply. “Copy setup” leaves these out.`
+        ? `${count} saved, with the lines used (even ones you’ve deleted since) and any replies you marked. “Copy setup” leaves these out.`
         : 'None yet',
   },
   name: { label: 'Your name', hint: (count) => (count ? 'The name under your sign-off' : 'Not entered') },
@@ -36,7 +36,7 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
   choices: {
     label: 'Your choices',
     hint: () =>
-      'Purpose, talked before, who sent the request, message type, LinkedIn Premium, which parts are on, line breaks and locks. The first questions come back.',
+      'Purpose, whether you’ve talked before, who sent the request, message type, LinkedIn Premium, which parts are on, line breaks and locks. The first questions come back.',
   },
 }
 
