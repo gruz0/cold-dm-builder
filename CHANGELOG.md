@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/gruz0/cold-dm-builder/compare/v1.10.0...v1.11.0) (2026-12-22)
+
+
+### Features
+
+* say why to try it on the home page and answer common questions ([#43](https://github.com/gruz0/cold-dm-builder/issues/43)) ([0fb7e98](https://github.com/gruz0/cold-dm-builder/commit/0fb7e987ccc950a1ef97426031fbc04fab133831))
+
 ## [1.10.0](https://github.com/gruz0/cold-dm-builder/compare/v1.9.0...v1.10.0) (2026-12-22)
 
 
