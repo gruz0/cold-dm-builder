@@ -25,6 +25,8 @@ import {
 import {
   buildPools,
   CONNECTION_REQUEST_LIMIT,
+  copyBuiltIn,
+  copyProblem,
   countCharacters,
   EMPTY_SELECTION,
   effectiveFormat,
@@ -33,6 +35,7 @@ import {
   messageFor,
   messageLength,
   type OwnLine,
+  type OwnLinePart,
   PART_LABELS,
   type Part,
   type Pools,
@@ -365,6 +368,30 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       notice: null,
       status: `${PART_LABELS[part]} chosen and locked.`,
     })
+  }
+
+  // Saves an edited copy of a built-in line as one of their own, and uses it like a line picked by hand
+  function saveCopy(part: OwnLinePart, original: string, text: string): string | null {
+    const line = copyBuiltIn(part, original, text, newId('own'), settings)
+    if (!line) return null
+    const key = `own:${line.id}`
+    const next = change(state, { ownLines: [...ownLines, line] })
+    // It can ask for a detail that is not filled in yet, and then it waits in the list
+    const usable = derive(next).pools[part].candidates.some((candidate) => candidate.key === key)
+    if (!usable) {
+      setState({ ...next, status: `${PART_LABELS[part]} saved to your lines.` })
+      return key
+    }
+    setState({
+      ...next,
+      selection: {
+        picks: { ...next.selection.picks, [part]: key },
+        locks: { ...next.selection.locks, [part]: true },
+      },
+      history: remember(state.history, selection.picks),
+      status: `${PART_LABELS[part]} saved to your lines, chosen and locked.`,
+    })
+    return key
   }
 
   // A screen reader hears the new text: a fixed sentence would only be read out the first time
@@ -750,6 +777,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 relationship={profile.relationship}
                 ownLines={ownLines}
                 onPick={(key) => pickLine(part, key)}
+                copying={{
+                  problemWith: (text) => copyProblem(part, text, settings),
+                  save: (key, text) => saveCopy(part, key, text),
+                }}
                 {...ownHandlers}
               />
             )

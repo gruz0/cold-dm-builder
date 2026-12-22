@@ -5,6 +5,8 @@ import {
   type Candidate,
   CONNECTION_REQUEST_LIMIT,
   composeMessage,
+  copyBuiltIn,
+  copyProblem,
   countCharacters,
   EMPTY_SELECTION,
   effectiveFormat,
@@ -13,6 +15,7 @@ import {
   greeting,
   guessArticle,
   isBreakable,
+  isSameLine,
   messageLength,
   type OwnLine,
   ownLineProblem,
@@ -354,6 +357,66 @@ describe('your own lines', () => {
     const deleted = reconcile(picked, buildPools(settings()), cycle(0))
     expect(deleted.picks.opener).not.toBe('own:one')
     expect(deleted.locks.opener).toBe(false)
+  })
+})
+
+describe('editing a copy of a built-in line', () => {
+  const DM_ONLY = "we're connected here but have never actually talked."
+  const KNOWN_ONLY = "I'm back on the market and looking for {a:role} role."
+  const FOR_BOTH = "I'm looking for my next role as {a:role}."
+
+  it('keeps an opener for the relationship and the format the original is for', () => {
+    expect(copyBuiltIn('opener', DM_ONLY, ' we never got to talk here. ', 'x', settings())).toEqual({
+      id: 'x',
+      purposeId: 'role',
+      part: 'opener',
+      relationship: 'new',
+      text: 'we never got to talk here.',
+      dmOnly: true,
+    })
+    const known = copyBuiltIn('opener', 'long time no talk.', 'long time.', 'x', settings({ relationship: 'known' }))
+    expect(known).toMatchObject({ relationship: 'known' })
+    expect(known).not.toHaveProperty('dmOnly')
+  })
+
+  it('keeps a context for one relationship only when the original is', () => {
+    const known = settings({ relationship: 'known' })
+    expect(copyBuiltIn('context', KNOWN_ONLY, 'I am back.', 'x', known)?.relationship).toBe('known')
+    expect(copyBuiltIn('context', FOR_BOTH, 'I want a job.', 'x', known)?.relationship).toBe('both')
+  })
+
+  it('uses the relationship of a purpose that has only one', () => {
+    const line = copyBuiltIn('opener', 'long time no talk.', 'long time.', 'x', settings({ purposeId: 'reconnect' }))
+    expect(line?.relationship).toBe('known')
+  })
+
+  it('makes a line that can be picked, with the details filled in', () => {
+    const line = copyBuiltIn('context', FOR_BOTH, 'I want to be {a:role} again.', 'x', settings())
+    const { candidates } = buildPools(settings({ ownLines: line ? [line] : [] })).context
+    expect(candidates).toContainEqual({ key: 'own:x', text: 'I want to be a founding engineer again.' })
+  })
+
+  it('gives nothing for a line that is not built in', () => {
+    expect(copyBuiltIn('ask', 'own:x', 'Anything.', 'y', settings())).toBeNull()
+  })
+
+  it('refuses a line that is already there, built in or their own', () => {
+    const ownLines: OwnLine[] = [{ id: 'a', purposeId: 'role', part: 'ask', relationship: 'both', text: 'Any leads?' }]
+    expect(copyProblem('ask', '  any  leads? ', settings({ ownLines }))).toContain('already have')
+    expect(copyProblem('context', FOR_BOTH.toUpperCase().replace('{A:ROLE}', '{a:role}'), settings())).toContain(
+      'already have',
+    )
+    expect(copyProblem('ask', 'Any leads at all?', settings({ ownLines }))).toBeNull()
+  })
+
+  it('refuses a placeholder the purpose cannot fill in', () => {
+    expect(copyProblem('context', 'I work at {company}.', settings())).toContain('{company}')
+    expect(copyProblem('context', 'I work at {place}.', settings())).toContain('{place}')
+  })
+
+  it('does not take spaces, capitals or a curly apostrophe for a change', () => {
+    expect(isSameLine("it's been a while.", ' It’s been  a while. ')).toBe(true)
+    expect(isSameLine("it's been a while.", "it's been a while")).toBe(false)
   })
 })
 
