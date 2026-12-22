@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { EMPTY_SELECTION, type Locks, messageLength, type Pool, type ShuffleContext } from './builder'
+import { nextPerson } from './next-person'
+
+function pool(...texts: string[]): Pool {
+  return { candidates: texts.map((text) => ({ key: text, text })), unavailable: [], note: '' }
+}
+
+const PICKS = { opener: 'o1', context: 'c1', ask: 'a1', signoff: null, ps: null }
+
+function shuffleContext({
+  locks = {},
+  ...overrides
+}: Partial<ShuffleContext> & { locks?: Partial<Locks> } = {}): ShuffleContext {
+  return {
+    selection: { picks: PICKS, locks: { ...EMPTY_SELECTION.locks, ...locks } },
+    pools: {
+      opener: pool('o1', 'o2'),
+      context: pool('c1', 'c2'),
+      ask: pool('a1', 'a2'),
+      signoff: pool(),
+      ps: pool(),
+    },
+    format: 'dm',
+    name: 'Sarah',
+    signature: '',
+    openerOn: true,
+    signoffOn: false,
+    psOn: false,
+    ...overrides,
+  }
+}
+
+describe('nextPerson', () => {
+  it('changes every part that is not locked', () => {
+    const next = nextPerson(shuffleContext())
+    expect(next.selection.picks).toEqual({ ...PICKS, opener: 'o2', context: 'c2', ask: 'a2' })
+    expect(next.notice).toBeNull()
+  })
+
+  it('keeps a locked part, and its lock', () => {
+    const next = nextPerson(shuffleContext({ locks: { ask: true } }))
+    expect(next.selection.picks).toEqual({ ...PICKS, opener: 'o2', context: 'c2' })
+    expect(next.selection.locks.ask).toBe(true)
+  })
+
+  it('keeps the message without a word when every part is locked', () => {
+    const context = shuffleContext({ locks: { opener: true, context: true, ask: true } })
+    expect(nextPerson(context)).toEqual({ selection: context.selection, notice: null })
+  })
+
+  it('leaves room for a name as long as this one in a connection request', () => {
+    // "Hi Sarah, " and " a1" leave 287 characters for the context, and "Hi, " alone would leave 293
+    const tooLong = 'x'.repeat(290)
+    const fits = 'y'.repeat(287)
+    const context = shuffleContext({ format: 'request', openerOn: false, locks: { ask: true } })
+    context.pools.context = pool('c1', tooLong, fits)
+    // Without the name, the longer one would do
+    expect(messageLength({ ...context, name: '' }, { ...PICKS, context: tooLong })).toBeLessThanOrEqual(300)
+    for (let index = 0; index < 20; index += 1) {
+      const next = nextPerson(context, () => index / 20)
+      expect(next.selection.picks.context).not.toBe(tooLong)
+    }
+  })
+
+  it('says so when nothing else fits, and keeps the lines', () => {
+    const context = shuffleContext({ format: 'request', locks: { opener: true, ask: true } })
+    context.pools.context = pool('c1', 'x'.repeat(300))
+    const next = nextPerson(context)
+    expect(next.selection).toEqual(context.selection)
+    expect(next.notice).toMatch(/^These are the same lines as before\. No other line fits in 300 characters\./)
+  })
+})

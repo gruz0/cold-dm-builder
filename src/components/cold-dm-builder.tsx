@@ -53,6 +53,7 @@ import { applyExample, type Example, matchesExample, pickExample } from '../lib/
 import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
 import { applyLink, type LinkValues, linkOnPage, linkTo, takeLink } from '../lib/link'
+import { nextPerson } from '../lib/next-person'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { scrollToShow } from '../lib/scroll'
@@ -81,6 +82,7 @@ import { PageExamples } from './page-examples'
 import { PageLines } from './page-lines'
 import { PartPanel } from './part-panel'
 import { SetupCard } from './setup-card'
+import { focusRecipient } from './setup-fields'
 import type { LoadResult } from './setup-loader'
 import { SetupSnapshot } from './setup-snapshot'
 import { SimpleLinesPanel } from './simple-lines-panel'
@@ -98,6 +100,8 @@ interface State {
   names: string
   batch: BatchRow[]
   batchNotice: BatchNotice | null
+  // Who the message was last copied for, which is '' without a name. Null when it has not been copied for anyone yet.
+  copiedFor: string | null
   selection: Selection
   // The messages shown before this one, for the Back button
   history: History
@@ -166,6 +170,7 @@ function initialState(link: LinkValues): State {
     signoffLines: loadSignoffLines(),
     ownLines: loadOwnLines(),
     recipient: '',
+    copiedFor: null,
     messageFields: EMPTY_MESSAGE_FIELDS,
     names: '',
     batch: [],
@@ -259,6 +264,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const compose = (picks: Selection['picks']) => messageFor(context, picks)
   const message = compose(selection.picks)
   const earlier = stepBack(state.history, context)
+  // Typing another name is moving on already, and that one has not been copied
+  const canMoveOn = state.copiedFor === state.recipient
 
   useEffect(() => saveProfile(profile), [profile])
   useEffect(() => savePsLines(psLines), [psLines])
@@ -438,6 +445,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   }
 
   async function copy() {
+    const { recipient } = state
     // Emptied first, so that copying again is said again
     setState((current) => ({ ...current, status: '' }))
     const copiedOk = await copyText(message.text)
@@ -448,9 +456,21 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     }
     trackEvent('message-copied')
     setCopied(true)
-    setState((current) => ({ ...current, notice: null, status: 'Message copied.' }))
+    setState((current) => ({ ...current, notice: null, status: 'Message copied.', copiedFor: recipient }))
     clearTimeout(copiedTimer.current)
     copiedTimer.current = setTimeout(() => setCopied(false), 2000)
+  }
+
+  // The same purpose, details and locks, for someone else. What an intro is about stays too: people ask several contacts
+  // for the same one.
+  function startNextPerson() {
+    if (!canMoveOn) return
+    const { selection: next, notice } = nextPerson(context)
+    clearTimeout(copiedTimer.current)
+    setCopied(false)
+    // Going back would show what the last person got
+    setState({ ...state, selection: next, history: [], recipient: '', copiedFor: null, notice, status: '' })
+    focusRecipient()
   }
 
   function makeMessages() {
@@ -555,6 +575,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           selection: EMPTY_SELECTION,
           history: [],
           recipient: '',
+          copiedFor: null,
           messageFields: EMPTY_MESSAGE_FIELDS,
           names: '',
           batch: [],
@@ -724,6 +745,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onBack={goBack}
           onShuffleAll={shuffleAll}
           onCopy={copy}
+          canMoveOn={canMoveOn}
+          onNextPerson={startNextPerson}
           renderPanel={(part) => {
             const lengthIf = (key: string) => messageLength(context, { ...selection.picks, [part]: key })
             if (part === 'ps' || part === 'signoff') {

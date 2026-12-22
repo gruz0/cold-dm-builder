@@ -30,6 +30,7 @@ bun run dev
 | `public/SETUP.md`, `public/AGENTS.md` | Served next to the app: how an AI writes a setup, and a short pointer to that for agents |
 | `src/lib/clipboard.ts` | Copy to the clipboard, with a fallback |
 | `src/lib/history.ts` | The Back button: earlier messages, and which of them can still be used |
+| `src/lib/next-person.ts` | The Next person button: other lines, with room left for another name |
 | `src/lib/link.ts` | Links that fill in the builder: read one, clear it from the address bar, and make one to share |
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/scroll.ts` | How far to scroll to the message after the last first-visit question |

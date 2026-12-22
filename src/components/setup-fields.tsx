@@ -18,13 +18,20 @@ export function focusField(field: FieldId) {
   document.getElementById(domId(field))?.focus()
 }
 
+const RECIPIENT_ID = 'recipient'
+
+// The same, for the recipient's name. Call it straight from the click: iOS only opens the keyboard then.
+export function focusRecipient() {
+  document.getElementById(RECIPIENT_ID)?.focus()
+}
+
 // Typed for each message and never saved
 export function RecipientField({ value, onChange }: { value: string; onChange: (name: string) => void }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor="recipient">Recipient’s first name (optional)</Label>
+      <Label htmlFor={RECIPIENT_ID}>Recipient’s first name (optional)</Label>
       <Input
-        id="recipient"
+        id={RECIPIENT_ID}
         name="recipient"
         value={value}
         placeholder="Sarah"
