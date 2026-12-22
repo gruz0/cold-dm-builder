@@ -266,6 +266,7 @@ export const PURPOSES: Purpose[] = [
       t("I've been catching up with people I used to talk to, and you came to mind."),
       t("I've been meaning to write to you, and today I finally did."),
       t("There's no favour coming, I promise."),
+      t('I sometimes overthink starting conversations.'),
     ],
     ask: [
       t('What are you working on these days?'),
@@ -273,6 +274,7 @@ export const PURPOSES: Purpose[] = [
       t("If you're up for a call sometime, I'd love to catch up properly."),
       t("What's new since we last talked?"),
       t("What's keeping you busy these days?"),
+      t('How have you been?'),
     ],
   },
   {
@@ -303,6 +305,7 @@ export const PURPOSES: Purpose[] = [
       t('I {service}.'),
       t('These days I {service}.'),
       t("I {service}, and I'm taking on new clients."),
+      t('Not sure if this is relevant for you, but I {service}.'),
       // Assumes they knew you before
       t('Not sure if you knew, but these days I {service}.', { only: 'known' }),
     ],
@@ -314,6 +317,7 @@ export const PURPOSES: Purpose[] = [
       // Short, for a connection request
       t('Is that something you need right now?'),
       t('Could you use a hand with that?'),
+      t('Want to see a couple of recent examples?'),
     ],
   },
   {
@@ -364,10 +368,12 @@ export const PURPOSES: Purpose[] = [
         t('good to be connected.', { dmOnly: true }),
         t("we're connected now, so here's a proper hello.", { dmOnly: true }),
         t("it'd be a shame to connect and never say a word, so hello."),
+        t('nice to meet you here.'),
         t('thanks for the invite.', { requestFrom: 'them' }),
         t('glad you sent the request.', { requestFrom: 'them' }),
         t('thanks for accepting.', { requestFrom: 'me' }),
         t('thanks for saying yes to connecting.', { requestFrom: 'me' }),
+        t('I really appreciate you accepting my connection request.', { requestFrom: 'me' }),
       ],
       known: [],
     },
@@ -375,6 +381,8 @@ export const PURPOSES: Purpose[] = [
       t('I {service}.'),
       t('A bit about me: I {service}.'),
       t("I like to know a bit about the people I'm connected to."),
+      t("It's not always easy to start a conversation with new people."),
+      t("Don't expect a sales pitch or an offer from me."),
       t("I sent the request because I'd like to know more people in your line of work.", { requestFrom: 'me' }),
     ],
     ask: [
@@ -383,6 +391,7 @@ export const PURPOSES: Purpose[] = [
       t("If there's anything I can help with, just ask."),
       t('What brought you to my profile?', { requestFrom: 'them' }),
       t('How did you come across me?', { requestFrom: 'them' }),
+      t('How can I help you?', { requestFrom: 'them' }),
     ],
   },
   {
@@ -469,6 +478,7 @@ export const PURPOSES: Purpose[] = [
         t('thanks for the good conversation.'),
         t('I wanted to say a proper thank you for your time.'),
         t('thank you for being so open with me.'),
+        t('I really appreciate your time.'),
       ],
     },
     // Some of these have to work without {topic}, because it is optional

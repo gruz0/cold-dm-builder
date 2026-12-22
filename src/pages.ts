@@ -78,7 +78,7 @@ export const HOME = {
     {
       title: 'Won’t everyone send the same message?',
       // src/pages.test.ts checks the number
-      text: 'The built-in lines make 2,232 different messages, and new ones stay away from the last 10 you copied. You can also add lines of your own, which nobody else has.',
+      text: 'The built-in lines make 2,579 different messages, and new ones stay away from the last 10 you copied. You can also add lines of your own, which nobody else has.',
     },
     {
       title: 'Will I get more replies?',

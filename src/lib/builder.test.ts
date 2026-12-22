@@ -1446,6 +1446,8 @@ describe('just connected', () => {
     const pools = buildPools(settings({ purposeId: 'connected', fields: { ...FILLED, service: '' } }))
     expect(pools.context.candidates.map((c) => c.text)).toEqual([
       "I like to know a bit about the people I'm connected to.",
+      "It's not always easy to start a conversation with new people.",
+      "Don't expect a sales pitch or an offer from me.",
     ])
   })
 })
