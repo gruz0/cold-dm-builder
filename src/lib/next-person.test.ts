@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_MESSAGE_FIELDS, PURPOSES } from '../content'
 import { EMPTY_SELECTION, type Locks, messageLength, type Pool, type ShuffleContext } from './builder'
-import { clearsDetails, detailsForNextPerson, nextPerson } from './next-person'
+import { clearsDetails, detailsForNextPerson, droppedPsNotice, nextPerson } from './next-person'
 
 function pool(...texts: string[]): Pool {
   return { candidates: texts.map((text) => ({ key: text, text })), unavailable: [], hidden: [], note: '' }
@@ -76,7 +76,7 @@ describe('nextPerson', () => {
 
   it('keeps the message without a word when every part is locked', () => {
     const context = shuffleContext({ locks: { opener: true, context: true, ask: true } })
-    expect(nextPerson(context)).toEqual({ selection: context.selection, notice: null })
+    expect(nextPerson(context)).toEqual({ selection: context.selection, notice: null, droppedPs: false })
   })
 
   it('is not like a message copied before the last one', () => {
@@ -109,5 +109,50 @@ describe('nextPerson', () => {
     const next = nextPerson(context)
     expect(next.selection).toEqual(context.selection)
     expect(next.notice).toMatch(/^These are the same lines as before\. No other line fits in 300 characters\./)
+  })
+})
+
+describe('nextPerson with a P.S. that was chosen for the last person', () => {
+  function withPs(others: string[], locks: Partial<Locks> = { ps: true }): ShuffleContext {
+    const ps = pool('cats', ...others)
+    ps.candidates[0].onlyWhenChosen = true
+    const context = shuffleContext({ locks, psOn: true })
+    return {
+      ...context,
+      pools: { ...context.pools, ps },
+      selection: { ...context.selection, picks: { ...PICKS, ps: 'cats' } },
+    }
+  }
+
+  it('takes it out, locked or not, and says so', () => {
+    for (const ps of [true, false]) {
+      const next = nextPerson(withPs([], { ps }))
+      expect(next.selection.picks).toEqual({ opener: 'o2', context: 'c2', ask: 'a2', signoff: null, ps: null })
+      expect(next.selection.locks.ps).toBe(false)
+      expect(next.droppedPs).toBe(true)
+      expect(droppedPsNotice(next)).toContain('taken out')
+    }
+  })
+
+  it('picks one that is for everyone instead', () => {
+    const next = nextPerson(withPs(['plants']))
+    expect(next.selection.picks.ps).toBe('plants')
+    expect(next.selection.locks.ps).toBe(false)
+    expect(droppedPsNotice(next)).toContain('replaced')
+  })
+
+  it('does so when every other part is locked, without calling the lines the same', () => {
+    const next = nextPerson(withPs(['plants'], { opener: true, context: true, ask: true, ps: true }))
+    expect(next.selection.picks).toEqual({ ...PICKS, ps: 'plants' })
+    expect(next.notice).toBeNull()
+  })
+
+  it('leaves a locked P.S. for everyone alone', () => {
+    const context = withPs(['plants'])
+    context.selection.picks.ps = 'plants'
+    const next = nextPerson(context)
+    expect(next.selection.picks.ps).toBe('plants')
+    expect(next.selection.locks.ps).toBe(true)
+    expect(next.droppedPs).toBe(false)
   })
 })

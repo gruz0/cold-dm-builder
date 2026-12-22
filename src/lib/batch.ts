@@ -13,6 +13,8 @@ import {
   type Random,
   type ShuffleContext,
   textFor,
+  withoutChosenLines,
+  withoutChosenPools,
 } from './builder'
 
 // One message per person, for writing to several people at once. Everyone shares the purpose, the format and the
@@ -266,6 +268,16 @@ function shortestLines(name: string, context: ShuffleContext): Picks {
   return picks
 }
 
+// A P.S. that has to be chosen was chosen for one person, so nobody on the list gets it, even when it is locked
+function forEveryone(context: ShuffleContext): ShuffleContext {
+  const { pools, selection } = context
+  return {
+    ...context,
+    pools: withoutChosenPools(pools),
+    selection: withoutChosenLines(selection, pools) ?? selection,
+  }
+}
+
 function stillWorks(row: BatchRow, context: ShuffleContext): boolean {
   const { pools, limit } = context
   const available = [...MIX_PARTS, ...CLOSING].every((part) => {
@@ -279,7 +291,8 @@ function stillWorks(row: BatchRow, context: ShuffleContext): boolean {
 
 // Keeps every message that is still allowed and picks new lines for the others, after the details, the lines or
 // the format changed. A new row has no lines yet, so it always gets some.
-export function refreshBatch(rows: BatchRow[], context: ShuffleContext, random: Random = Math.random): BatchRow[] {
+export function refreshBatch(rows: BatchRow[], builder: ShuffleContext, random: Random = Math.random): BatchRow[] {
+  const context = forEveryone(builder)
   const picked = new Map<string, Picks>()
   for (const row of rows) if (stillWorks(row, context)) picked.set(row.id, row.picks)
 
@@ -333,7 +346,7 @@ export function shuffleRow(
   const picks = pickLines(
     row.name,
     rows.map((candidate) => candidate.picks),
-    context,
+    forEveryone(context),
     random,
     row.picks,
   )

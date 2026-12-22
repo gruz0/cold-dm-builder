@@ -384,6 +384,37 @@ describe('what a load reports', () => {
     ])
   })
 
+  it('keeps which P.S. lines are only used when chosen, and reports what it cannot read', () => {
+    const setup = {
+      psLines: [
+        { id: 'a', text: 'One.', onlyWhenChosen: true },
+        { id: 'b', text: 'Two.', onlyWhenChosen: false },
+        { id: 'c', text: 'Three.', onlyWhenChosen: 'yes' },
+      ],
+      signoffLines: [{ id: 's', text: 'Warmly,', onlyWhenChosen: true }],
+    }
+    expect(parseSnapshot(wrap(setup))).toMatchObject({
+      psLines: [
+        { id: 'a', text: 'One.', onlyWhenChosen: true },
+        { id: 'b', text: 'Two.' },
+        { id: 'c', text: 'Three.' },
+      ],
+      signoffLines: [{ id: 's', text: 'Warmly,' }],
+    })
+    expect(issuesOf(setup)).toEqual([
+      {
+        what: 'Sign-off line 1 ("Warmly,")',
+        why: 'onlyWhenChosen is only for P.S. lines, so it was ignored',
+        skipped: false,
+      },
+      {
+        what: 'P.S. line 3 ("Three.")',
+        why: 'onlyWhenChosen must be true or false, so it was treated as false',
+        skipped: false,
+      },
+    ])
+  })
+
   it('names lines that repeat another one, and keeps them', () => {
     const extra = {
       hiddenLines: ['Cheers,'],

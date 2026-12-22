@@ -40,6 +40,7 @@ import {
   messageFor,
   messageLength,
   moveAwayFromRecent,
+  NO_OTHER_LINE,
   newLineProblem,
   newSignoffProblem,
   nothingFits,
@@ -65,7 +66,7 @@ import { applyExample, type Example, matchesExample, pickExample, showExampleLin
 import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
 import { applyLink, type LinkValues, linkOnPage, linkTo, takeLink } from '../lib/link'
-import { clearsDetails, detailsForNextPerson, nextPerson } from '../lib/next-person'
+import { clearsDetails, detailsForNextPerson, droppedPsNotice, nextPerson } from '../lib/next-person'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { scrollToShow } from '../lib/scroll'
@@ -532,6 +533,22 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     setState({ ...next, history, status: line ? `${said} ${PART_LABELS[part]} is now: ${line}` : said })
   }
 
+  // A P.S. that is in the message by chance goes when it has to be chosen from now on. A locked one stays.
+  function setOnlyWhenChosen(id: string, onlyWhenChosen: boolean) {
+    const lines = psLines.map((line) =>
+      line.id === id ? { ...line, onlyWhenChosen: onlyWhenChosen || undefined } : line,
+    )
+    const byChance = onlyWhenChosen && selection.picks.ps === id && !selection.locks.ps
+    const base = byChance ? { ...state, selection: { ...selection, picks: { ...selection.picks, ps: null } } } : state
+    const next = change(base, { psLines: lines })
+    if (next.selection.picks.ps === selection.picks.ps) {
+      setState(next)
+      return
+    }
+    const line = textFor('ps', derive(next).pools, next.selection.picks)
+    setState({ ...next, status: line ? `Now in the message: ${line}` : 'The message has no P.S. now.' })
+  }
+
   function hidingFor(part: Part): Hiding {
     return {
       hide: (key) => setHidden(part, [...hiddenLines, key], `Hidden: ${key}`),
@@ -647,19 +664,25 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   }
 
   // The same purpose, details and locks, for someone else. What you talked about or worked on goes, and a line that needs it
-  // goes too, even when it was locked.
+  // goes too, even when it was locked. So does a P.S. that was chosen for the last person.
   function startNextPerson() {
     if (!canMoveOn) {
       setState({ ...state, notice: copyBlocked ?? 'Copy this message first.', status: '' })
       return
     }
     const cleared = withAllowedLines({ ...state, messageFields: detailsForNextPerson(state.messageFields) }, selection)
-    const { selection: next, notice } = nextPerson(derive(cleared).context)
+    const moved = nextPerson(derive(cleared).context)
+    const { selection: next, notice, droppedPs } = moved
     clearTimeout(copiedTimer.current)
     setCopied(false)
     share.send('close')
     person.current = { number: person.current.number + 1, name: '' }
-    const droppedLocks = droppedLocksNotice(selection.locks, next.locks, profile)
+    // The P.S. has a reason of its own
+    const locks = droppedPs ? { ...selection.locks, ps: false } : selection.locks
+    const dropped =
+      [droppedLocksNotice(locks, next.locks, profile), droppedPs ? droppedPsNotice(moved) : null]
+        .filter((text) => text !== null)
+        .join(' ') || null
     setState({
       ...cleared,
       selection: next,
@@ -667,8 +690,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       history: [],
       recipient: '',
       copiedFor: null,
-      notice: droppedLocks ?? notice,
-      keptNotice: droppedLocks,
+      notice: dropped ?? notice,
+      keptNotice: dropped,
       status: clearsDetails(purpose, state.messageFields) ? 'What you typed for the last person was cleared.' : '',
     })
     focusRecipient()
@@ -705,7 +728,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   function shuffleFor(row: BatchRow) {
     const batch = shuffleRow(state.batch, row.id, context)
     if (!batch) {
-      const text = limit === null ? 'There is no other line to pick here.' : nothingFits(limit)
+      const text = limit === null ? NO_OTHER_LINE : nothingFits(limit)
       setState({ ...state, batchNotice: { rowId: row.id, text }, status: '' })
       return
     }
@@ -818,8 +841,9 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     updateProfile({ fields: { ...profile.fields, [field]: value } })
   }
 
+  // Not the same as having lines to choose from: a P.S. can be waiting to be chosen
   const filled = Object.fromEntries(
-    Object.entries(pools).map(([part, pool]) => [part, pool.candidates.length > 0]),
+    (Object.keys(pools) as Part[]).map((part) => [part, textFor(part, pools, selection.picks) !== null]),
   ) as Record<Part, boolean>
 
   // The first part with nothing to say yet. Without it there is no whole message to make for anyone.
@@ -1045,6 +1069,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   }}
                   repeatOf={(line) => (isPs ? null : signoffRepeatOf(line, lines, hiddenLines))}
                   onEdit={(id, text) => setLines(lines.map((line) => (line.id === id ? { ...line, text } : line)))}
+                  onOnlyWhenChosenChange={isPs ? setOnlyWhenChosen : undefined}
                   onRemove={(id) => setLines(lines.filter((line) => line.id !== id))}
                   onRestore={(line, beforeId) => setLines(restoreLine(lines, line, beforeId))}
                 />
@@ -1096,6 +1121,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 }
               : null
           }
+          leavesOutPs={pools.ps.candidates.some((candidate) => candidate.onlyWhenChosen)}
           notice={state.batchNotice}
           onNamesChange={(names) => setState({ ...state, names, batchNotice: null, status: '' })}
           onMake={makeMessages}

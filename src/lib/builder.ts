@@ -138,6 +138,8 @@ export interface Candidate {
   // Stable while the user edits fields: the template for built-in lines, the id for a P.S. line
   key: string
   text: string
+  // From PsLine: a random pick never takes it
+  onlyWhenChosen?: boolean
 }
 
 // A line that exists for this part but cannot be used right now, and why
@@ -174,6 +176,8 @@ export function isOwnKey(key: string): boolean {
 export interface PsLine {
   id: string
   text: string
+  // For a P.S. that is not for everyone: it is only used when picked by hand, and only for that one person
+  onlyWhenChosen?: boolean
 }
 
 // A line the user wrote. It is picked together with the built-in lines of its purpose.
@@ -547,9 +551,16 @@ function builtInPool(part: OwnLinePart, settings: Settings): Pool {
 
 function psPool(settings: Settings): Pool {
   const candidates = settings.psLines
-    .map((line) => ({ key: line.id, text: psText(line.text) }))
+    .map((line) => ({
+      key: line.id,
+      text: psText(line.text),
+      ...(line.onlyWhenChosen ? { onlyWhenChosen: true } : {}),
+    }))
     .filter((candidate) => candidate.text !== '')
-  return { candidates, unavailable: [], hidden: [], note: 'Add a P.S. line to use one here.', opensPanel: true }
+  // With lines to choose from, there is only nothing in the message when none of them may be picked at random
+  const note =
+    candidates.length > 0 ? 'Choose a P.S. for this person, or leave it out.' : 'Add a P.S. line to use one here.'
+  return { candidates, unavailable: [], hidden: [], note, opensPanel: true }
 }
 
 // The built-in closings, then the user's own. A closing is one line, so any line breaks become spaces.
@@ -624,6 +635,33 @@ function randomItem<T>(items: T[], random: Random): T {
   return items[Math.floor(random() * items.length)]
 }
 
+// The lines a random pick can take
+function randomCandidates(pool: Pool): Candidate[] {
+  return pool.candidates.filter((candidate) => !candidate.onlyWhenChosen)
+}
+
+// Without the lines that were chosen for one person, for a message to someone else. Null when there are none.
+export function withoutChosenLines(selection: Selection, pools: Pools): Selection | null {
+  const chosen = PARTS.filter((part) =>
+    pools[part].candidates.some((candidate) => candidate.onlyWhenChosen && candidate.key === selection.picks[part]),
+  )
+  if (chosen.length === 0) return null
+  const picks = { ...selection.picks }
+  const locks = { ...selection.locks }
+  for (const part of chosen) {
+    picks[part] = null
+    locks[part] = false
+  }
+  return { picks, locks }
+}
+
+// The same pools, without the lines that have to be chosen for each person
+export function withoutChosenPools(pools: Pools): Pools {
+  return Object.fromEntries(
+    PARTS.map((part) => [part, { ...pools[part], candidates: randomCandidates(pools[part]) }]),
+  ) as Pools
+}
+
 // Keeps every pick that is still allowed, picks again where it is not or where nothing was picked yet.
 // A lock does not outlive its line.
 export function reconcile(selection: Selection, pools: Pools, random: Random = Math.random): Selection {
@@ -634,7 +672,8 @@ export function reconcile(selection: Selection, pools: Pools, random: Random = M
     const { candidates } = pools[part]
     if (picks[part] && candidates.some((candidate) => candidate.key === picks[part])) continue
 
-    picks[part] = candidates.length > 0 ? randomItem(candidates, random).key : null
+    const options = randomCandidates(pools[part])
+    picks[part] = options.length > 0 ? randomItem(options, random).key : null
     locks[part] = false
   }
 
@@ -811,6 +850,8 @@ export interface ShuffleResult {
   notice: string | null
 }
 
+export const NO_OTHER_LINE = 'There is no other line to pick here.'
+
 // The lines people would recognise a message by. Another sign-off or P.S. is not enough to make it a different one.
 export const MIX_PARTS = ['opener', 'context', 'ask'] as const
 export type Mix = Pick<Picks, (typeof MIX_PARTS)[number]>
@@ -916,9 +957,10 @@ export function shuffle(
   { once = false } = {},
 ): ShuffleResult {
   const { selection, pools, limit } = context
-  const parts = targets.filter((part) => pools[part].candidates.length > 0)
+  const parts = targets.filter((part) => randomCandidates(pools[part]).length > 0)
   const unchanged = (notice: string | null): ShuffleResult => ({ selection, changed: false, notice })
-  if (parts.length === 0) return unchanged(null)
+  // A line that has to be chosen stays when there is nothing to take its place
+  if (parts.length === 0) return unchanged(targets.some((part) => selection.picks[part]) ? NO_OTHER_LINE : null)
 
   const withPicks = (combination: Candidate[]): Picks => {
     const picks = { ...selection.picks }
@@ -931,7 +973,7 @@ export function shuffle(
 
   // First choice: something different in every part
   const different = parts.map((part) => {
-    const { candidates } = pools[part]
+    const candidates = randomCandidates(pools[part])
     return candidates.length === 1 ? candidates : candidates.filter((c) => c.key !== selection.picks[part])
   })
   const best = (found: Candidate[][]) => awayFromRecent(found, withPicks, context, random, once ? 1 : ENOUGH_FRESH)
@@ -942,7 +984,10 @@ export function shuffle(
   // Second choice, only when the limit rules that out or it comes too close to a recent message: change fewer parts
   const now = options.length > 0 ? closenessOf(options) : null
   if (now === null ? limit !== null : now === 'repeat' || (once && now === 'close')) {
-    const all = parts.map((part) => pools[part].candidates)
+    // The line shown now can stay, even one that a random pick would not take
+    const all = parts.map((part) =>
+      pools[part].candidates.filter((c) => !c.onlyWhenChosen || c.key === selection.picks[part]),
+    )
     const sameAsNow = (candidate: Candidate[]) => candidate.every((c, index) => c.key === selection.picks[parts[index]])
     const accept = (candidate: Candidate[]) => !sameAsNow(candidate) && fits(candidate)
     const others = best(combinations(all, accept, random))
@@ -950,7 +995,7 @@ export function shuffle(
   }
 
   if (options.length === 0) {
-    return unchanged(limit === null ? 'There is no other line to pick here.' : nothingFits(limit))
+    return unchanged(limit === null ? NO_OTHER_LINE : nothingFits(limit))
   }
 
   const picks = withPicks(randomItem(options, random))
@@ -958,7 +1003,7 @@ export function shuffle(
   return {
     selection: { picks, locks: selection.locks },
     changed,
-    notice: changed ? null : 'There is no other line to pick here.',
+    notice: changed ? null : NO_OTHER_LINE,
   }
 }
 

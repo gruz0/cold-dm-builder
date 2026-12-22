@@ -174,6 +174,8 @@ export function readPsLines(
   label = 'P.S. line',
   // What a line repeats, given the ones before it
   repeats: (line: PsLine, earlier: PsLine[]) => Repeat | null = () => null,
+  // A sign-off is for everyone, so only a P.S. can wait to be chosen
+  canWait = true,
 ): { lines: PsLine[]; issues: LoadIssue[] } {
   const lines: PsLine[] = []
   const issues: LoadIssue[] = []
@@ -196,7 +198,17 @@ export function readPsLines(
       issues.push({ what, why: problems.join('; '), skipped: true })
       return
     }
-    const line = { id: item.id as string, text: item.text as string }
+    const line: PsLine = {
+      id: item.id as string,
+      text: item.text as string,
+      ...(canWait && item.onlyWhenChosen === true ? { onlyWhenChosen: true } : {}),
+    }
+    if (item.onlyWhenChosen !== undefined && !(canWait && typeof item.onlyWhenChosen === 'boolean')) {
+      const why = canWait
+        ? 'onlyWhenChosen must be true or false, so it was treated as false'
+        : 'onlyWhenChosen is only for P.S. lines, so it was ignored'
+      issues.push({ what, why, skipped: false })
+    }
     const repeat = repeats(line, lines)
     if (repeat) issues.push(repeatIssue(what, repeat))
     lines.push(line)
@@ -205,7 +217,7 @@ export function readPsLines(
 }
 
 export function readSignoffLines(saved: unknown, hiddenLines: string[]) {
-  return readPsLines(saved, 'Sign-off line', (line, earlier) => signoffRepeatOf(line, earlier, hiddenLines))
+  return readPsLines(saved, 'Sign-off line', (line, earlier) => signoffRepeatOf(line, earlier, hiddenLines), false)
 }
 
 export function parsePsLines(raw: string | null): PsLine[] {

@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react'
 import { type Pool, type PsLine, REPEAT_NOTES, type Repeat } from '../lib/builder'
 import type { LineUse } from '../lib/sent'
+import { LineCheckbox } from './line-checkbox'
 import { goToField, LineField } from './line-field'
 import { useLineUndo } from './line-undo'
 import type { DraftProps } from './own-lines-editor'
@@ -35,9 +36,13 @@ interface SimpleLinesPanelProps extends DraftProps {
   // What a saved line says again, which keeps it out of the message
   repeatOf: (line: PsLine) => Repeat | null
   onEdit: (id: string, text: string) => void
+  // For a part whose lines are not all for everyone
+  onOnlyWhenChosenChange?: (id: string, onlyWhenChosen: boolean) => void
   onRemove: (id: string) => void
   onRestore: (line: PsLine, beforeId: string | null) => void
 }
+
+const ONLY_WHEN_CHOSEN = 'Only when I choose it'
 
 // Opens under "Choose" on the P.S. and sign-off rows: pick a line, and write, edit or delete your own. These parts are
 // the same for every purpose, so there is no purpose or relationship to choose here.
@@ -62,6 +67,7 @@ export function SimpleLinesPanel({
   onAdd,
   repeatOf,
   onEdit,
+  onOnlyWhenChosenChange,
   onRemove,
   onRestore,
 }: SimpleLinesPanelProps) {
@@ -106,6 +112,12 @@ export function SimpleLinesPanel({
         <div>
           <h3 className="text-base font-semibold">{heading}</h3>
           <p className="text-muted-foreground text-sm">{on ? introOn : introOff}</p>
+          {onOnlyWhenChosenChange && lines.length > 0 && (
+            <p className="text-muted-foreground mt-2 text-sm">
+              Not for everyone? Tick “{ONLY_WHEN_CHOSEN}” and the line is never picked at random. It’s used for one
+              person, and “Next person” takes it out.
+            </p>
+          )}
         </div>
 
         {lines.length > 0 ? (
@@ -137,6 +149,14 @@ export function SimpleLinesPanel({
                     <p id={noteId} className="text-sm">
                       {REPEAT_NOTES[repeat]}
                     </p>
+                  )}
+                  {onOnlyWhenChosenChange && (
+                    <LineCheckbox
+                      checked={line.onlyWhenChosen === true}
+                      onChange={(checked) => onOnlyWhenChosenChange(line.id, checked)}
+                      label={ONLY_WHEN_CHOSEN}
+                      name={`${ONLY_WHEN_CHOSEN}, ${noun} line ${index + 1}`}
+                    />
                   )}
                 </li>
               )

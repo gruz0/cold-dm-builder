@@ -422,3 +422,38 @@ describe('hidden lines', () => {
     expect(refreshed.every((row) => rowMessage(row, without).complete)).toBe(true)
   })
 })
+
+describe('a P.S. that is only used when chosen', () => {
+  const CATS = { id: 'cats', text: 'I like cats.', onlyWhenChosen: true }
+  const PLANTS = { id: 'plants', text: 'I like plants.' }
+
+  function chosenFor(psLines: Settings['psLines']): ShuffleContext {
+    const context = contextFor('role', { psOn: true, psLines }, { ps: true })
+    return { ...context, selection: { ...context.selection, picks: { ...context.selection.picks, ps: 'cats' } } }
+  }
+
+  it('goes to nobody on the list, even when it is locked', () => {
+    const context = chosenFor([CATS])
+    const rows = make(people(10), context)
+    expect(rows.every((row) => row.picks.ps === null)).toBe(true)
+    expect(rows.every((row) => rowMessage(row, context).complete)).toBe(true)
+    expect(shuffleRow(rows, rows[0].id, context, seeded())?.[0].picks.ps).toBeNull()
+    // Nothing changed, so nobody gets other lines
+    expect(refreshBatch(rows, context)).toEqual(rows)
+  })
+
+  it('leaves the others to pick from', () => {
+    const rows = make(people(10), chosenFor([CATS, PLANTS]))
+    expect(rows.every((row) => row.picks.ps === 'plants')).toBe(true)
+  })
+
+  it('is replaced for those who had it before it was marked', () => {
+    const before = make(
+      people(3),
+      contextFor('role', { psOn: true, psLines: [{ ...CATS, onlyWhenChosen: undefined }] }),
+    )
+    expect(before.every((row) => row.picks.ps === 'cats')).toBe(true)
+    const after = refreshBatch(before, contextFor('role', { psOn: true, psLines: [CATS] }), seeded())
+    expect(after.every((row) => row.picks.ps === null)).toBe(true)
+  })
+})

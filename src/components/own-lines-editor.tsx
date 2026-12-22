@@ -10,6 +10,7 @@ import {
   type Repeat,
 } from '../lib/builder'
 import { cn } from '../lib/utils'
+import { LineCheckbox } from './line-checkbox'
 import { LineField } from './line-field'
 import { useLineUndo } from './line-undo'
 import { SuggestNote } from './suggest-line'
@@ -120,28 +121,6 @@ function RequestFromSelect({
         </option>
       ))}
     </select>
-  )
-}
-
-function DmOnlyCheckbox({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean
-  onChange: (checked: boolean) => void
-  label: string
-}) {
-  return (
-    <label className="text-muted-foreground flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="accent-primary size-4 shrink-0"
-      />
-      {label}
-    </label>
   )
 }
 
@@ -303,7 +282,7 @@ export function OwnLinesEditor({
                         />
                       )}
                       {canBeDmOnly && (
-                        <DmOnlyCheckbox
+                        <LineCheckbox
                           checked={line.dmOnly === true}
                           onChange={(checked) => onToggleDmOnly(line.id, checked)}
                           label="Direct messages only"
@@ -375,7 +354,7 @@ export function OwnLinesEditor({
           {placeholderHint(purpose)}
         </p>
         {canBeDmOnly && (
-          <DmOnlyCheckbox
+          <LineCheckbox
             checked={dmOnly}
             onChange={(checked) => {
               onDraftChange({ ...draft, dmOnly: checked })

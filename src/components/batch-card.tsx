@@ -30,6 +30,8 @@ interface BatchCardProps {
   limit: number | null
   // What to fill in before there is a whole message to make, or null when there is nothing
   missing: { note: string; field?: FieldId; onShow?: () => void } | null
+  // There are P.S. lines that have to be chosen for each person, which nobody here gets
+  leavesOutPs: boolean
   notice: BatchNotice | null
   onNamesChange: (names: string) => void
   onMake: () => void
@@ -46,6 +48,7 @@ export function BatchCard({
   different,
   limit,
   missing,
+  leavesOutPs,
   notice,
   onNamesChange,
   onMake,
@@ -75,7 +78,8 @@ export function BatchCard({
             <Label htmlFor={`${id}-names`}>First names</Label>
             <p id={`${id}-hint`} className="text-muted-foreground max-w-md text-sm">
               One per line, or separated by commas, up to {MAX_RECIPIENTS}. Everyone gets a different mix of lines, with
-              the purpose and details above. Parts you locked are the same for everyone. Names are never saved.
+              the purpose and details above. Parts you locked are the same for everyone.
+              {leavesOutPs && ' A P.S. you only use when you choose it is left out.'} Names are never saved.
             </p>
             <Textarea
               ref={field}

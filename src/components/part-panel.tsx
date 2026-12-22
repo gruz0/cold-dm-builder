@@ -237,9 +237,10 @@ function LineRow({
               <span className="font-typed block text-base break-words">{candidate.text}</span>
               {/* In a connection request every line shows its length, so the list keeps its height whichever
                   line is picked elsewhere */}
-              {(own || length !== null || use.copied > 0) && (
+              {(own || candidate.onlyWhenChosen || length !== null || use.copied > 0) && (
                 <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
                   {own && <span>Yours</span>}
+                  {candidate.onlyWhenChosen && <span>Only when you choose it</span>}
                   {length !== null && (
                     <span className={cn(over && 'text-destructive font-medium')}>
                       Message would be {length} / {limit}
