@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/gruz0/cold-dm-builder/compare/v1.4.0...v1.5.0) (2026-12-22)
+
+
+### Features
+
+* ask for the purpose first and your name last ([#20](https://github.com/gruz0/cold-dm-builder/issues/20)) ([ae4d591](https://github.com/gruz0/cold-dm-builder/commit/ae4d5915b99bda96793d7c61626b80a6d83580b2))
+
 ## [1.4.0](https://github.com/gruz0/cold-dm-builder/compare/v1.3.0...v1.4.0) (2026-12-22)
 
 
