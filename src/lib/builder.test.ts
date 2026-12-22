@@ -189,6 +189,70 @@ describe('fillLine', () => {
   })
 })
 
+describe('details typed in a natural way', () => {
+  const line = (text: string, fields: Partial<Fields>) => {
+    const all = { ...FILLED, ...fields }
+    return fillLine(text, all, resolveArticle(all.role, null))
+  }
+
+  it('do not say the article twice, and keep the one that was typed', () => {
+    expect(line("I'm looking for {a:role} role.", { role: 'a founding engineer' })).toBe(
+      "I'm looking for a founding engineer role.",
+    )
+    expect(line('We need {a:role}.', { role: 'a UX designer' })).toBe('We need a UX designer.')
+    expect(line('We need {a:role}.', { role: 'An MBA intern' })).toBe('We need an MBA intern.')
+    expect(line('We need {a:role}.', { role: 'analyst' })).toBe('We need an analyst.')
+  })
+
+  it('do not say "role" or "job" twice, and keep it where the line has neither', () => {
+    for (const role of ['sales role', 'sales job', 'Sales Position']) {
+      expect(line("I'm looking for {a:role} role.", { role })?.toLowerCase(), role).toBe(
+        "i'm looking for a sales role.",
+      )
+    }
+    expect(line('We have {a:role} open.', { role: 'sales role' })).toBe('We have a sales role open.')
+    expect(line("I'm looking for {a:role} role.", { role: 'role' })).toBe("I'm looking for a role role.")
+    expect(line("I'm looking for {a:role} role.", { role: 'payroll lead' })).toBe(
+      "I'm looking for a payroll lead role.",
+    )
+  })
+
+  it('read on after "I" in what they do', () => {
+    const cases = {
+      'Help startups ship': 'I help startups ship.',
+      'I Help startups ship': 'I help startups ship.',
+      'I’m a product designer': 'I am a product designer.',
+      'QA mobile apps': 'I QA mobile apps.',
+      'help QA teams': 'I help QA teams.',
+    }
+    for (const [service, expected] of Object.entries(cases)) expect(line('I {service}.', { service })).toBe(expected)
+  })
+
+  it('lose a comma at the end, and are empty when there is nothing else', () => {
+    expect(line('We are {company}.', { company: 'Acme, ' })).toBe('We are Acme.')
+    expect(line('We are {company}.', { company: ',' })).toBeNull()
+    const pools = buildPools(settings())
+    const { picks } = reconcile(EMPTY_SELECTION, pools, cycle(0))
+    const { text } = composeMessage({
+      name: 'Sarah, ',
+      signature: 'Alex,',
+      openerOn: true,
+      signoffOn: false,
+      psOn: false,
+      pools,
+      picks,
+    })
+    expect(text.startsWith('Hi Sarah, ')).toBe(true)
+    expect(text.endsWith('\n\nAlex')).toBe(true)
+  })
+
+  it('flip between a and an when the article was typed', () => {
+    const flipped = toggleArticle('a founding engineer', null)
+    expect(resolveArticle('a founding engineer', flipped)).toBe('an')
+    expect(toggleArticle('a founding engineer', flipped)).toBeNull()
+  })
+})
+
 describe('buildPools', () => {
   it('only offers context lines whose fields are filled in', () => {
     const pools = buildPools(settings({ fields: { ...FILLED, companyType: '' } }))
@@ -209,6 +273,7 @@ describe('buildPools', () => {
     const pools = buildPools(settings({ purposeId: 'hiring', fields: { ...FILLED, role: '', company: '' } }))
     expect(pools.context.note).toBe('Add the role you’re hiring for and your company to get this line.')
     expect(pools.context.copyNote).toBe('Add the role you’re hiring for and your company to copy this message.')
+    expect(pools.context.missing).toEqual(['role', 'company'])
   })
 
   it('asks what you do before offering services', () => {

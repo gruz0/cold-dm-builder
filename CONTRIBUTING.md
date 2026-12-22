@@ -31,7 +31,8 @@ bun run dev
 | `src/lib/suggest.ts`, `.github/ISSUE_TEMPLATE/suggest-a-line.yml` | The two ways behind "Suggest a line": the email with its questions, and the form on GitHub |
 | `src/lib/download.ts` | Hand a file to the browser to save |
 | `src/lib/clipboard.ts` | Copy to the clipboard, with a fallback |
-| `src/lib/history.ts` | The Back button: earlier messages, and which of them can still be used |
+| `src/lib/history.ts` | The Undo button: earlier messages, and which of them can still be used |
+| `src/lib/set-aside.ts` | Lines that a switch or an emptied detail took out of the message, and putting them back |
 | `src/lib/next-person.ts` | The Next person button: other lines, with room left for another name, and which unsaved details stay |
 | `src/lib/link.ts` | Links that fill in the builder: read one, clear it from the address bar, and make one to share |
 | `src/lib/sent.ts` | The copied messages: what is kept of each, which got a reply, how often a line was copied and answered, putting the ones from a saved file together with the ones here, and which ones a new message should not be like |

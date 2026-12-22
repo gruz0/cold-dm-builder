@@ -51,12 +51,22 @@ export interface ArticleOverride {
   article: Article
 }
 
-function firstWord(role: string): string {
-  return role.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
+// "a founding engineer" when they typed the article too. It needs a word after it, so "A" on its own is a role.
+const TYPED_ARTICLE = /^(an?)\s+(?=\S)/i
+
+function withoutArticle(role: string): string {
+  return role.trim().replace(TYPED_ARTICLE, '')
 }
 
-// A guess from the first letter. It is wrong for "a UX designer" and "an MBA intern", hence the override.
+function firstWord(role: string): string {
+  return withoutArticle(role).split(/\s+/)[0]?.toLowerCase() ?? ''
+}
+
+// The one they typed, or a guess from the first letter. The guess is wrong for "a UX designer" and "an MBA intern", hence
+// the override.
 export function guessArticle(role: string): Article {
+  const typed = TYPED_ARTICLE.exec(role.trim())
+  if (typed) return typed[1].toLowerCase() as Article
   return /^[aeiou]/i.test(role.trim()) ? 'an' : 'a'
 }
 
@@ -89,7 +99,7 @@ function missingFields(text: string, fields: Fields): FieldId[] {
   const missing = new Set<FieldId>()
   for (const name of placeholdersIn(text)) {
     const field = fieldFor(name)
-    if (field && !fields[field].trim()) missing.add(field)
+    if (field && !fieldValue(field, fields)) missing.add(field)
   }
   return [...missing]
 }
@@ -107,23 +117,44 @@ const LEADING_WORD: Partial<Record<FieldId, RegExp>> = {
   project: /^on\s+/i,
 }
 
-// As it reads inside a line. The service comes after "I", which is also in the line.
+// A comma at the end comes from copying a name or a list, and the line has its own punctuation
+function withoutTrailingComma(value: string): string {
+  return value.trim().replace(/[\s,;]+$/, '')
+}
+
+// What they do comes after "I", which is also in the line. "I'm a designer" becomes "am a designer", and a verb that starts
+// with a capital loses it. "QA" and "iOS" stay as they are.
+function serviceValue(value: string): string {
+  return value
+    .replace(/^I['’]m\s+/i, 'am ')
+    .replace(/^I\s+/i, '')
+    .replace(/^[A-Z][a-z]+(?=\s|$)/, (verb) => verb.toLowerCase())
+}
+
+// As it reads inside a line
 function fieldValue(field: FieldId, fields: Fields): string {
-  const value = fields[field].trim()
-  if (field === 'service') return value.replace(/^I\s+/i, '')
+  const value = withoutTrailingComma(fields[field])
+  if (field === 'role') return withoutArticle(value)
+  if (field === 'service') return serviceValue(value)
   const leading = LEADING_WORD[field]
   if (leading) return value.replace(leading, '').replace(/[.!?]+$/, '')
   return value
 }
 
+// "Sales role" in a line that says "role" or "job" itself would say it twice
+const JOB_WORD = /\b(role|job|position)\b/i
+const TRAILING_JOB_WORD = /\s+(role|job|position)$/i
+
 // Fills in a line, or returns null when a field it needs is empty
 export function fillLine(text: string, fields: Fields, article: Article): string | null {
   if (hasUnknownPlaceholder(text) || missingFields(text, fields).length > 0) return null
+  const saysJob = JOB_WORD.test(text.replace(/\{[^}]*\}/g, ''))
 
   return text
     .replace(/\{([^}]*)\}/g, (_, name: string) => {
       const field = fieldFor(name) as FieldId
-      const value = fieldValue(field, fields)
+      const typed = fieldValue(field, fields)
+      const value = field === 'role' && saysJob ? typed.replace(TRAILING_JOB_WORD, '') : typed
       return name === 'a:role' ? `${article} ${value}` : value
     })
     .replace(/\s+/g, ' ')
@@ -162,6 +193,8 @@ export interface Pool {
   copyNote?: string
   // The first field the note asks for, so the page can take the user there
   field?: FieldId
+  // Every field the note asks for
+  missing?: FieldId[]
   // The note is about lines to add or show again, so the page can open the part's panel
   opensPanel?: boolean
 }
@@ -548,6 +581,7 @@ function builtInPool(part: OwnLinePart, settings: Settings): Pool {
     note: `${add} to get this line.`,
     copyNote: `${add} to copy this message.`,
     field: needed[0],
+    missing: needed,
   }
 }
 
@@ -736,7 +770,7 @@ interface ComposeInput {
 }
 
 export function greeting(name: string): string {
-  const trimmed = name.replace(/\s+/g, ' ').trim()
+  const trimmed = withoutTrailingComma(name.replace(/\s+/g, ' '))
   return trimmed ? `Hi ${trimmed},` : 'Hi,'
 }
 
@@ -776,7 +810,7 @@ export function composeMessage({
 
   // Paragraphs are separated by an empty line. The sign-off is followed by the name on the next line, and
   // the P.S. comes after the name.
-  const senderName = signature.trim()
+  const senderName = withoutTrailingComma(signature)
   const blocks: Piece[][] = [
     [
       { before: '', segment: { kind: 'plain', text: greeting(name) } },

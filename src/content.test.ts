@@ -61,6 +61,30 @@ describe('the lines', () => {
     expect(plain).toMatch(/[.?]$/)
   })
 
+  it('say "(optional)" on exactly the details a message can be made without', () => {
+    for (const purpose of PURPOSES) {
+      for (const field of purpose.fields) {
+        const pools = buildPools({
+          purpose,
+          relationship: 'new',
+          requestFrom: 'unsure',
+          format: 'dm',
+          fields: { ...FILLED, [field.id]: '' },
+          articleOverride: null,
+          openerOn: true,
+          psOn: false,
+          psLines: [],
+          signoffOn: true,
+          signoffLines: [],
+          ownLines: [],
+          hiddenLines: [],
+        })
+        const works = [pools.opener, pools.context, pools.ask].every(({ candidates }) => candidates.length > 0)
+        expect(field.label.endsWith('(optional)'), `${purpose.id}: ${field.label}`).toBe(works)
+      }
+    }
+  })
+
   it('uses only placeholders the builder can fill', () => {
     for (const { where, line } of allLines()) {
       for (const name of placeholdersIn(line.text)) {

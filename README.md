@@ -75,9 +75,10 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 ### Put a message together
 
 - **Nine purposes.** Each has its own lines and asks only for the details it needs. Your own details are saved, so you fill them in once.
+- **Details that read well.** "A founding engineer" or "founding engineer", it works either way. Under the fields that go in the middle of a sentence you see how yours reads.
 - **Openers that fit.** The app asks whether you've talked before, unless the purpose already says so, and picks openers to match. For someone who has just connected, it asks who sent the request, so you never thank them for accepting one they sent.
-- **Shuffle and lock.** Shuffle one part or the whole message, lock the parts you like, and go back up to 20 steps.
-- **Choose by hand.** "Choose" lists every line for a part. The ones you can't use right now are greyed out, with the reason.
+- **Shuffle and lock.** Shuffle one part or the whole message, lock the parts you like, and undo up to 20 steps.
+- **Choose by hand.** "Choose", or a click on a line in the message, lists every line for a part. The ones you can't use right now are greyed out, with the reason.
 - **Sign-off and P.S.** Pick a closing or add your own. The P.S. lines are all yours to write, because a fun fact only works if it's about you. Tick "Only when I choose it" for one that isn't for everyone, and it's never picked at random.
 - **Shorter if you like.** The opener, the sign-off and the P.S. can each be switched off.
 

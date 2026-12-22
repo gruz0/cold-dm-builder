@@ -1,8 +1,9 @@
 import { ArrowLeft, Check } from 'lucide-react'
-import { type FormEvent, type ReactNode, useEffect, useRef } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   type FieldId,
   type Fields,
+  fieldNoteName,
   PURPOSES,
   type Purpose,
   type PurposeId,
@@ -16,7 +17,7 @@ import { type Example, neededDetails } from '../lib/example'
 import { nextStep, type Step, stepsFor } from '../lib/steps'
 import type { Profile } from '../lib/storage'
 import { cn } from '../lib/utils'
-import { DetailsFields, RecipientField } from './setup-fields'
+import { DetailsFields, focusField, RecipientField } from './setup-fields'
 import { Button } from './ui/button'
 import { Card, CardContent } from './ui/card'
 
@@ -32,6 +33,8 @@ interface GuidedStepProps {
   // Questions they have answered here themselves, so going back shows what they chose
   chosen: Step[]
   recipient: string
+  // The details that no message can be made without, and that are still empty
+  missing: FieldId[]
   // They pressed "Use this one" on an example, so its lines are what they get at the end
   example: Example | null
   // On the page for connection requests: leaves out the purposes that cannot be one
@@ -149,10 +152,13 @@ export function GuidedStep(props: GuidedStepProps) {
   const isLast = nextStep(step, purpose, answered) === null
   const body = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  // They asked for the message without a detail it needs. Not said before that, while they are still filling them in.
+  const [tried, setTried] = useState(false)
 
   // A new question gets the keyboard: the first field if there is one, otherwise the question itself
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of question moves focus
   useEffect(() => {
+    setTried(false)
     if (!props.takeFocus) return
     const field = body.current?.querySelector<HTMLElement>('input')
     ;(field ?? heading.current)?.focus()
@@ -160,7 +166,10 @@ export function GuidedStep(props: GuidedStepProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (isLast) props.onFinish()
+    if (isLast && props.missing.length > 0) {
+      setTried(true)
+      focusField(props.missing[0])
+    } else if (isLast) props.onFinish()
     else props.onNext()
   }
 
@@ -217,6 +226,11 @@ export function GuidedStep(props: GuidedStepProps) {
         specs={purpose.fields}
         onFieldChange={props.onFieldChange}
         onToggleArticle={props.onToggleArticle}
+        errors={
+          tried
+            ? Object.fromEntries(props.missing.map((id) => [id, `Add ${fieldNoteName(id, purpose)} to continue.`]))
+            : undefined
+        }
       />
     )
   }

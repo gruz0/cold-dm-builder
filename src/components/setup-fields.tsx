@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react'
 import type { FieldId, Fields, Purpose } from '../content'
-import { type Article, resolveArticle } from '../lib/builder'
+import { type Article, fillLine, resolveArticle } from '../lib/builder'
 import { articleOverrideFor } from '../lib/role'
 import type { Profile } from '../lib/storage'
 import { Button } from './ui/button'
@@ -39,7 +38,7 @@ export function RecipientField({ value, onChange }: { value: string; onChange: (
         id={RECIPIENT_ID}
         name="recipient"
         value={value}
-        placeholder="Sarah"
+        placeholder="e.g. Sarah"
         autoComplete="off"
         aria-describedby="recipient-hint"
         onChange={(event) => onChange(event.target.value)}
@@ -58,6 +57,8 @@ interface DetailsFieldsProps {
   specs: Purpose['fields']
   onFieldChange: (field: FieldId, value: string) => void
   onToggleArticle: () => void
+  // What is wrong with a field, by field
+  errors?: Partial<Record<FieldId, string>>
   className?: string
 }
 
@@ -68,6 +69,7 @@ export function DetailsFields({
   specs,
   onFieldChange,
   onToggleArticle,
+  errors = {},
   className = 'space-y-4',
 }: DetailsFieldsProps) {
   const role = fields.role.trim()
@@ -80,15 +82,11 @@ export function DetailsFields({
         const id = domId(field.id)
         const hintId = `${id}-hint`
         const isRole = field.id === 'role'
-        const hint: ReactNode = isRole ? (
-          role ? (
-            <>
-              Reads as “{article} {role}”.
-            </>
-          ) : undefined
-        ) : (
-          field.hint
-        )
+        // Null while the field is empty
+        const reading = field.reads ? fillLine(field.reads, fields, article) : null
+        const hint = [reading && `Reads as “${reading}”.`, field.hint].filter(Boolean).join(' ')
+        const error = errors[field.id]
+        const describedBy = [error && `${id}-error`, hint && hintId].filter(Boolean).join(' ')
         return (
           <div key={field.id} className="space-y-2">
             <Label htmlFor={id}>{field.label}</Label>
@@ -111,12 +109,18 @@ export function DetailsFields({
                 id={id}
                 name={id}
                 value={fields[field.id]}
-                placeholder={field.placeholder}
+                placeholder={`e.g. ${field.placeholder}`}
                 autoComplete={AUTOCOMPLETE[field.id] ?? 'off'}
-                aria-describedby={hint ? hintId : undefined}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={describedBy || undefined}
                 onChange={(event) => onFieldChange(field.id, event.target.value)}
               />
             </div>
+            {error && (
+              <p id={`${id}-error`} role="alert" className="text-destructive text-sm">
+                {error}
+              </p>
+            )}
             {hint && (
               <p id={hintId} className="text-muted-foreground text-sm break-words">
                 {hint}

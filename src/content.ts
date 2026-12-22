@@ -48,6 +48,8 @@ interface FieldSpec {
   label: string
   placeholder: string
   hint?: string
+  // A piece of a message with the field in it, shown while they type, so that an answer that does not fit is easy to see
+  reads?: string
   // What a note calls it, when that is not the name in FIELD_NOTE_NAMES
   noteName?: string
 }
@@ -155,6 +157,7 @@ const service: FieldSpec = {
   label: 'What you do',
   placeholder: 'help early-stage founders ship their first product',
   hint: 'Finishes the sentence “I …”, so start with a verb.',
+  reads: 'I {service}',
 }
 
 const signature: FieldSpec = {
@@ -172,12 +175,13 @@ export const PURPOSES: Purpose[] = [
     label: 'Looking for a role',
     description: 'For job seekers writing to founders, CEOs, CTOs and hiring managers.',
     fields: [
-      { id: 'role', label: 'Role you’re looking for', placeholder: 'founding engineer' },
+      { id: 'role', label: 'Role you’re looking for', placeholder: 'founding engineer', reads: '{a:role}' },
       {
         id: 'companyType',
         label: 'Kind of company (optional)',
         placeholder: 'an early-stage startup',
-        hint: 'Include “a” or “an”.',
+        hint: 'Include “a” or “an” if it needs one.',
+        reads: 'a role at {company_type}',
       },
       signature,
     ],
@@ -237,6 +241,7 @@ export const PURPOSES: Purpose[] = [
         id: 'role',
         label: 'Role you’re hiring for',
         placeholder: 'product designer',
+        reads: '{a:role}',
         noteName: 'the role you’re hiring for',
       },
       { id: 'company', label: 'Your company', placeholder: 'Acme' },
@@ -382,7 +387,8 @@ export const PURPOSES: Purpose[] = [
     id: 'connected',
     label: 'Just connected',
     description: 'A first hello to someone who is new in your connections.',
-    fields: [service, signature],
+    // Some of its lines work without it
+    fields: [{ ...service, label: `${service.label} (optional)` }, signature],
     relationship: 'new',
     // You are connected already, so there is no request left to send
     format: 'dm',
@@ -433,7 +439,7 @@ export const PURPOSES: Purpose[] = [
       },
       {
         id: 'reason',
-        label: 'What you want to talk to them about',
+        label: 'What you want to talk to them about (optional)',
         placeholder: 'how they handle merchant onboarding',
         hint: 'Finishes the sentence “I’d love to talk to them about …”. Never saved.',
       },
