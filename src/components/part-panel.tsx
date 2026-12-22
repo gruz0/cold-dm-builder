@@ -3,7 +3,6 @@ import { type FormEvent, Fragment, type RefObject, useEffect, useId, useRef, use
 import type { Purpose, Relationship } from '../content'
 import {
   type Candidate,
-  CONNECTION_REQUEST_LIMIT,
   isOwnKey,
   isSameLine,
   type OwnLine,
@@ -133,6 +132,7 @@ interface LineRowProps {
   pickedKey: string | null
   // Of the whole message with this line, in a connection request
   length: number | null
+  limit: number | null
   onPick: (key: string) => void
   // For a built-in line that can be copied
   copying?: Copying
@@ -141,14 +141,14 @@ interface LineRowProps {
   hideRef: (node: HTMLButtonElement | null) => void
 }
 
-function LineRow({ label, candidate, pool, pickedKey, length, onPick, copying, onHide, hideRef }: LineRowProps) {
+function LineRow({ label, candidate, pool, pickedKey, length, limit, onPick, copying, onHide, hideRef }: LineRowProps) {
   const [editing, setEditing] = useState(false)
   // The key of the line made from this one
   const [savedKey, setSavedKey] = useState<string | null>(null)
   const pencil = useRef<HTMLButtonElement>(null)
   const picked = candidate.key === pickedKey
   const own = isOwnKey(candidate.key)
-  const over = length !== null && length > CONNECTION_REQUEST_LIMIT
+  const over = length !== null && limit !== null && length > limit
   // Not said any more once that line is deleted
   const saved = savedKey !== null && [...pool.candidates, ...pool.unavailable].some((line) => line.key === savedKey)
 
@@ -188,7 +188,7 @@ function LineRow({ label, candidate, pool, pickedKey, length, onPick, copying, o
                   {own && <span>Yours</span>}
                   {length !== null && (
                     <span className={cn(over && 'text-destructive font-medium')}>
-                      Message would be {length} / {CONNECTION_REQUEST_LIMIT}
+                      Message would be {length} / {limit}
                     </span>
                   )}
                 </span>
@@ -237,8 +237,9 @@ interface LinePickerProps {
   label: string
   pool: Pool
   pickedKey: string | null
-  isRequest: boolean
-  // How long the whole message would be with this line, to flag one that breaks the 300 limit
+  // Of a connection request, or null when the length does not matter
+  limit: number | null
+  // How long the whole message would be with this line, to flag one that is over the limit
   lengthIf: (key: string) => number
   onPick: (key: string) => void
   // Left out for a part whose built-in lines are not worth editing
@@ -282,7 +283,7 @@ export function LinePicker({
   label,
   pool,
   pickedKey,
-  isRequest,
+  limit,
   lengthIf,
   onPick,
   copying,
@@ -360,7 +361,8 @@ export function LinePicker({
               candidate={candidate}
               pool={pool}
               pickedKey={pickedKey}
-              length={isRequest ? lengthIf(candidate.key) : null}
+              length={limit === null ? null : lengthIf(candidate.key)}
+              limit={limit}
               onPick={onPick}
               copying={isOwnKey(candidate.key) ? undefined : copying}
               onHide={hiding && !isOwnKey(candidate.key) ? () => hide(candidate.key) : undefined}
@@ -436,8 +438,9 @@ interface PartPanelProps extends OwnLinesHandlers {
   on: boolean
   pool: Pool
   pickedKey: string | null
-  isRequest: boolean
-  // How long the whole message would be with this line, to flag one that breaks the 300 limit
+  // Of a connection request, or null when the length does not matter
+  limit: number | null
+  // How long the whole message would be with this line, to flag one that is over the limit
   lengthIf: (key: string) => number
   purpose: Purpose
   relationship: Relationship
@@ -453,7 +456,7 @@ export function PartPanel({
   on,
   pool,
   pickedKey,
-  isRequest,
+  limit,
   lengthIf,
   purpose,
   relationship,
@@ -478,7 +481,7 @@ export function PartPanel({
           label={label}
           pool={pool}
           pickedKey={pickedKey}
-          isRequest={isRequest}
+          limit={limit}
           lengthIf={lengthIf}
           onPick={onPick}
           copying={copying}

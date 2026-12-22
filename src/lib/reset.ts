@@ -70,6 +70,7 @@ export function applyReset(saved: Saved, choice: ResetChoice): Saved {
       purposeId: DEFAULT_PROFILE.purposeId,
       relationship: DEFAULT_PROFILE.relationship,
       format: DEFAULT_PROFILE.format,
+      premium: DEFAULT_PROFILE.premium,
       openerOn: DEFAULT_PROFILE.openerOn,
       signoffOn: DEFAULT_PROFILE.signoffOn,
       psOn: DEFAULT_PROFILE.psOn,
@@ -94,7 +95,8 @@ const LABELS: Record<ResetItem, (count: number) => string> = {
   hiddenLines: () => 'your list of hidden lines',
   name: () => 'your name',
   details: () => 'your role, company, kind of company and what you do',
-  choices: () => 'your choices (purpose, talked before, message type, which parts are on, line breaks and locks)',
+  choices: () =>
+    'your choices (purpose, talked before, message type, LinkedIn Premium, which parts are on, line breaks and locks)',
 }
 
 // "your name and your role, company, kind of company and what you do", for the question before deleting

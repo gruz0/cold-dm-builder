@@ -2,7 +2,6 @@ import { ArrowRight, Check, Copy, CornerDownLeft, Lock, LockOpen, Settings, Shuf
 import { type ReactNode, useId } from 'react'
 import { FORMATS, type Format } from '../content'
 import {
-  CONNECTION_REQUEST_LIMIT,
   FIT_ADVICE,
   isBreakable,
   type LineBreaks,
@@ -10,6 +9,8 @@ import {
   type Message,
   PART_LABELS,
   type Part,
+  PREMIUM_REQUEST_LIMIT,
+  REQUEST_LIMIT,
 } from '../lib/builder'
 import { cn } from '../lib/utils'
 import { focusField } from './setup-fields'
@@ -49,7 +50,12 @@ interface MessageCardProps {
   // The purpose works in one format only, so there is nothing to choose
   fixedFormat: boolean
   onFormatChange: (format: Format) => void
+  // They have LinkedIn Premium, so a connection request can be longer
+  premium: boolean
+  onPremiumChange: (premium: boolean) => void
   characters: number
+  // Of a connection request, or null when the length does not matter
+  limit: number | null
   notice: string | null
   status: string
   copied: boolean
@@ -110,7 +116,10 @@ export function MessageCard({
   format,
   fixedFormat,
   onFormatChange,
+  premium,
+  onPremiumChange,
   characters,
+  limit,
   notice,
   status,
   copied,
@@ -135,8 +144,8 @@ export function MessageCard({
   renderPanel,
   className,
 }: MessageCardProps) {
-  const isRequest = format === 'request'
-  const over = characters - CONNECTION_REQUEST_LIMIT
+  const over = limit === null ? 0 : characters - limit
+  const premiumId = useId()
   const formatLabelId = useId()
   const SWITCHES: Record<SwitchablePart, { label: string; onChange: (on: boolean) => void }> = {
     opener: { label: 'Add an opener to the message', onChange: onOpenerOnChange },
@@ -208,15 +217,13 @@ export function MessageCard({
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <div className="min-w-0 text-sm">
               <p className="leading-9 tabular-nums">
-                {isRequest ? `${characters} / ${CONNECTION_REQUEST_LIMIT}` : `${characters} characters`}
-                {isRequest && over > 0 && (
-                  <span className="text-destructive font-medium"> · {over} over the limit</span>
-                )}
+                {limit === null ? `${characters} characters` : `${characters} / ${limit}`}
+                {over > 0 && <span className="text-destructive font-medium"> · {over} over the limit</span>}
               </p>
               {/* The count changes with every letter, so only this is read out, once, on going over */}
               <p role="status" className="text-muted-foreground">
-                {isRequest && over > 0 && <span className="sr-only">Over the limit. </span>}
-                {notice ?? (isRequest && over > 0 ? `Shuffle all to try other lines. ${FIT_ADVICE}` : null)}
+                {over > 0 && <span className="sr-only">Over the limit. </span>}
+                {notice ?? (over > 0 ? `Shuffle all to try other lines. ${FIT_ADVICE}` : null)}
               </p>
             </div>
             {fixedFormat ? (
@@ -239,6 +246,23 @@ export function MessageCard({
               </>
             )}
           </div>
+
+          {limit !== null && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id={premiumId}
+                  checked={premium}
+                  onCheckedChange={onPremiumChange}
+                  aria-describedby={`${premiumId}-hint`}
+                />
+                <Label htmlFor={premiumId}>I have LinkedIn Premium</Label>
+              </div>
+              <p id={`${premiumId}-hint`} className="text-muted-foreground text-sm">
+                Raises the limit from {REQUEST_LIMIT} to {PREMIUM_REQUEST_LIMIT} characters.
+              </p>
+            </div>
+          )}
 
           {/* The margin leaves room for the sheet underneath */}
           <div

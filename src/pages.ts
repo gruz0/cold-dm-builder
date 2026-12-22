@@ -183,10 +183,10 @@ export const PAGES: PurposePage[] = [
     label: 'Asking for an intro',
     heading: 'LinkedIn messages that ask for an intro',
     intro:
-      'Name the person, say what you want to talk about, and make it easy to say no. The lines were written by a person, not an AI, and nothing you type leaves your browser.',
+      'Name the person, say what you want to talk about, and make it easy to say no. There’s no AI in the app: shuffle ready-made lines, change any of them to sound like you, and nothing you type leaves your browser.',
     title: 'LinkedIn messages that ask for an intro | Cold DM Builder',
     description:
-      'Short LinkedIn messages that ask someone to introduce you to a person they may know. Written by a person, not an AI. Free, no account.',
+      'Short LinkedIn messages that ask someone to introduce you to a person they may know. Shuffle ready-made lines and make them yours. Free, no account.',
     examples: [
       {
         relationship: 'new',

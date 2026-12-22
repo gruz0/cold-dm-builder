@@ -21,7 +21,8 @@ interface SimpleLinesPanelProps {
   pool: Pool
   lines: PsLine[]
   pickedKey: string | null
-  isRequest: boolean
+  // Of a connection request, or null when the length does not matter
+  limit: number | null
   lengthIf: (key: string) => number
   onPick: (key: string) => void
   // For a part with built-in lines
@@ -48,7 +49,7 @@ export function SimpleLinesPanel({
   pool,
   lines,
   pickedKey,
-  isRequest,
+  limit,
   lengthIf,
   onPick,
   hiding,
@@ -86,7 +87,7 @@ export function SimpleLinesPanel({
           label={noun}
           pool={pool}
           pickedKey={pickedKey}
-          isRequest={isRequest}
+          limit={limit}
           lengthIf={lengthIf}
           onPick={onPick}
           hiding={hiding}

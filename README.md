@@ -19,7 +19,7 @@ Most "LinkedIn message generators" are AI wrappers, and their output reads like 
 
 ## How many messages it can make
 
-The built-in lines make **1,758 different direct messages**, counting every mix of opener, context and ask:
+The built-in lines make **1,782 different direct messages**, counting every mix of opener, context and ask:
 
 | Purpose | Never talked | Talked before |
 | --- | ---: | ---: |
@@ -29,10 +29,10 @@ The built-in lines make **1,758 different direct messages**, counting every mix 
 | Offering services | 72 | 64 |
 | Following up | 60 | – |
 | Just connected | 36 | – |
-| Asking for an intro | 60 | 60 |
+| Asking for an intro | 72 | 72 |
 | Thanks after a call | – | 120 |
 
-That's before the sign-offs, your own lines and your P.S. A connection request has fewer, because lines that assume you're already connected are left out and the whole message has to fit in 300 characters.
+That's before the sign-offs, your own lines and your P.S. A connection request has fewer, because lines that assume you're already connected are left out and the whole message has to fit in 200 characters, or 300 with LinkedIn Premium.
 
 ## What it does
 
@@ -40,9 +40,9 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 - An example message on the home page, beside the first question of a first visit, or below it on a small screen. Shuffle shows one for another purpose, made from the built-in lines with made-up names and details. "Use this one" answers the purpose and "talked before", asks for the rest, and then shows that message with your details in it. It's gone once the questions are answered, and a link that fills in the builder skips it
 - A page for each purpose, such as [`/hiring/`](https://gruz0.github.io/cold-dm-builder/hiring/), with two example messages, each with "Use this one", every built-in line it can use, and that purpose already chosen (see [A page for each purpose](#a-page-for-each-purpose))
 - Never talked or talked before, which decides which openers can be picked (reconnecting and thanks after a call always mean talked before, and following up and just connected have their own openers)
-- Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to LinkedIn's 300 characters, counted live including the name, the P.S. and the sign-off. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up, just connected and thanks after a call are direct messages only, so they have no toggle
+- Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to 200 characters, the limit on LinkedIn's help page, counted live including the name, the P.S. and the sign-off. "I have LinkedIn Premium" under the count raises it to 300, the limit LinkedIn's own form shows with Premium, and is remembered. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up, just connected and thanks after a call are direct messages only, so they have no toggle
 - Shuffle one part (opener, context, ask, sign-off, P.S.) or all of them, and lock a part to keep it. The row buttons are icons, with a key above the rows: the arrow leaves an empty line before the opener, context or ask, if the message reads better broken up, the crossed arrows shuffle that part, and the padlock locks it
-- Back returns to the message before the last shuffle, up to 20 steps. Locked parts stay as they are, and in a connection request it skips messages over 300 characters. The steps are forgotten when you reload the page or change the purpose
+- Back returns to the message before the last shuffle, up to 20 steps. Locked parts stay as they are, and in a connection request it skips messages over the limit. The steps are forgotten when you reload the page or change the purpose
 - The opener, sign-off and P.S. each have an on/off switch at the top of their gear panel (a part that is off is dimmed and marked "Off" in its row). The opener can be switched off for a shorter message. The greeting then stands on its own line ("Hi Sarah," and an empty line), because the context and ask start with a capital letter
 - Asking for an intro has two details of its own: who you want to meet, and what you want to talk to them about. They're typed for each message and never saved, and they're left out of the setup and the AI prompt you can copy
 - Thanks after a call has one optional detail of its own: what you talked about. It's treated the same way, and "Next person" clears it, because the next call was about something else
@@ -59,7 +59,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 - "Next person", after you copy, gets the builder ready for another message: it picks other lines, clears the recipient's name and puts the cursor there. Locked parts, your details and your choices stay, and so does who you want to be introduced to and why. What you talked about in a call is cleared, and so is a line that needs it, even a locked one. If no other line fits, it says that the lines are the same
 - After you copy a message, leave the page and come back, a line under the message asks once if you know someone who writes these, with a button that copies a link to the home page. It waits until you come back so that the link doesn't replace a message you haven't pasted yet. It goes away when you close it, copy another message, press "Next person" or reload the page, and deleting your choices in the "Danger zone" lets it show again
 - A link can open the builder already filled in, with the purpose, the recipient's name, talked before and the message type (see [Links that fill in the builder](#links-that-fill-in-the-builder)). "Copy link" makes one to the purpose's own page from your current choices, without names or your details
-- "Several people at once" takes a list of first names (up to 100) and makes a message for each, with the purpose, details and format you already chose. No two people get the same opener, context and ask while there is an unused mix left, and each line is used about as often as the others. When the mixes run out, it says so. A locked part is the same for everyone. Each message can be shuffled and copied on its own, the list shows which ones you've copied, and a connection request is held to 300 characters with that person's name
+- "Several people at once" takes a list of first names (up to 100) and makes a message for each, with the purpose, details and format you already chose. No two people get the same opener, context and ask while there is an unused mix left, and each line is used about as often as the others. When the mixes run out, it says so. A locked part is the same for everyone. Each message can be shuffled and copied on its own, the list shows which ones you've copied, and a connection request is held to the same limit with that person's name
 - "Write your own lines with your AI" gives you a prompt to paste into the AI you use: the instructions from [`SETUP.md`](public/SETUP.md) plus the built-in lines and your current setup. It hands back a setup, which you paste into the same panel. The app calls no AI itself. Agents that open links can start from [`AGENTS.md`](https://gruz0.github.io/cold-dm-builder/AGENTS.md)
 - "Reporting a problem?" at the bottom copies your whole setup (details, P.S. and sign-off lines, own lines, hidden lines, current picks and locks, and a diagnosis of why each own line is or isn't used) as JSON, and loads one back after asking once, because it replaces what is saved, so a problem can be reproduced. The recipient's name is left out, and so are the details of an intro or a call
 

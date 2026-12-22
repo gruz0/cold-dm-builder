@@ -3,12 +3,13 @@ import { type Fields, PURPOSES, type PurposeId } from '../content'
 import { type BatchRow, countDifferent, makeBatch, parseNames, refreshBatch, rowMessage, shuffleRow } from './batch'
 import {
   buildPools,
-  CONNECTION_REQUEST_LIMIT,
   countCharacters,
   EMPTY_SELECTION,
   type Locks,
+  limitFor,
   type Part,
   type Random,
+  REQUEST_LIMIT,
   reconcile,
   type Settings,
   type ShuffleContext,
@@ -60,7 +61,7 @@ function contextFor(
   return {
     selection: { picks, locks: { ...EMPTY_SELECTION.locks, ...locks } },
     pools,
-    format: settings.format,
+    limit: limitFor(settings.format, false),
     name: 'Somebody else',
     signature: settings.fields.signature,
     openerOn: settings.openerOn,
@@ -176,10 +177,16 @@ describe('makeBatch', () => {
     const REQUEST = { format: 'request' as const }
 
     it('keeps every message within the limit with its own name', () => {
-      const context = contextFor('role', { ...REQUEST, psOn: true, psLines: [{ id: 'p', text: 'I have three cats.' }] })
+      const ps = { psOn: true, psLines: [{ id: 'p', text: 'I have three cats.' }] }
       const names = [...people(20), 'Maximiliana Konstantinopolsky', 'Анна 👋']
-      for (const row of make(names, context)) {
-        expect(countCharacters(rowMessage(row, context).text)).toBeLessThanOrEqual(CONNECTION_REQUEST_LIMIT)
+      for (const context of [
+        contextFor('role', REQUEST),
+        // The long name and a P.S. need the longer limit
+        { ...contextFor('role', { ...REQUEST, ...ps }), limit: limitFor('request', true) },
+      ]) {
+        for (const row of make(names, context)) {
+          expect(countCharacters(rowMessage(row, context).text)).toBeLessThanOrEqual(context.limit ?? 0)
+        }
       }
     })
 
@@ -192,7 +199,7 @@ describe('makeBatch', () => {
           return countCharacters(rowMessage({ id: '', name: '', picks, copiedText: null }, context).text)
         })
         .sort((a, b) => a - b)
-      const long = 'x'.repeat(CONNECTION_REQUEST_LIMIT - lengths[0] - 1)
+      const long = 'x'.repeat(REQUEST_LIMIT - lengths[0] - 1)
       const names = [...people(context.pools.ask.candidates.length - 1), long]
       for (let seed = 1; seed <= 20; seed += 1) {
         const rows = make(names, context, [], seeded(seed))
@@ -204,7 +211,7 @@ describe('makeBatch', () => {
       const context = contextFor('hiring', REQUEST)
       const [row] = make(['x'.repeat(300)], context)
       const length = countCharacters(rowMessage(row, context).text)
-      expect(length).toBeGreaterThan(CONNECTION_REQUEST_LIMIT)
+      expect(length).toBeGreaterThan(REQUEST_LIMIT)
       for (const ask of context.pools.ask.candidates) {
         const other = { ...row, picks: { ...row.picks, ask: ask.key } }
         expect(countCharacters(rowMessage(other, context).text)).toBeGreaterThanOrEqual(length)
@@ -234,7 +241,7 @@ describe('refreshBatch', () => {
     const rows = make(people(30), contextFor('role'))
     const context = contextFor('role', { format: 'request' })
     for (const row of refreshBatch(rows, context, seeded())) {
-      expect(countCharacters(rowMessage(row, context).text)).toBeLessThanOrEqual(CONNECTION_REQUEST_LIMIT)
+      expect(countCharacters(rowMessage(row, context).text)).toBeLessThanOrEqual(REQUEST_LIMIT)
     }
   })
 })

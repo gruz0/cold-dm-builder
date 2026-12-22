@@ -2,7 +2,7 @@ import { Check, Copy, Shuffle, Users } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import type { FieldId } from '../content'
 import { type BatchRow, MAX_RECIPIENTS } from '../lib/batch'
-import { CONNECTION_REQUEST_LIMIT, countCharacters, FIT_ADVICE, type Message } from '../lib/builder'
+import { countCharacters, FIT_ADVICE, type Message } from '../lib/builder'
 import { focusField } from './setup-fields'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
@@ -21,7 +21,8 @@ interface BatchCardProps {
   messageOf: (row: BatchRow) => Message
   // How many of the messages differ in more than the name, the sign-off and the P.S.
   different: number
-  isRequest: boolean
+  // Of a connection request, or null when the length does not matter
+  limit: number | null
   // What to fill in before there is a whole message to make, or null when there is nothing
   missing: { note: string; field?: FieldId; onShow?: () => void } | null
   notice: BatchNotice | null
@@ -37,7 +38,7 @@ export function BatchCard({
   rows,
   messageOf,
   different,
-  isRequest,
+  limit,
   missing,
   notice,
   onNamesChange,
@@ -120,7 +121,7 @@ export function BatchCard({
                 {rows.map((row, index) => {
                   const message = messageOf(row)
                   const characters = countCharacters(message.text)
-                  const over = isRequest ? characters - CONNECTION_REQUEST_LIMIT : 0
+                  const over = limit === null ? 0 : characters - limit
                   const isCopied = row.copiedText === message.text
                   // Two people can have the same name, so the number tells their buttons apart
                   const who = `message ${index + 1}, for ${row.name}`
@@ -132,7 +133,7 @@ export function BatchCard({
                             {index + 1}. {row.name}
                           </p>
                           <p className="text-muted-foreground tabular-nums">
-                            {isRequest ? `${characters} / ${CONNECTION_REQUEST_LIMIT}` : `${characters} characters`}
+                            {limit === null ? `${characters} characters` : `${characters} / ${limit}`}
                             {over > 0 && <span className="text-destructive font-medium"> · {over} over the limit</span>}
                             {row.copiedText !== null && !isCopied && ' · Changed since you copied it'}
                           </p>

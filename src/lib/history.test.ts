@@ -25,7 +25,7 @@ function shuffleContext(
       signoff: pool(),
       ps: pool(),
     },
-    format: 'dm',
+    limit: null,
     name: 'Sarah',
     signature: '',
     openerOn: true,
@@ -99,8 +99,8 @@ describe('stepBack', () => {
 
   it('skips a message over the limit in a connection request, and not in a direct message', () => {
     const long = picks('o1', LONG, 'a1')
-    expect(stepBack([FIRST, long], shuffleContext(SECOND, { format: 'request' }))?.picks).toEqual(FIRST)
-    expect(stepBack([long], shuffleContext(SECOND, { format: 'request' }))).toBeNull()
+    expect(stepBack([FIRST, long], shuffleContext(SECOND, { limit: 300 }))?.picks).toEqual(FIRST)
+    expect(stepBack([long], shuffleContext(SECOND, { limit: 300 }))).toBeNull()
     expect(stepBack([long], shuffleContext(SECOND))?.picks).toEqual(long)
   })
 })

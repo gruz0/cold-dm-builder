@@ -30,7 +30,7 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
   choices: {
     label: 'My choices',
     hint: () =>
-      'Purpose, talked before, message type, which parts are on, line breaks and locks. The first questions come back.',
+      'Purpose, talked before, message type, LinkedIn Premium, which parts are on, line breaks and locks. The first questions come back.',
   },
 }
 

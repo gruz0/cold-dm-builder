@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import readme from '../README.md?raw'
 import { FORMATS, type Line, PLACEHOLDER_FIELDS, PURPOSES, RELATIONSHIPS, SIGNOFFS } from './content'
-import { buildPools, placeholdersIn, type Settings } from './lib/builder'
+import {
+  buildPools,
+  EMPTY_SELECTION,
+  messageLength,
+  placeholdersIn,
+  REQUEST_LIMIT,
+  type Settings,
+  type ShuffleContext,
+} from './lib/builder'
+import { exampleFields } from './lib/example'
+import { DEFAULT_PROFILE } from './lib/storage'
 
 const FILLED = {
   role: 'AI engineer',
@@ -140,6 +150,50 @@ describe('the lines', () => {
         }
       }
     }
+  })
+})
+
+describe('a connection request without Premium', () => {
+  const allowed = PURPOSES.filter((purpose) => purpose.format !== 'dm').flatMap((purpose) =>
+    RELATIONSHIPS.filter(({ value }) => !purpose.relationship || purpose.relationship === value).map(
+      ({ value }) => [purpose.id, value, purpose] as const,
+    ),
+  )
+
+  it.each(allowed)('fits for %s / %s, with an opener and a sign-off', (_, relationship, purpose) => {
+    const fields = exampleFields(purpose)
+    const on = { openerOn: true, signoffOn: true, psOn: false }
+    const pools = buildPools({
+      purpose,
+      relationship,
+      format: 'request',
+      fields,
+      articleOverride: null,
+      psLines: [],
+      signoffLines: [],
+      ownLines: [],
+      hiddenLines: [],
+      ...on,
+    })
+    const context: ShuffleContext = {
+      ...on,
+      selection: EMPTY_SELECTION,
+      pools,
+      limit: REQUEST_LIMIT,
+      name: 'Sarah',
+      signature: fields.signature,
+      breaks: DEFAULT_PROFILE.lineBreaks,
+    }
+    const shortest = (part: 'opener' | 'context' | 'ask' | 'signoff') =>
+      pools[part].candidates.reduce((a, b) => (b.text.length < a.text.length ? b : a)).key
+    const picks = {
+      opener: shortest('opener'),
+      context: shortest('context'),
+      ask: shortest('ask'),
+      signoff: shortest('signoff'),
+      ps: null,
+    }
+    expect(messageLength(context, picks)).toBeLessThanOrEqual(REQUEST_LIMIT)
   })
 })
 

@@ -31,6 +31,8 @@ export interface Profile {
   purposeId: PurposeId
   relationship: Relationship
   format: Format
+  // They have LinkedIn Premium, which allows a longer connection request
+  premium: boolean
   // The opener can be left out, for a shorter message
   openerOn: boolean
   psOn: boolean
@@ -47,6 +49,7 @@ export const DEFAULT_PROFILE: Profile = {
   purposeId: 'role',
   relationship: 'new',
   format: 'dm',
+  premium: false,
   openerOn: true,
   psOn: false,
   signoffOn: true,
@@ -94,6 +97,7 @@ export function parseProfile(raw: string | null): Profile {
     purposeId: PURPOSES.find((purpose) => purpose.id === saved.purposeId)?.id ?? DEFAULT_PROFILE.purposeId,
     relationship: saved.relationship === 'known' ? 'known' : 'new',
     format: saved.format === 'request' ? 'request' : 'dm',
+    premium: saved.premium === true,
     openerOn: saved.openerOn !== false,
     psOn: saved.psOn === true,
     signoffOn: saved.signoffOn !== false,

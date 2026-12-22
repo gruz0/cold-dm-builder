@@ -3,7 +3,6 @@ import { trackEvent } from '../analytics'
 import {
   EMPTY_MESSAGE_FIELDS,
   type FieldId,
-  type Format,
   isMessageField,
   type MessageFields,
   PS_EXAMPLES,
@@ -24,18 +23,18 @@ import {
 } from '../lib/batch'
 import {
   buildPools,
-  CONNECTION_REQUEST_LIMIT,
   copyBuiltIn,
   copyProblem,
   countCharacters,
   EMPTY_SELECTION,
   effectiveFormat,
-  FIT_ADVICE,
   isBreakable,
+  limitFor,
   messageFor,
   messageLength,
   newLineProblem,
   newSignoffProblem,
+  nothingFits,
   type OwnLine,
   type OwnLinePart,
   PART_LABELS,
@@ -161,7 +160,7 @@ function derive(state: State): Derived {
   const context: ShuffleContext = {
     selection: state.selection,
     pools,
-    format,
+    limit: limitFor(format, profile.premium),
     name: state.recipient,
     signature: profile.fields.signature,
     openerOn: profile.openerOn,
@@ -197,13 +196,24 @@ function initialState(link: LinkValues): State {
     asked: false,
     example: null,
   }
-  return openLink({ ...state, selection: reconcile(EMPTY_SELECTION, derive(state).pools) }, link)
+  return openLink(withAllowedLines(state, EMPTY_SELECTION), link)
 }
 
-// Keeps every pick that is still allowed, in the message and in the list for several people
+// Keeps every pick that is still allowed, in the message and in the list for several people. When that puts another line
+// in the message, a connection request has to fit again: with other lines for the same parts if there are any, or else
+// with other lines for the rest too.
 function withAllowedLines(state: State, selection: Selection): State {
-  const next = { ...state, selection: reconcile(selection, derive(state).pools) }
-  return { ...next, batch: refreshBatch(state.batch, derive(next).context) }
+  const allowed = { ...state, selection: reconcile(selection, derive(state).pools) }
+  const parts = Object.keys(selection.picks) as Part[]
+  const replaced = parts.filter((part) => allowed.selection.picks[part] !== selection.picks[part])
+  const next = replaced.length > 0 ? fitRequest(fitRequest(allowed, replaced)) : allowed
+  // A line that could have stayed made room for another one. Back returns it.
+  const gaveWay = parts.some((part) => !replaced.includes(part) && next.selection.picks[part] !== selection.picks[part])
+  return {
+    ...next,
+    history: gaveWay ? remember(state.history, selection.picks) : state.history,
+    batch: refreshBatch(state.batch, derive(next).context),
+  }
 }
 
 // Applies a change to the details or the lines
@@ -226,9 +236,8 @@ function change(
 
 // A connection request that is over the limit: try other lines once, for every unlocked part unless told otherwise
 function fitRequest(state: State, targets = unlockedParts(state.selection, state.profile)): State {
-  const { settings, context } = derive(state)
-  if (settings.format !== 'request') return state
-  if (messageLength(context, state.selection.picks) <= CONNECTION_REQUEST_LIMIT) return state
+  const { context } = derive(state)
+  if (context.limit === null || messageLength(context, state.selection.picks) <= context.limit) return state
   const result = shuffle(targets, context)
   return { ...state, selection: result.selection, notice: result.notice }
 }
@@ -276,7 +285,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
   const { profile, psLines, signoffLines, ownLines, hiddenLines, selection } = state
   const { purpose, settings, pools, context } = derive(state)
-  const isRequest = settings.format === 'request'
+  const { limit } = context
   const compose = (picks: Selection['picks']) => messageFor(context, picks)
   const message = compose(selection.picks)
   const earlier = stepBack(state.history, context)
@@ -332,8 +341,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     setState(change(state, { profile: { ...profile, ...patch } }))
   }
 
-  function changeFormat(format: Format) {
-    const next = change(state, { profile: { ...profile, format } })
+  function changeLimit(patch: Pick<Profile, 'format'> | Pick<Profile, 'premium'>) {
+    const next = change(state, { profile: { ...profile, ...patch } })
     // The limit, and the lines for direct messages only, can both replace what was shown
     const history = remember(state.history, selection.picks)
     setState(fitRequest({ ...next, history }))
@@ -420,8 +429,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     return key
   }
 
-  // Hides or shows a built-in line. When that puts another line in the message, a connection request has to fit again:
-  // with another line for this part if there is one, or else with other lines for the rest.
+  // Hides or shows a built-in line
   function setHidden(part: Part, hiddenLines: string[], said: string) {
     const next = change(state, { hiddenLines })
     const picked = next.selection.picks[part]
@@ -429,11 +437,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       setState({ ...next, status: said })
       return
     }
-    const fitted = fitRequest(fitRequest(next, [part]))
-    const line = textFor(part, derive(fitted).pools, fitted.selection.picks)
+    const line = textFor(part, derive(next).pools, next.selection.picks)
     // Showing the line again does not put it back in the message. Back does.
     const history = remember(state.history, selection.picks)
-    setState({ ...fitted, history, status: line ? `${said} ${PART_LABELS[part]} is now: ${line}` : said })
+    setState({ ...next, history, status: line ? `${said} ${PART_LABELS[part]} is now: ${line}` : said })
   }
 
   function hidingFor(part: Part): Hiding {
@@ -550,9 +557,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   function shuffleFor(row: BatchRow) {
     const batch = shuffleRow(state.batch, row.id, context)
     if (!batch) {
-      const text = isRequest
-        ? `No other line fits in ${CONNECTION_REQUEST_LIMIT} characters. ${FIT_ADVICE}`
-        : 'There is no other line to pick here.'
+      const text = limit === null ? 'There is no other line to pick here.' : nothingFits(limit)
       setState({ ...state, batchNotice: { rowId: row.id, text }, status: '' })
       return
     }
@@ -781,8 +786,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           ownCounts={ownCounts}
           format={settings.format}
           fixedFormat={purpose.format !== undefined}
-          onFormatChange={changeFormat}
+          onFormatChange={(format) => changeLimit({ format })}
+          premium={profile.premium}
+          onPremiumChange={(premium) => changeLimit({ premium })}
           characters={countCharacters(message.text)}
+          limit={limit}
           notice={state.notice}
           status={state.status}
           copied={copied}
@@ -848,7 +856,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   pool={pools[part]}
                   lines={lines}
                   pickedKey={selection.picks[part]}
-                  isRequest={isRequest}
+                  limit={limit}
                   lengthIf={lengthIf}
                   onPick={(key) => pickLine(part, key)}
                   hiding={isPs ? undefined : hidingFor(part)}
@@ -871,7 +879,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 on={part !== 'opener' || profile.openerOn}
                 pool={pools[part]}
                 pickedKey={selection.picks[part]}
-                isRequest={isRequest}
+                limit={limit}
                 lengthIf={lengthIf}
                 purpose={purpose}
                 relationship={profile.relationship}
@@ -893,7 +901,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           rows={state.batch}
           messageOf={(row) => rowMessage(row, context)}
           different={countDifferent(state.batch, pools)}
-          isRequest={isRequest}
+          limit={limit}
           missing={
             missingPart
               ? {

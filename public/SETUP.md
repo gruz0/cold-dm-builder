@@ -35,7 +35,7 @@ Read the built-in lines before writing, and don't repeat or reword them. A line 
 - No "I hope this message finds you well", no "I'm reaching out because", no exclamation marks, emoji or arrows.
 - An opener follows `Hi Sarah,` so it starts in lowercase, unless the first word is "I" or a proper noun. Context and ask lines start with a capital letter.
 - Don't write the greeting, the recipient's name or the sender's name into a line. The app adds them.
-- Keep a line at 110 characters or less. A connection request has 300 characters for the whole message.
+- Keep a line at 110 characters or less. A connection request has 200 characters for the whole message, or 300 with LinkedIn Premium, so write some short ones if they send those.
 - An opener that mentions time ("it's been a while") is for `"known"` only. One that says you've never spoken is for `"new"` only.
 - An opener that assumes you're already connected ("we're connected here but…") needs `"dmOnly": true`.
 
@@ -80,6 +80,7 @@ A placeholder is filled from `profile.fields`, and a line is skipped while its f
   - `fields.service`: finishes the sentence "I …", so it starts with a verb.
   - `fields.signature`: their name.
   - `purposeId`: from the table above. `relationship`: `"new"` or `"known"`. `format`: `"dm"` or `"request"` (a connection request).
+  - `premium`: `true` only if the person says they have LinkedIn Premium.
   - `psOn`: set it to `true` if you add the first P.S. lines.
 - `ownLines`: each has
   - `id`: unique text, such as `"ai-role-opener-1"`. Keep the ids that are already there.
