@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/gruz0/cold-dm-builder/compare/v1.2.0...v1.3.0) (2026-12-22)
+
+
+### Features
+
+* add a page for each purpose ([#15](https://github.com/gruz0/cold-dm-builder/issues/15)) ([3829144](https://github.com/gruz0/cold-dm-builder/commit/3829144b2d6dfb2adef4306faf5275b45c1cb092))
+
 ## [1.2.0](https://github.com/gruz0/cold-dm-builder/compare/v1.1.0...v1.2.0) (2026-12-22)
 
 
