@@ -75,6 +75,7 @@ import { HOME_COLUMNS, HomeExample } from './home-example'
 import { MessageCard } from './message-card'
 import type { OwnLinesHandlers } from './own-lines-editor'
 import { PageExamples } from './page-examples'
+import { PageLines } from './page-lines'
 import { PartPanel } from './part-panel'
 import { SetupCard } from './setup-card'
 import type { LoadResult } from './setup-loader'
@@ -630,7 +631,12 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onFinish={() => advance(state, null)}
         />
         {showExample && <HomeExample used={state.example} onUse={chooseExample} />}
-        {page && !profile.setupDone && <PageExamples page={page} used={state.example} onUse={chooseExample} />}
+        {page && !profile.setupDone && (
+          <>
+            <PageExamples page={page} used={state.example} onUse={chooseExample} />
+            <PageLines page={page} />
+          </>
+        )}
       </div>
     )
   }

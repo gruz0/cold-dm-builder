@@ -1,0 +1,34 @@
+import { type PurposePage, pageLines } from '../pages'
+
+// Every line the builder can pick for a purpose, for someone who wants to read them before answering anything.
+// Also written into the HTML at build time, so it has no state and reads nothing from the browser.
+export function PageLines({ page }: { page: PurposePage }) {
+  return (
+    <section aria-labelledby="all-lines" className="rule-top w-full max-w-4xl space-y-6 pt-5">
+      <div className="space-y-1">
+        <h2 id="all-lines" className="label-caps">
+          Every line it can use
+        </h2>
+        <p className="text-muted-foreground max-w-2xl text-sm">
+          A message gets one of each: an opener, a context line and an ask. The opener follows the greeting, so it
+          starts in lowercase. You can add lines of your own in the builder.
+        </p>
+      </div>
+      <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
+        {pageLines(page).map(({ title, lines }) => (
+          <div key={title} className="min-w-0">
+            <h3 className="border-b pb-2 text-sm font-medium">{title}</h3>
+            <ul>
+              {lines.map(({ text, note }) => (
+                <li key={text} className="border-b py-2">
+                  <span className="font-typed block break-words">{text}</span>
+                  {note && <span className="text-muted-foreground block text-xs">{note}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}

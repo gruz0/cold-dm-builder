@@ -19,7 +19,7 @@ bun run dev
 | Path | Purpose |
 | --- | --- |
 | `src/content.ts` | The purposes and every line the builder picks from |
-| `src/pages.ts` | The page of each purpose: its address, title, description, heading and example messages |
+| `src/pages.ts` | The page of each purpose: its address, title, description, heading, example messages and list of lines |
 | `src/static-page.tsx`, `src/build-pages.tsx`, `src/lib/page-html.ts` | The HTML of those pages and the sitemap. They run in Node, from the Vite plugin in `scripts/purpose-pages.ts` |
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
 | `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines, and what "Use this one" does with them |
@@ -83,12 +83,13 @@ The value of this app is in the lines. They are all in [`src/content.ts`](src/co
 
 ## The page of each purpose
 
-`src/pages.ts` has one entry for every purpose. The build writes `dist/<slug>/index.html` for each from `index.html`, with its own title, description, address and preview image, and the heading, examples and links in the HTML, so they can be read without JavaScript. It also writes `sitemap.xml`. `bun run dev` serves the same pages.
+`src/pages.ts` has one entry for every purpose. The build writes `dist/<slug>/index.html` for each from `index.html`, with its own title, description, address and preview image, and the heading, examples, lines and links in the HTML, so they can be read without JavaScript. It also writes `sitemap.xml`. `bun run dev` serves the same pages.
 
 - Never change a slug that has been released. People have shared it, and GitHub Pages has no redirects.
 - Examples are built-in lines, copied exactly. When you reword a line in `src/content.ts` that is used in one, change it here too. `src/pages.test.ts` fails if you forget.
+- The list of every line comes from `src/content.ts`, filled in with the details that the form shows as placeholders, so there is nothing to change here when a line changes.
 - After adding a purpose or changing a heading, run `bun run capture:og` and look at the images.
-- `PageHeader`, `GuidedStep`, `ExampleCard`, `PageExamples` and `PurposeLinks` are also rendered in Node, so they can't use the browser or `import.meta.env`.
+- `PageHeader`, `GuidedStep`, `ExampleCard`, `PageExamples`, `PageLines` and `PurposeLinks` are also rendered in Node, so they can't use the browser or `import.meta.env`.
 
 ## Favicons
 
