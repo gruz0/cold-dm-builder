@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.0](https://github.com/gruz0/cold-dm-builder/compare/v1.1.0...v1.2.0) (2026-12-22)
+
+
+### Features
+
+* add "Asking for an intro" ([#13](https://github.com/gruz0/cold-dm-builder/issues/13)) ([e05f7a1](https://github.com/gruz0/cold-dm-builder/commit/e05f7a11f126b1cf3b0870a86288e5d99311d275))
+* add "Following up" as a fifth purpose ([#9](https://github.com/gruz0/cold-dm-builder/issues/9)) ([d018135](https://github.com/gruz0/cold-dm-builder/commit/d018135b7a3d514d2e700f7a13e07b6993e94bfd))
+* add "Just connected" and more lines ([#10](https://github.com/gruz0/cold-dm-builder/issues/10)) ([d5f1ac8](https://github.com/gruz0/cold-dm-builder/commit/d5f1ac891b15a1402ac30ce6b15b8e9d311b4848))
+* add more job-search lines and show them to your AI ([#7](https://github.com/gruz0/cold-dm-builder/issues/7)) ([d183275](https://github.com/gruz0/cold-dm-builder/commit/d183275bedae156605d2988d3ddb820c51d716f1))
+* go back to the previous message after a shuffle ([#12](https://github.com/gruz0/cold-dm-builder/issues/12)) ([524eeb1](https://github.com/gruz0/cold-dm-builder/commit/524eeb1dca4909890dc388b20f7a4ed9a3da696f))
+* open the builder from a pre-filled link ([#14](https://github.com/gruz0/cold-dm-builder/issues/14)) ([f6b45fd](https://github.com/gruz0/cold-dm-builder/commit/f6b45fd94d096ff724476accda022bbd6919b5d5))
+* write to several people at once ([#11](https://github.com/gruz0/cold-dm-builder/issues/11)) ([061dcf2](https://github.com/gruz0/cold-dm-builder/commit/061dcf287a2f099197b89fef652bc0975bb72767))
+
 ## [1.1.0](https://github.com/gruz0/cold-dm-builder/compare/v1.0.1...v1.1.0) (2026-12-21)
 
 
