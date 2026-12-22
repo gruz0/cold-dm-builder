@@ -36,6 +36,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 ## What it does
 
 - Seven purposes: looking for a role, hiring, reconnecting, offering services (for freelancers and consultants), following up on a message that got no reply, saying hello to someone you've just connected with, and asking for an intro to someone they may know. A first visit asks one question at a time (your name, purpose, the recipient's name, talked before, your details) and then shows the builder. Reconnecting and following up skip "talked before" and the details, since they only need your name, and just connected skips only "talked before". A name entered first greets you in the next question ("Alex, what do you want to do?") and goes under your sign-off. After that, the card is headed by the purpose, and the pencil next to it asks the first question again
+- A page for each purpose, such as [`/hiring/`](https://gruz0.github.io/cold-dm-builder/hiring/), with two example messages and that purpose already chosen (see [A page for each purpose](#a-page-for-each-purpose))
 - Never talked or talked before, which decides which openers can be picked (reconnecting always means talked before, and following up and just connected have their own openers)
 - Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to LinkedIn's 300 characters, counted live including the name, the P.S. and the sign-off. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up and just connected are direct messages only, so they have no toggle
 - Shuffle one part (opener, context, ask, sign-off, P.S.) or all of them, and lock a part to keep it. The row buttons are icons, with a key above the rows: the arrow leaves an empty line before the opener, context or ask, if the message reads better broken up, the crossed arrows shuffle that part, and the padlock locks it
@@ -49,20 +50,34 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 - Your own openers, context lines and asks, for each purpose, written in the same gear panel. They're picked together with the built-in ones, and can use placeholders like `{a:role}` for your details. An opener can be marked "direct messages only" if it assumes you're already connected. Deleting one of your own lines (or a sign-off or P.S. line) can be undone until you delete another or close the panel. The built-in lines can't be edited, because they live in the source
 - The "Danger zone" at the bottom, closed until you open it, deletes what you tick, after one confirmation: your own openers, context lines and asks, sign-off lines, P.S. lines, your name, your role and company details, or your choices (purpose, talked before, message type, which parts are on, line breaks and locks), which also brings the first questions back. "Everything" is a full reset. Items with nothing saved are greyed out.
 - Copy puts the plain text on the clipboard
-- A link can open the builder already filled in, with the purpose, the recipient's name, talked before and the message type (see [Links that fill in the builder](#links-that-fill-in-the-builder)). "Copy link" makes one from your current choices, without names or your details
+- A link can open the builder already filled in, with the purpose, the recipient's name, talked before and the message type (see [Links that fill in the builder](#links-that-fill-in-the-builder)). "Copy link" makes one to the purpose's own page from your current choices, without names or your details
 - "Several people at once" takes a list of first names (up to 100) and makes a message for each, with the purpose, details and format you already chose. No two people get the same opener, context and ask while there is an unused mix left, and each line is used about as often as the others. When the mixes run out, it says so. A locked part is the same for everyone. Each message can be shuffled and copied on its own, the list shows which ones you've copied, and a connection request is held to 300 characters with that person's name
 - "Write your own lines with your AI" gives you a prompt to paste into the AI you use: the instructions from [`SETUP.md`](public/SETUP.md) plus the built-in lines and your current setup. It hands back a setup, which you paste into the same panel. The app calls no AI itself. Agents that open links can start from [`AGENTS.md`](https://gruz0.github.io/cold-dm-builder/AGENTS.md)
 - "Reporting a problem?" at the bottom copies your whole setup (details, P.S. and sign-off lines, own lines, current picks and locks, and a diagnosis of why each own line is or isn't used) as JSON, and loads one back after asking once, because it replaces what is saved, so a problem can be reproduced. The recipient's name is left out, and so is anyone you want to be introduced to
 
+## A page for each purpose
+
+| Purpose | Address |
+| --- | --- |
+| Looking for a role | <https://gruz0.github.io/cold-dm-builder/looking-for-a-role/> |
+| Hiring | <https://gruz0.github.io/cold-dm-builder/hiring/> |
+| Reconnecting | <https://gruz0.github.io/cold-dm-builder/reconnecting/> |
+| Offering services | <https://gruz0.github.io/cold-dm-builder/offering-services/> |
+| Following up | <https://gruz0.github.io/cold-dm-builder/following-up/> |
+| Just connected | <https://gruz0.github.io/cold-dm-builder/just-connected/> |
+| Asking for an intro | <https://gruz0.github.io/cold-dm-builder/asking-for-an-intro/> |
+
+Each has its own title, description and preview image, so a shared link says what it is for. It is the same builder with the same saved details. The first questions skip the purpose, and choosing another one takes you to the home page's address.
+
 ## Links that fill in the builder
 
 ```
-https://gruz0.github.io/cold-dm-builder/#purpose=hiring&talked=no&format=request&name=Sarah
+https://gruz0.github.io/cold-dm-builder/hiring/#talked=no&format=request&name=Sarah
 ```
 
 | Key | Values |
 | --- | --- |
-| `purpose` | `role`, `hiring`, `reconnect`, `services`, `followup`, `connected`, `intro` |
+| `purpose` | `role`, `hiring`, `reconnect`, `services`, `followup`, `connected`, `intro`. Only needed on the home page's address, as in `/cold-dm-builder/#purpose=hiring`. On a purpose's own page it wins over the page |
 | `name` | The recipient's first name, up to 60 characters |
 | `talked` | `no` or `yes` |
 | `format` | `dm` or `request` (a connection request) |
@@ -72,7 +87,7 @@ Every key is optional, and anything the builder doesn't know is ignored. On a fi
 In Google Sheets, with first names in column A, this makes a link for each row:
 
 ```
-=HYPERLINK("https://gruz0.github.io/cold-dm-builder/#purpose=hiring&talked=no&name=" & ENCODEURL(A2), "Write to " & A2)
+=HYPERLINK("https://gruz0.github.io/cold-dm-builder/hiring/#talked=no&name=" & ENCODEURL(A2), "Write to " & A2)
 ```
 
 Keep the `#`. Browsers don't send what comes after it to the server, and the app clears it from the address bar before analytics loads. After a `?` instead, the name would be sent and the builder would ignore it.

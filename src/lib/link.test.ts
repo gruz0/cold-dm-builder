@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PURPOSES } from '../content'
-import { applyLink, linkTo, parseLink, takeLink } from './link'
+import { pageAt, pageFor } from '../pages'
+import { applyLink, linkOnPage, linkTo, parseLink, takeLink } from './link'
 import { DEFAULT_PROFILE } from './storage'
 
 const [, hiring, reconnect, , followup] = PURPOSES
@@ -113,20 +114,39 @@ describe('applying a link', () => {
   })
 })
 
+describe('a link to a purpose’s own page', () => {
+  it('takes the purpose from the page', () => {
+    expect(linkOnPage({ name: 'Sarah' }, pageFor('hiring'))).toEqual({ purposeId: 'hiring', name: 'Sarah' })
+    expect(linkOnPage({}, pageFor('hiring'))).toEqual({ purposeId: 'hiring' })
+  })
+
+  it('lets the link name another purpose', () => {
+    expect(linkOnPage({ purposeId: 'role' }, pageFor('hiring'))).toEqual({ purposeId: 'role' })
+  })
+
+  it('adds nothing on the home page', () => {
+    expect(linkOnPage({ name: 'Sarah' }, null)).toEqual({ name: 'Sarah' })
+  })
+})
+
 describe('making a link', () => {
   const base = 'https://example.com/app/'
 
-  it('has the purpose and the choices', () => {
-    expect(linkTo(base, hiring, 'new', 'request')).toBe(`${base}#purpose=hiring&talked=no&format=request`)
+  it('goes to the purpose’s own page, with the choices', () => {
+    expect(linkTo(base, hiring, 'new', 'request')).toBe(`${base}hiring/#talked=no&format=request`)
   })
 
   it('leaves out what the purpose already decides', () => {
-    expect(linkTo(base, reconnect, 'known', 'dm')).toBe(`${base}#purpose=reconnect&format=dm`)
-    expect(linkTo(base, followup, 'new', 'dm')).toBe(`${base}#purpose=followup`)
+    expect(linkTo(base, reconnect, 'known', 'dm')).toBe(`${base}reconnecting/#format=dm`)
+    expect(linkTo(base, followup, 'new', 'dm')).toBe(`${base}following-up/`)
   })
 
   it('reads back as the same choices', () => {
-    const link = linkTo(base, hiring, 'known', 'request')
-    expect(parseLink(new URL(link).hash)).toEqual({ purposeId: 'hiring', relationship: 'known', format: 'request' })
+    const { pathname, hash } = new URL(linkTo(base, hiring, 'known', 'request'))
+    expect(linkOnPage(parseLink(hash), pageAt(pathname, '/app/'))).toEqual({
+      purposeId: 'hiring',
+      relationship: 'known',
+      format: 'request',
+    })
   })
 })

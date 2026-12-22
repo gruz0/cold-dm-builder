@@ -1,33 +1,41 @@
+import { useCallback, useState } from 'react'
 import { ColdDmBuilder } from './components/cold-dm-builder'
+import { PageHeader } from './components/page-header'
+import { PurposeLinks } from './components/purpose-links'
 import { ThemeToggle } from './components/theme-toggle'
 import type { LinkValues } from './lib/link'
 import { AUTHOR_URL, REPOSITORY_URL, SAY42_URL } from './lib/site'
+import { HOME, type PurposePage } from './pages'
 import { useTheme } from './theme'
 
-export default function App({ link }: { link: LinkValues }) {
+const BASE = import.meta.env.BASE_URL
+
+export default function App({ link, initialPage }: { link: LinkValues; initialPage: PurposePage | null }) {
   const { theme, setTheme } = useTheme()
+  const [page, setPage] = useState(initialPage)
+
+  // The page is about one purpose, so it becomes the home page when another one is chosen. The new purpose is not
+  // put in the address, because analytics reports it.
+  const leavePage = useCallback(() => {
+    window.history.replaceState(window.history.state, '', BASE + window.location.search)
+    document.title = HOME.title
+    setPage(null)
+  }, [])
 
   return (
     <div className="flex min-h-screen flex-col">
       <main className="container mx-auto max-w-6xl flex-1 px-4 py-8 md:py-12">
         <div className="space-y-8">
-          <header className="relative space-y-4 text-center">
-            <div className="flex justify-end sm:absolute sm:top-0 sm:right-0">
-              <ThemeToggle theme={theme} onChange={setTheme} />
-            </div>
-            <h1 className="text-2xl font-bold text-balance md:text-3xl lg:text-4xl">Cold DM Builder</h1>
-            <p className="text-muted-foreground mx-auto max-w-2xl text-base text-pretty lg:text-lg">
-              Short LinkedIn messages and connection requests, put together from lines a person wrote, not an AI. Pick
-              what the message is for, shuffle until it sounds like you, and copy it. Nothing you type leaves your
-              browser.
-            </p>
-          </header>
+          <PageHeader page={page} base={BASE} action={<ThemeToggle theme={theme} onChange={setTheme} />} />
 
-          <ColdDmBuilder link={link} />
+          <ColdDmBuilder link={link} page={page} onLeavePage={leavePage} />
         </div>
       </main>
 
       <footer className="text-muted-foreground border-t px-4 py-6 text-center text-sm">
+        <div className="mb-4">
+          <PurposeLinks page={page} base={BASE} />
+        </div>
         <p>
           Built by{' '}
           <a href={AUTHOR_URL} className="text-foreground underline underline-offset-2">
