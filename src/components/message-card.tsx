@@ -1,4 +1,4 @@
-import { Check, Copy, CornerDownLeft, Lock, LockOpen, Settings, Shuffle } from 'lucide-react'
+import { Check, Copy, CornerDownLeft, Lock, LockOpen, Settings, Shuffle, Undo2 } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { FORMATS, type Format } from '../content'
 import {
@@ -60,6 +60,9 @@ interface MessageCardProps {
   onOpenerOnChange: (on: boolean) => void
   onSignoffOnChange: (on: boolean) => void
   onPsOnChange: (on: boolean) => void
+  // There is an earlier message to return to
+  canGoBack: boolean
+  onBack: () => void
   onShuffleAll: () => void
   onCopy: () => void
   // What opens under a row's gear: the lines to choose from and the user's own lines
@@ -99,6 +102,8 @@ export function MessageCard({
   onOpenerOnChange,
   onSignoffOnChange,
   onPsOnChange,
+  canGoBack,
+  onBack,
   onShuffleAll,
   onCopy,
   renderPanel,
@@ -119,13 +124,27 @@ export function MessageCard({
     <Card className={className}>
       <CardHeader>
         {/* In the heading, so a longer or shorter message never moves these buttons */}
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <CardTitle>
             <h2 id="your-message" tabIndex={-1} className="scroll-mt-10 text-lg outline-none">
               Your message
             </h2>
           </CardTitle>
           <div className="flex gap-2">
+            {/* Not `disabled`: going back to the first message would then drop the keyboard focus */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+              aria-disabled={!canGoBack}
+              aria-label="Back to the previous message"
+              title="Back to the previous message"
+              onClick={onBack}
+            >
+              <Undo2 />
+              <span className="hidden sm:inline">Back</span>
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={onShuffleAll}>
               <Shuffle />
               <span className="sr-only sm:not-sr-only">Shuffle all</span>

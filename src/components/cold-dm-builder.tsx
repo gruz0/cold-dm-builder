@@ -42,6 +42,7 @@ import {
   unlockedParts,
 } from '../lib/builder'
 import { copyText } from '../lib/clipboard'
+import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
@@ -82,6 +83,8 @@ interface State {
   batch: BatchRow[]
   batchNotice: BatchNotice | null
   selection: Selection
+  // The messages shown before this one, for the Back button
+  history: History
   // Visible next to the counter: why a shuffle did nothing
   notice: string | null
   // For screen readers only
@@ -143,6 +146,7 @@ function initialState(): State {
     batch: [],
     batchNotice: null,
     selection: EMPTY_SELECTION,
+    history: [],
     notice: null,
     status: '',
     step: profile.setupDone ? null : 'name',
@@ -184,6 +188,7 @@ export function ColdDmBuilder() {
   const isRequest = settings.format === 'request'
   const compose = (picks: Selection['picks']) => messageFor(context, picks)
   const message = compose(selection.picks)
+  const earlier = stepBack(state.history, context)
 
   useEffect(() => saveProfile(profile), [profile])
   useEffect(() => savePsLines(psLines), [psLines])
@@ -214,16 +219,18 @@ export function ColdDmBuilder() {
 
   function changeFormat(format: Format) {
     const next = change(state, { profile: { ...profile, format } })
+    // The limit, and the lines for direct messages only, can both replace what was shown
+    const history = remember(state.history, selection.picks)
     if (format === 'request') {
       // Turning on the limit with a message that is over it: try other lines once
       const nextContext = derive(next).context
       if (messageLength(nextContext, next.selection.picks) > CONNECTION_REQUEST_LIMIT) {
         const result = shuffle(unlockedParts(next.selection, profile), nextContext)
-        setState({ ...next, selection: result.selection, notice: result.notice })
+        setState({ ...next, selection: result.selection, history, notice: result.notice })
         return
       }
     }
-    setState(next)
+    setState({ ...next, history })
   }
 
   function go(step: Step | null) {
@@ -235,7 +242,9 @@ export function ColdDmBuilder() {
     const next = change(state, { profile: { ...profile, purposeId: id } })
     // Someone who is already set up only wanted another purpose; the rest of their answers stand
     if (profile.setupDone) focusNext.current = 'change-purpose'
-    setState({ ...next, step: profile.setupDone ? null : nextStep('purpose', chosen) })
+    // Earlier messages were for another purpose
+    const history = id === profile.purposeId ? state.history : []
+    setState({ ...next, history, step: profile.setupDone ? null : nextStep('purpose', chosen) })
   }
 
   function chooseRelationship(relationship: Relationship) {
@@ -256,6 +265,7 @@ export function ColdDmBuilder() {
         picks: { ...selection.picks, [part]: key },
         locks: { ...selection.locks, [part]: true },
       },
+      history: remember(state.history, selection.picks),
       notice: null,
       status: `${PART_LABELS[part]} chosen and locked.`,
     })
@@ -267,6 +277,7 @@ export function ColdDmBuilder() {
     setState({
       ...state,
       selection: result.selection,
+      history: result.changed ? remember(state.history, selection.picks) : state.history,
       notice: result.notice,
       // The notice is read out where it is shown
       status: result.changed ? announce(result.selection.picks) : '',
@@ -280,6 +291,17 @@ export function ColdDmBuilder() {
       return
     }
     shuffleParts(targets, (picks) => `Message shuffled. ${compose(picks).text}`)
+  }
+
+  function goBack() {
+    if (!earlier) return
+    setState({
+      ...state,
+      selection: { ...selection, picks: earlier.picks },
+      history: earlier.history,
+      notice: null,
+      status: `Previous message. ${compose(earlier.picks).text}`,
+    })
   }
 
   function toggleLock(part: Part) {
@@ -382,7 +404,16 @@ export function ColdDmBuilder() {
     // A loaded setup is a finished one
     const profile = { ...loaded.profile, setupDone: true }
     // The panel it was pasted into says how it went
-    const next: State = { ...state, ...loaded, profile, step: null, notice: null, batchNotice: null, status: '' }
+    const next: State = {
+      ...state,
+      ...loaded,
+      profile,
+      history: [],
+      step: null,
+      notice: null,
+      batchNotice: null,
+      status: '',
+    }
     setLinesVersion(linesVersion + 1)
     setState(withAllowedLines(next, loaded.selection))
     return { issues }
@@ -393,7 +424,7 @@ export function ColdDmBuilder() {
     const next = applyReset({ profile, psLines, signoffLines, ownLines }, choice)
     // Picks and locks go with the choices, and no recipient is kept for a new start
     const base: State = choice.choices
-      ? { ...state, selection: EMPTY_SELECTION, recipient: '', names: '', batch: [] }
+      ? { ...state, selection: EMPTY_SELECTION, history: [], recipient: '', names: '', batch: [] }
       : state
     const after = change(base, next)
     setLinesVersion(linesVersion + 1)
@@ -527,6 +558,8 @@ export function ColdDmBuilder() {
           onOpenerOnChange={(openerOn) => updateProfile({ openerOn })}
           onSignoffOnChange={(signoffOn) => updateProfile({ signoffOn })}
           onPsOnChange={(psOn) => updateProfile({ psOn })}
+          canGoBack={earlier !== null}
+          onBack={goBack}
           onShuffleAll={shuffleAll}
           onCopy={copy}
           renderPanel={(part) => {
