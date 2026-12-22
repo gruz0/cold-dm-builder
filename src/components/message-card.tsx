@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Copy, CornerDownLeft, Lock, LockOpen, Settings, Shuffle, Undo2 } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, ChevronUp, Copy, Lock, LockOpen, Shuffle, Undo2 } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { FORMATS, type Format } from '../content'
 import {
@@ -44,7 +44,7 @@ interface MessageCardProps {
   breaks: LineBreaks
   // Parts that have a line to show: the others have nothing to shuffle or lock
   filled: Record<Part, boolean>
-  // How many of their own lines the user has for each part, for the gear's label
+  // How many of their own lines the user has for each part, for the label of "Choose"
   ownCounts: Record<Part, number>
   format: Format
   // The purpose works in one format only, so there is nothing to choose
@@ -64,6 +64,8 @@ interface MessageCardProps {
   onShuffle: (part: Part) => void
   onToggleLock: (part: Part) => void
   onToggleBreak: (part: Part) => void
+  // From the row of a part that is off
+  onTurnOn: (part: Part) => void
   onOpenerOnChange: (on: boolean) => void
   onSignoffOnChange: (on: boolean) => void
   onPsOnChange: (on: boolean) => void
@@ -77,31 +79,29 @@ interface MessageCardProps {
   onNextPerson: () => void
   // Asks to pass the app on, under the message
   sharePrompt: ReactNode
-  // The row whose gear is open, or null
+  // The row whose lines are open, or null
   openPart: Part | null
   onOpenPartChange: (part: Part | null) => void
-  // Opens a row's gear and takes the keyboard there
+  // Opens a row's lines and takes the keyboard there
   onShowPanel: (part: Part) => void
-  // What opens under a row's gear: the lines to choose from and the user's own lines
+  // What opens under a row: the lines to choose from and the user's own lines
   renderPanel: (part: Part) => ReactNode
   className?: string
 }
 
-// The row buttons are icons, and a title never shows on a touch screen. Screen readers hear each button's own name.
+// These row buttons are icons, and a title never shows on a touch screen. Screen readers hear each button's own name.
 const ICON_KEY = [
-  { icon: CornerDownLeft, text: 'Empty line before' },
   { icon: Shuffle, text: 'Another line' },
   { icon: LockOpen, text: 'Keep when shuffling' },
-  { icon: Settings, text: 'Choose or write' },
 ]
 
-function gearId(part: Part) {
+function chooseId(part: Part) {
   return `choose-${part}`
 }
 
-// Takes the keyboard to a row's gear, scrolling it into view
-export function focusGear(part: Part) {
-  document.getElementById(gearId(part))?.focus()
+// Takes the keyboard to a row's "Choose", scrolling it into view
+export function focusChoose(part: Part) {
+  document.getElementById(chooseId(part))?.focus()
 }
 
 export function MessageCard({
@@ -128,6 +128,7 @@ export function MessageCard({
   onShuffle,
   onToggleLock,
   onToggleBreak,
+  onTurnOn,
   onOpenerOnChange,
   onSignoffOnChange,
   onPsOnChange,
@@ -359,18 +360,15 @@ export function MessageCard({
                       <span className={cn(!live && 'text-muted-foreground')}>{label}</span>
                       {!live && <span className="text-muted-foreground text-xs font-normal">Off</span>}
                     </span>
-                    {(!isBreakable(part) || forcedBreak) && <span aria-hidden className="size-8 shrink-0" />}
-                    {isBreakable(part) && live && !forcedBreak && (
+                    {!live && (
                       <Button
                         type="button"
-                        variant={breaks[part] ? 'on' : 'outline'}
-                        size="icon-sm"
-                        aria-pressed={breaks[part]}
-                        aria-label={`Empty line before ${label}`}
-                        title={`Leave an empty line before ${label}`}
-                        onClick={() => onToggleBreak(part)}
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Turn on ${label}`}
+                        onClick={() => onTurnOn(part)}
                       >
-                        <CornerDownLeft />
+                        Turn on
                       </Button>
                     )}
                     {live && (
@@ -401,17 +399,20 @@ export function MessageCard({
                       </>
                     )}
                     <Button
-                      id={gearId(part)}
+                      id={chooseId(part)}
                       type="button"
                       variant={expanded ? 'on' : 'outline'}
-                      size="icon-sm"
+                      size="sm"
+                      // A fixed width, so the thicker border of an open one does not nudge the buttons beside it
+                      className="w-26"
                       aria-expanded={expanded}
                       aria-controls={`${panelId}-${part}`}
                       aria-label={`Choose or write ${inSentence} lines${ownCount > 0 ? ` (you have ${ownCount})` : ''}`}
                       title="Choose a line, or write your own"
                       onClick={() => onOpenPartChange(expanded ? null : part)}
                     >
-                      <Settings />
+                      Choose
+                      {expanded ? <ChevronUp /> : <ChevronDown />}
                     </Button>
                   </div>
                   {expanded && (
@@ -423,6 +424,16 @@ export function MessageCard({
                             id={`${panelId}-${part}-switch`}
                             checked={on}
                             onCheckedChange={SWITCHES[part as SwitchablePart].onChange}
+                          />
+                        </div>
+                      )}
+                      {isBreakable(part) && live && !forcedBreak && (
+                        <div className="flex items-center justify-between gap-4">
+                          <Label htmlFor={`${panelId}-${part}-break`}>Empty line before the {inSentence}</Label>
+                          <Switch
+                            id={`${panelId}-${part}-break`}
+                            checked={breaks[part]}
+                            onCheckedChange={() => onToggleBreak(part)}
                           />
                         </div>
                       )}

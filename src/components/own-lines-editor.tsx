@@ -55,6 +55,19 @@ const PART_CONFIG: Record<OwnLinePart, PartConfig> = {
   },
 }
 
+// A new line while it is being written. The builder keeps it, so closing the panel does not lose it.
+export interface LineDraft {
+  text: string
+  // Who it is for, once that has been chosen
+  scope?: Scope
+  dmOnly?: boolean
+}
+
+export interface DraftProps {
+  draft: LineDraft
+  onDraftChange: (draft: LineDraft) => void
+}
+
 export interface OwnLinesHandlers {
   // Saves the line, or gives back why it cannot be saved
   onAdd: (part: OwnLinePart, relationship: Scope, text: string, dmOnly: boolean) => string | null
@@ -81,7 +94,7 @@ function DmOnlyCheckbox({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="accent-primary size-4"
+        className="accent-primary size-4 shrink-0"
       />
       {label}
     </label>
@@ -124,13 +137,15 @@ export function OwnLinesEditor({
   purpose,
   relationship,
   lines,
+  draft,
+  onDraftChange,
   onAdd,
   repeatOf,
   onEdit,
   onToggleDmOnly,
   onRemove,
   onRestore,
-}: {
+}: DraftProps & {
   // The field for a new line
   draftField: RefObject<HTMLTextAreaElement | null>
   part: OwnLinePart
@@ -146,11 +161,9 @@ export function OwnLinesEditor({
 }) {
   const config = PART_CONFIG[part]
   const id = useId()
-  const [draft, setDraft] = useState('')
+  const { text: draftText, scope, dmOnly = false } = draft
   const [added, setAdded] = useState(false)
-  const [scope, setScope] = useState<Scope | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [dmOnly, setDmOnly] = useState(false)
   const { fieldProps, remove, bar } = useLineUndo({ lines, onRemove, onRestore })
   // Only an opener can say that it assumes you are connected, and only where a connection request is possible
   const canBeDmOnly = config.part === 'opener' && purpose.format !== 'dm'
@@ -163,15 +176,14 @@ export function OwnLinesEditor({
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!draft.trim()) return
-    const problem = onAdd(config.part, chosen, draft, canBeDmOnly && dmOnly)
+    if (!draftText.trim()) return
+    const problem = onAdd(config.part, chosen, draftText, canBeDmOnly && dmOnly)
     if (problem) {
       setError(problem)
       return
     }
-    setDraft('')
+    onDraftChange({ text: '', scope })
     setError(null)
-    setDmOnly(false)
     setAdded(true)
     // An empty field disables "Add", which would drop the keyboard if it was there
     draftField.current?.focus()
@@ -255,7 +267,7 @@ export function OwnLinesEditor({
               scopes={config.scopes}
               value={chosen}
               onChange={(next) => {
-                setScope(next)
+                onDraftChange({ ...draft, scope: next })
                 // The line may be new for these people
                 setError(null)
               }}
@@ -263,28 +275,32 @@ export function OwnLinesEditor({
           )}
           <LineField
             ref={draftField}
-            value={draft}
+            value={draftText}
             aria-label={`New ${config.singular} line`}
             placeholder={config.placeholder}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${id}-error` : undefined}
-            className="min-w-0 flex-1"
+            aria-describedby={error ? `${id}-error ${id}-details` : `${id}-details`}
+            // With large text it takes a line of its own, instead of a few letters' width beside the others
+            className="min-w-[min(100%,14rem)] flex-1"
             onChange={(text) => {
-              setDraft(text)
+              onDraftChange({ ...draft, text })
               setError(null)
               setAdded(false)
             }}
           />
-          <Button type="submit" variant="outline" disabled={!draft.trim()}>
+          <Button type="submit" variant="outline" disabled={!draftText.trim()}>
             <Plus />
             Add
           </Button>
         </div>
+        <p id={`${id}-details`} className="text-muted-foreground text-sm">
+          {placeholderHint(purpose)}
+        </p>
         {canBeDmOnly && (
           <DmOnlyCheckbox
             checked={dmOnly}
             onChange={(checked) => {
-              setDmOnly(checked)
+              onDraftChange({ ...draft, dmOnly: checked })
               setError(null)
             }}
             label="Direct messages only (it assumes you’re already connected)"
@@ -303,10 +319,12 @@ export function OwnLinesEditor({
   )
 }
 
+const ANY_OF = new Intl.ListFormat('en-GB', { type: 'disjunction' })
+
 // The placeholders a purpose can use in its own lines
-export function placeholderHint(purpose: Purpose): string {
+function placeholderHint(purpose: Purpose): string {
   const names = placeholdersFor(purpose)
-  return names.length > 0
-    ? `Fill in your details with ${names.join(', ')}.`
-    : 'This purpose has no details to fill in, so write plain sentences.'
+  if (names.length === 0) return 'This purpose has no details to fill in, so write plain sentences.'
+  const article = names.includes('{a:role}') ? ' {a:role} adds “a” or “an”.' : ''
+  return `Type ${ANY_OF.format(names)} where your details should go.${article}`
 }

@@ -58,10 +58,10 @@ export function BatchCard({
   }
 
   return (
-    <details className="rule-top py-4" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="label-caps cursor-pointer">Several people at once</summary>
+    <details className="rule-top" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="label-caps cursor-pointer py-4">Several people at once</summary>
       {open && (
-        <div className="mt-4 space-y-6">
+        <div className="space-y-6 pb-4">
           <div className="space-y-2">
             <Label htmlFor={`${id}-names`}>First names</Label>
             <p id={`${id}-hint`} className="text-muted-foreground max-w-md text-sm">

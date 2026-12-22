@@ -77,20 +77,18 @@ import {
   saveSignoffLines,
 } from '../lib/storage'
 import type { PurposePage } from '../pages'
-import { AiSetup } from './ai-setup'
 import { BatchCard, type BatchNotice } from './batch-card'
-import { DangerZone } from './danger-zone'
 import { focusQuestion, GuidedStep } from './guided-step'
 import { HOME_COLUMNS, HomeExample } from './home-example'
-import { focusGear, MessageCard } from './message-card'
-import type { OwnLinesHandlers } from './own-lines-editor'
+import { focusChoose, MessageCard } from './message-card'
+import type { DraftProps, LineDraft, OwnLinesHandlers } from './own-lines-editor'
 import { PageExamples } from './page-examples'
 import { PageLines } from './page-lines'
 import { type Hiding, PartPanel } from './part-panel'
+import { SavedSetup } from './saved-setup'
 import { SetupCard } from './setup-card'
 import { focusRecipient } from './setup-fields'
 import type { LoadResult } from './setup-loader'
-import { SetupSnapshot } from './setup-snapshot'
 import { SharePrompt, useShare } from './share-prompt'
 import { SimpleLinesPanel } from './simple-lines-panel'
 
@@ -273,14 +271,16 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const [state, setState] = useState(() => initialState(link))
   const [copied, setCopied] = useState(false)
   const [activePart, setActivePart] = useState<Part | null>(null)
-  // The part whose lines are open, under its gear
+  // The part whose lines are open, under its row
   const [openPart, setOpenPart] = useState<Part | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const generated = useRef(false)
   // Where the keyboard goes once the questions close, because the button that closed them is gone
   const focusNext = useRef<'your-message' | 'change-purpose' | null>(null)
-  // Goes up when the saved lines are replaced or deleted, so an open panel forgets its drafts and its undo
+  // Goes up when the saved lines are replaced or deleted, so an open panel forgets its undo
   const [linesVersion, setLinesVersion] = useState(0)
+  // Lines that are typed but not added yet, by where they are typed, so closing a panel does not lose them
+  const [drafts, setDrafts] = useState<Record<string, LineDraft | undefined>>({})
   const share = useShare()
 
   const { profile, psLines, signoffLines, ownLines, hiddenLines, selection } = state
@@ -293,6 +293,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const canMoveOn = state.copiedFor === state.recipient
 
   useEffect(() => saveProfile(profile), [profile])
+  // Hides the introduction. Before the effect that scrolls to the message, because it changes where that is.
+  useEffect(() => {
+    document.documentElement.classList.toggle('set-up', profile.setupDone)
+  }, [profile.setupDone])
   useEffect(() => savePsLines(psLines), [psLines])
   useEffect(() => saveSignoffLines(signoffLines), [signoffLines])
   useEffect(() => saveOwnLines(ownLines), [ownLines])
@@ -457,7 +461,28 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
   function showPanel(part: Part) {
     setOpenPart(part)
-    focusGear(part)
+    focusChoose(part)
+  }
+
+  // From a row that is off. The button that was clicked goes, so the keyboard moves to the one beside it.
+  function turnOn(part: Part) {
+    const patch: Partial<Profile> =
+      part === 'opener' ? { openerOn: true } : part === 'signoff' ? { signoffOn: true } : { psOn: true }
+    setState({
+      ...change(state, { profile: { ...profile, ...patch } }),
+      status: `${PART_LABELS[part]} is on.`,
+    })
+    // The app has no P.S. lines of its own, so the next thing to do is to write one
+    if (part === 'ps' && psLines.length === 0) setOpenPart(part)
+    focusChoose(part)
+  }
+
+  function setDraft(key: string, draft: LineDraft | undefined) {
+    setDrafts((current) => ({ ...current, [key]: draft }))
+  }
+
+  function draftAt(key: string): DraftProps {
+    return { draft: drafts[key] ?? { text: '' }, onDraftChange: (draft) => setDraft(key, draft) }
   }
 
   // A screen reader hears the new text: a fixed sentence would only be read out the first time
@@ -524,7 +549,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   // The same purpose, details and locks, for someone else. What you talked about goes, and a line that needs it goes too,
   // even when it was locked.
   function startNextPerson() {
-    if (!canMoveOn) return
+    if (!canMoveOn) {
+      setState({ ...state, notice: 'Copy this message first.', status: '' })
+      return
+    }
     const cleared = withAllowedLines({ ...state, messageFields: detailsForNextPerson(state.messageFields) }, selection)
     const { selection: next, notice } = nextPerson(derive(cleared).context)
     clearTimeout(copiedTimer.current)
@@ -622,6 +650,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       status: '',
     }
     setLinesVersion(linesVersion + 1)
+    setDrafts({})
     setState(withAllowedLines(next, loaded.selection))
     return { issues }
   }
@@ -650,6 +679,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     }
     const after = change(base, next)
     setLinesVersion(linesVersion + 1)
+    setDrafts({})
     setState({ ...after, step: next.profile.setupDone ? after.step : 'purpose', asked: true, status: '' })
   }
 
@@ -760,12 +790,6 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           fields={settings.fields}
           purpose={purpose}
           recipient={state.recipient}
-          link={linkTo(
-            window.location.origin + import.meta.env.BASE_URL,
-            purpose,
-            profile.relationship,
-            settings.format,
-          )}
           onChangePurpose={() => go('purpose')}
           onRelationshipChange={(relationship: Relationship) => updateProfile({ relationship })}
           onFieldChange={changeField}
@@ -804,6 +828,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           }
           onToggleLock={toggleLock}
           onToggleBreak={toggleBreak}
+          onTurnOn={turnOn}
           onOpenerOnChange={(openerOn) => updateProfile({ openerOn })}
           onSignoffOnChange={(signoffOn) => updateProfile({ signoffOn })}
           onPsOnChange={(psOn) => updateProfile({ psOn })}
@@ -860,6 +885,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   lengthIf={lengthIf}
                   onPick={(key) => pickLine(part, key)}
                   hiding={isPs ? undefined : hidingFor(part)}
+                  // The same lines for every purpose
+                  {...draftAt(part)}
                   onAdd={(text) => {
                     const problem = isPs ? null : newSignoffProblem(text, lines, hiddenLines)
                     if (!problem) setLines([...lines, { id: newId(isPs ? 'ps' : 'so'), text: text.trim() }])
@@ -872,6 +899,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 />
               )
             }
+            const copyKey = (key: string) => `${purpose.id}/${part}/${key}`
             return (
               <PartPanel
                 key={`${part}-${linesVersion}`}
@@ -888,7 +916,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 copying={{
                   problemWith: (text) => copyProblem(part, text, settings),
                   save: (key, text) => saveCopy(part, key, text),
+                  draftOf: (key) => drafts[copyKey(key)]?.text,
+                  onDraft: (key, text) => setDraft(copyKey(key), text === null ? undefined : { text }),
                 }}
+                {...draftAt(`${purpose.id}/${part}`)}
                 hiding={hidingFor(part)}
                 {...ownHandlers}
               />
@@ -919,11 +950,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
         />
       </div>
 
-      <AiSetup getPrompt={prompt} onLoad={loadSnapshot} />
-
-      <SetupSnapshot getSnapshot={snapshot} onLoad={loadSnapshot} />
-
-      <DangerZone
+      <SavedSetup
+        getSnapshot={snapshot}
+        getPrompt={prompt}
+        onLoad={loadSnapshot}
+        link={linkTo(window.location.origin + import.meta.env.BASE_URL, purpose, profile.relationship, settings.format)}
         counts={resetCounts({ profile, psLines, signoffLines, ownLines, hiddenLines })}
         onDelete={deleteSaved}
       />

@@ -20,7 +20,8 @@ export function PageHeader({ page, base, action }: { page: PurposePage | null; b
           {heading}
         </h1>
       </div>
-      <p className="text-muted-foreground max-w-2xl text-base text-pretty lg:text-lg">{intro}</p>
+      {/* Someone who has answered the questions knows what this is. "set-up" is on the page itself: see index.html. */}
+      <p className="text-muted-foreground [.set-up_&]:hidden max-w-2xl text-base text-pretty lg:text-lg">{intro}</p>
     </header>
   )
 }

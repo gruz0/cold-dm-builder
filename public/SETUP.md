@@ -2,7 +2,7 @@
 
 [Cold DM Builder](https://gruz0.github.io/cold-dm-builder/) puts a short LinkedIn message together from separate lines: an opener, one line of context and one ask. This file tells an AI how to write those lines for you.
 
-**If that's you:** in the app, open "Write your own lines with your AI", copy the prompt, paste it into your AI, and paste the JSON it gives you back into the app.
+**If that's you:** in the app, open "Your saved setup" at the bottom, copy the prompt under "Write your own lines with your AI", paste it into your AI, and paste the JSON it gives you under "Load a setup".
 
 The rest is for the AI.
 
