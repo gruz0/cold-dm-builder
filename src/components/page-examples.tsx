@@ -1,4 +1,4 @@
-import { RELATIONSHIPS } from '../content'
+import { RELATIONSHIPS, REQUEST_FROM_NOTES } from '../content'
 import { countCharacters, REQUEST_LIMIT } from '../lib/builder'
 import type { Example } from '../lib/example'
 import { type Page, pageExamples } from '../pages'
@@ -29,7 +29,7 @@ export function PageExamples({
             : `All of these fit in ${REQUEST_LIMIT} characters, with the name and the sign-off counted. The names and details are made up.`}
         </p>
       </div>
-      <ul className="grid gap-6 pr-2 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-6 pr-2 md:grid-cols-2">
         {pageExamples(page).map((example, index) => (
           <li key={example.text} className="sheet flex flex-col gap-3 p-5">
             {!page.purposeId && (
@@ -46,6 +46,9 @@ export function PageExamples({
               <h3 className="text-muted-foreground text-sm">
                 {RELATIONSHIPS.find(({ value }) => value === example.relationship)?.label}
               </h3>
+            )}
+            {example.requestFrom && (
+              <h3 className="text-muted-foreground text-sm">{REQUEST_FROM_NOTES[example.requestFrom]}</h3>
             )}
             <p id={`example-${index + 1}`} className="font-typed grow break-words whitespace-pre-line">
               {example.text}

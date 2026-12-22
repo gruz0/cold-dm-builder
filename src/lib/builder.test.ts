@@ -7,6 +7,7 @@ import {
   copyBuiltIn,
   copyProblem,
   countCharacters,
+  droppedLocksNotice,
   EMPTY_SELECTION,
   effectiveFormat,
   explainOwnLines,
@@ -61,6 +62,7 @@ function settings(overrides: Partial<Settings> & { purposeId?: PurposeId } = {})
   return {
     purpose,
     relationship: 'new',
+    requestFrom: 'unsure',
     format: 'dm',
     fields: FILLED,
     articleOverride: null,
@@ -1376,12 +1378,68 @@ describe('just connected', () => {
     expect(effectiveFormat(settings({ purposeId: 'connected' }).purpose, 'request')).toBe('dm')
   })
 
-  it('has every opener whether or not "talked before" was saved', () => {
-    const { openers } = settings({ purposeId: 'connected' }).purpose
-    for (const relationship of ['new', 'known'] as const) {
-      const pools = buildPools(settings({ purposeId: 'connected', relationship }))
-      expect(pools.opener.candidates).toHaveLength(openers.new.length)
+  const keys = (config: Partial<Settings> = {}) => {
+    const { opener, context, ask } = buildPools(settings({ purposeId: 'connected', ...config }))
+    return [opener, context, ask].flatMap(({ candidates }) => candidates.map(({ key }) => key))
+  }
+
+  it('has the same openers whether or not "talked before" was saved', () => {
+    expect(keys({ relationship: 'known' })).toEqual(keys({ relationship: 'new' }))
+  })
+
+  it('has only lines that work either way until you say who sent the request', () => {
+    const { openers, context, ask } = settings({ purposeId: 'connected' }).purpose
+    const either = [...openers.new, ...context, ...ask].filter((line) => !line.requestFrom).map(({ text }) => text)
+    expect(keys()).toEqual(either)
+    for (const requestFrom of ['them', 'me'] as const)
+      expect(keys({ requestFrom })).toEqual(expect.arrayContaining(either))
+  })
+
+  it('never thanks someone for accepting when they sent the request, or the other way round', () => {
+    expect(keys({ requestFrom: 'them' })).toEqual(
+      expect.arrayContaining(['thanks for the invite.', 'What brought you to my profile?']),
+    )
+    expect(keys({ requestFrom: 'them' })).not.toContain('thanks for accepting.')
+    expect(keys({ requestFrom: 'me' })).toContain('thanks for accepting.')
+    expect(keys({ requestFrom: 'me' })).not.toContain('What brought you to my profile?')
+  })
+
+  it('replaces a line that no longer fits the answer, even a locked one', () => {
+    const chosen = { ...EMPTY_SELECTION, locks: { ...EMPTY_SELECTION.locks, opener: true } }
+    chosen.picks = { ...chosen.picks, opener: 'thanks for accepting.' }
+    const next = reconcile(chosen, buildPools(settings({ purposeId: 'connected', requestFrom: 'them' })), cycle(0))
+    expect(next.picks.opener).toBe('thanks for connecting.')
+  })
+
+  it('keeps an edited copy for the answer the original is for', () => {
+    const me = settings({ purposeId: 'connected', requestFrom: 'me' })
+    const copy = copyBuiltIn('opener', 'thanks for accepting.', 'thanks a lot for accepting.', 'x', me)
+    expect(copy).toMatchObject({ requestFrom: 'me' })
+    const ownLines = copy ? [copy] : []
+    expect(keys({ requestFrom: 'me', ownLines })).toContain('own:x')
+    expect(keys({ requestFrom: 'them', ownLines })).not.toContain('own:x')
+    expect(keys({ ownLines })).not.toContain('own:x')
+    expect(explainOwnLines(settings({ purposeId: 'connected', requestFrom: 'them', ownLines }))[0].reason).toBe(
+      'it is for requestFrom "me" but "them" is selected',
+    )
+  })
+
+  it('compares an own line only with the lines it can be used next to', () => {
+    const line: OwnLine = {
+      id: 'a',
+      purposeId: 'connected',
+      part: 'opener',
+      relationship: 'new',
+      text: 'Thanks for accepting.',
     }
+    const config = settings({ purposeId: 'connected', ownLines: [line] })
+    // It says nothing about who sent the request, so there is still a place for it
+    expect(repeatOf(line, config)).toBeNull()
+    expect(repeatOf({ ...line, requestFrom: 'me' }, config)).toBe('built-in')
+    expect(repeatOf({ ...line, text: 'thanks for connecting.' }, config)).toBe('built-in')
+    // The same words are never in the pool twice
+    expect(keys({ requestFrom: 'me', ownLines: [line] })).not.toContain('own:a')
+    expect(keys({ requestFrom: 'unsure', ownLines: [line] })).toContain('own:a')
   })
 
   it('still has a context line before you say what you do', () => {
@@ -1490,5 +1548,39 @@ describe('thanks after a call', () => {
     expect(ownLineProblem('We talked at {company}.', purpose)).toBe(
       '{company} needs a field that “Thanks after a call” does not have. Use {topic} instead, or remove it.',
     )
+  })
+})
+
+describe('droppedLocksNotice', () => {
+  const on = { openerOn: true, signoffOn: true, psOn: true }
+  const none = EMPTY_SELECTION.locks
+
+  it('says nothing while every lock is still there', () => {
+    expect(droppedLocksNotice(none, none, on)).toBeNull()
+    expect(droppedLocksNotice({ ...none, ask: true }, { ...none, ask: true }, on)).toBeNull()
+  })
+
+  it('names the locked lines that no longer fit the answer', () => {
+    const before = settings({ purposeId: 'connected', requestFrom: 'me' })
+    const locked: Selection = {
+      picks: { ...EMPTY_SELECTION.picks, opener: 'thanks for accepting.' },
+      locks: { ...none, opener: true },
+    }
+    const same = reconcile(locked, buildPools(before))
+    expect(droppedLocksNotice(locked.locks, same.locks, on)).toBeNull()
+    const after = reconcile(locked, buildPools({ ...before, requestFrom: 'them' }))
+    expect(droppedLocksNotice(locked.locks, after.locks, on)).toBe(
+      'The opener you locked doesn’t fit any more, so it was replaced and unlocked.',
+    )
+  })
+
+  it('names several at once', () => {
+    expect(droppedLocksNotice({ ...none, opener: true, context: true }, none, on)).toBe(
+      'The opener and context you locked don’t fit any more, so they were replaced and unlocked.',
+    )
+  })
+
+  it('leaves out a part that is switched off, which is not in the message', () => {
+    expect(droppedLocksNotice({ ...none, opener: true }, none, { ...on, openerOn: false })).toBeNull()
   })
 })

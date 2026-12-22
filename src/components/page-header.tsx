@@ -16,7 +16,7 @@ export function PageHeader({ page, base, action }: { page: Page | null; base: st
           </p>
         )}
         {/* The bar after the last word is a typewriter's cursor, drawn so it is not part of the heading's text */}
-        <h1 className="font-typed after:bg-primary text-3xl font-bold text-balance after:ml-1 after:inline-block after:h-[0.1em] after:w-[0.55em] after:content-[''] sm:pr-32 lg:text-5xl lg:leading-[1.1]">
+        <h1 className="font-typed after:bg-primary text-3xl font-bold text-balance break-words after:ml-1 after:inline-block after:h-[0.1em] after:w-[0.55em] after:content-[''] sm:pr-32 lg:text-5xl lg:leading-[1.1]">
           {heading}
         </h1>
       </div>

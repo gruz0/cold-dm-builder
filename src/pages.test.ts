@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import readme from '../README.md?raw'
-import { PURPOSES } from './content'
+import { type Line, PURPOSES } from './content'
 import { countCharacters, REQUEST_LIMIT } from './lib/builder'
 import { ALL_PAGES, HOME, PAGES, pageAt, pageExamples, pageFits, pageFor, pageLines, REQUEST_PAGE } from './pages'
 
@@ -38,10 +38,13 @@ describe('the pages', () => {
     for (const page of PAGES) {
       const purpose = PURPOSES.find(({ id }) => id === page.purposeId)
       expect(page.examples, page.slug).toHaveLength(2)
-      for (const { relationship, opener, context, ask } of page.examples) {
+      for (const { relationship, requestFrom, opener, context, ask } of page.examples) {
         if (purpose?.relationship) expect(relationship, page.slug).toBe(purpose.relationship)
-        const usable = (lines: { text: string; only?: string }[] = []) =>
-          lines.filter((line) => !line.only || line.only === relationship).map((line) => line.text)
+        const usable = (lines: Line[] = []) =>
+          lines
+            .filter((line) => !line.only || line.only === relationship)
+            .filter((line) => !line.requestFrom || line.requestFrom === requestFrom)
+            .map((line) => line.text)
         expect(usable(purpose?.openers[relationship])).toContain(opener)
         expect(usable(purpose?.context)).toContain(context)
         expect(usable(purpose?.ask)).toContain(ask)
@@ -150,6 +153,8 @@ describe('the lines on a page', () => {
     expect(noteOf('role', "we've never spoken")).toBeNull()
     // Every message of this purpose is a direct one
     expect(noteOf('connected', 'good to be connected')).toBeNull()
+    expect(noteOf('connected', 'thanks for accepting')).toBe('Only if you sent the request')
+    expect(noteOf('connected', 'What brought you')).toBe('Only if they sent the request')
   })
 })
 

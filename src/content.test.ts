@@ -80,6 +80,20 @@ describe('the lines', () => {
     }
   })
 
+  it('says who sent the connection request only in lines that are marked, and only where it is asked', () => {
+    for (const purpose of PURPOSES) {
+      const lines = [...purpose.openers.new, ...purpose.openers.known, ...purpose.context, ...purpose.ask]
+      if (!purpose.asksRequestFrom) {
+        for (const line of lines) expect(line.requestFrom, line.text).toBeUndefined()
+        continue
+      }
+      for (const { text, requestFrom } of lines) {
+        if (/invite|you sent/i.test(text)) expect(requestFrom, text).toBe('them')
+        if (/accepting|saying yes|I sent/i.test(text)) expect(requestFrom, text).toBe('me')
+      }
+    }
+  })
+
   it('keeps time words out of the "never talked" openers', () => {
     for (const purpose of PURPOSES) {
       for (const line of purpose.openers.new) {
@@ -133,6 +147,7 @@ describe('the lines', () => {
           const settings: Settings = {
             purpose,
             relationship,
+            requestFrom: 'unsure',
             format,
             fields: FILLED,
             articleOverride: null,
@@ -174,6 +189,7 @@ describe('a connection request without Premium', () => {
       const pools = buildPools({
         purpose,
         relationship,
+        requestFrom: 'unsure',
         format: 'request',
         fields,
         articleOverride: null,
@@ -226,7 +242,16 @@ describe('ten messages in a row with "Next person"', () => {
 
   it.each(cases)('are all different for %s / %s / %s', (_, relationship, format, purpose) => {
     const fields = exampleFields(purpose)
-    const pools = buildPools({ purpose, relationship, format, fields, articleOverride: null, ...none, ...on })
+    const pools = buildPools({
+      purpose,
+      relationship,
+      requestFrom: 'unsure',
+      format,
+      fields,
+      articleOverride: null,
+      ...none,
+      ...on,
+    })
     for (let seed = 1; seed <= 5; seed += 1) {
       const random = seeded(seed)
       const recent: Mix[] = []
@@ -256,8 +281,12 @@ describe('the README', () => {
     for (const purpose of PURPOSES) {
       const counts = RELATIONSHIPS.map(({ value: relationship }) => {
         if (purpose.relationship && purpose.relationship !== relationship) return '–'
-        const usable = (lines: Line[]) => lines.filter((line) => !line.only || line.only === relationship).length
-        const count = purpose.openers[relationship].length * usable(purpose.context) * usable(purpose.ask)
+        const usable = (lines: Line[]) => lines.filter((line) => !line.only || line.only === relationship)
+        // Lines for when they sent the request never meet lines for when you did
+        const count = purpose.openers[relationship]
+          .flatMap((opener) => usable(purpose.context).map((context) => [opener, context]))
+          .flatMap((lines) => usable(purpose.ask).map((ask) => [...lines, ask]))
+          .filter((lines) => new Set(lines.flatMap((line) => line.requestFrom ?? [])).size < 2).length
         total += count
         return count.toLocaleString('en-US')
       })

@@ -47,6 +47,7 @@ describe('setupPrompt', () => {
     const prompt = setupPrompt('{}')
     expect(prompt).toContain("- we're connected here but have never actually talked. (DM only)")
     expect(prompt).toContain('- I\'m back on the market and looking for {a:role} role. ("known" only)')
+    expect(prompt).toContain('- thanks for accepting. (requestFrom "me" only)')
   })
 
   it('carries the instructions and then the current setup', () => {

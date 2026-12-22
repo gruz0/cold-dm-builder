@@ -10,6 +10,7 @@ import {
   type Purpose,
   type PurposeId,
   type Relationship,
+  type RequestFrom,
 } from '../content'
 import {
   type BatchRow,
@@ -27,6 +28,7 @@ import {
   copyBuiltIn,
   copyProblem,
   countCharacters,
+  droppedLocksNotice,
   EMPTY_SELECTION,
   effectiveFormat,
   effectiveRelationship,
@@ -131,6 +133,8 @@ interface State {
   step: Step | null
   // First-visit questions that the link they came from has already answered
   answered: Step[]
+  // First-visit questions they have answered themselves, to show the answer when they go back
+  chosen: Step[]
   // They came from a link that fills in the builder, so they know what it is for
   fromLink: boolean
   // They have done something that leads to a question, so the question gets the keyboard. Not so on arrival.
@@ -154,6 +158,7 @@ function derive(state: State): Derived {
   const settings: Settings = {
     purpose,
     relationship: profile.relationship,
+    requestFrom: profile.requestFrom,
     format,
     fields: { ...profile.fields, ...state.messageFields },
     articleOverride: profile.articleOverride,
@@ -203,6 +208,7 @@ function initialState(link: LinkValues, page: Page | null): State {
     status: '',
     step: profile.setupDone ? null : 'purpose',
     answered: [],
+    chosen: [],
     fromLink: false,
     asked: false,
     example: null,
@@ -378,6 +384,20 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     setState(change(state, { profile: { ...profile, ...patch } }))
   }
 
+  // Applies a change that can take a locked line out of the message. The lock said it would stay, so say that it did not.
+  // Changing the answer back does not put the line back in the message. Back does.
+  function changeFit(changes: Parameters<typeof change>[1]) {
+    const next = change(state, changes)
+    const replaced = (Object.keys(selection.picks) as Part[]).some(
+      (part) => next.selection.picks[part] !== selection.picks[part],
+    )
+    setState({
+      ...next,
+      history: replaced ? remember(state.history, selection.picks) : next.history,
+      notice: droppedLocksNotice(selection.locks, next.selection.locks, next.profile) ?? next.notice,
+    })
+  }
+
   // A purpose chosen on the page for connection requests is for one, whatever was saved before
   function onThisPage(next: Profile): Profile {
     return page?.purposeId === null ? { ...next, format: 'request' } : next
@@ -395,6 +415,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     setState({ ...state, step, asked: true, notice: null, status: '' })
   }
 
+  function withStep(...steps: Step[]): Step[] {
+    return [...new Set([...state.chosen, ...steps])]
+  }
+
   function choosePurpose(id: PurposeId) {
     const chosen = PURPOSES.find((candidate) => candidate.id === id) ?? PURPOSES[0]
     const next = change(state, { profile: onThisPage({ ...profile, purposeId: id }) })
@@ -403,12 +427,17 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     // Earlier messages were for another purpose
     const history = id === profile.purposeId ? state.history : []
     if (profile.setupDone) setState({ ...next, history, step: null })
-    else advance({ ...next, history }, nextStep('purpose', chosen, state.answered))
+    else advance({ ...next, history, chosen: withStep('purpose') }, nextStep('purpose', chosen, state.answered))
   }
 
   function chooseRelationship(relationship: Relationship) {
     const next = change(state, { profile: { ...profile, relationship } })
-    advance(next, nextStep('relationship', purpose, state.answered))
+    advance({ ...next, chosen: withStep('relationship') }, nextStep('relationship', purpose, state.answered))
+  }
+
+  function chooseRequestFrom(requestFrom: RequestFrom) {
+    const next = change(state, { profile: { ...profile, requestFrom } })
+    advance({ ...next, chosen: withStep('requestFrom') }, nextStep('requestFrom', purpose, state.answered))
   }
 
   function chooseExample(example: Example) {
@@ -416,7 +445,12 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     const next = change({ ...state, example }, { profile: onThisPage(applyExample(profile, example)) })
     // On a page of its own the examples stay below the questions, so they may be past the ones this answers
     const past = state.step === 'recipient' || state.step === 'details'
-    setState({ ...next, step: past ? state.step : stepAfterExample(example.purpose, state.answered), asked: true })
+    setState({
+      ...next,
+      step: past ? state.step : stepAfterExample(example.purpose, state.answered),
+      chosen: withStep('purpose', 'relationship', 'requestFrom'),
+      asked: true,
+    })
   }
 
   // The next first-visit question, or the builder itself after the last one
@@ -734,6 +768,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           names: '',
           batch: [],
           answered: [],
+          chosen: [],
           fromLink: false,
         }
       : state
@@ -779,7 +814,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   ) as Record<Part, number>
 
   const ownHandlers: OwnLinesHandlers = {
-    onAdd: (part, relationship, text, dmOnly) => {
+    onAdd: (part, relationship, text, { dmOnly, requestFrom }) => {
       const line: OwnLine = {
         id: newId('own'),
         purposeId: purpose.id,
@@ -787,6 +822,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
         relationship,
         text: text.trim(),
         ...(dmOnly ? { dmOnly: true } : {}),
+        ...(requestFrom ? { requestFrom } : {}),
       }
       const problem = newLineProblem(line, settings)
       if (!problem) setState(change(state, { ownLines: [...ownLines, line] }))
@@ -801,6 +837,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           ownLines: ownLines.map((line) => (line.id === id ? { ...line, dmOnly: dmOnly || undefined } : line)),
         }),
       ),
+    onRequestFromChange: (id, requestFrom) =>
+      changeFit({ ownLines: ownLines.map((line) => (line.id === id ? { ...line, requestFrom } : line)) }),
     onRemove: (id) => setState(change(state, { ownLines: ownLines.filter((line) => line.id !== id) })),
     onRestore: (line, beforeId) => setState(change(state, { ownLines: restoreLine(ownLines, line, beforeId) })),
   }
@@ -822,6 +860,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
             fields={settings.fields}
             purpose={purpose}
             answered={state.answered}
+            chosen={state.chosen}
             recipient={state.recipient}
             usingExample={state.example !== null}
             requestsOnly={page?.purposeId === null}
@@ -829,6 +868,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
             canCancel={profile.setupDone}
             onChoosePurpose={choosePurpose}
             onChooseRelationship={chooseRelationship}
+            onChooseRequestFrom={chooseRequestFrom}
             onRecipientChange={(recipient) => setState({ ...state, recipient, notice: null, status: '' })}
             onFieldChange={changeField}
             onToggleArticle={() =>
@@ -864,7 +904,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           purpose={purpose}
           recipient={state.recipient}
           onChangePurpose={() => go('purpose')}
-          onRelationshipChange={(relationship: Relationship) => updateProfile({ relationship })}
+          onRelationshipChange={(relationship: Relationship) => changeFit({ profile: { ...profile, relationship } })}
+          onRequestFromChange={(requestFrom: RequestFrom) => changeFit({ profile: { ...profile, requestFrom } })}
           onFieldChange={changeField}
           onToggleArticle={() =>
             updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
@@ -993,6 +1034,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 usageOf={usageOf}
                 purpose={purpose}
                 relationship={profile.relationship}
+                requestFrom={profile.requestFrom}
                 ownLines={ownLines}
                 onPick={(key) => pickLine(part, key)}
                 copying={{

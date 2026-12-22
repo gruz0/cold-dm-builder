@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type RefObject, useId, useState } from 'react'
-import type { Purpose, Relationship } from '../content'
+import { type Purpose, REQUEST_FROM_SCOPES, type Relationship, type RequestFrom, type RequestSender } from '../content'
 import {
   type OwnLine,
   type OwnLinePart,
@@ -9,12 +9,16 @@ import {
   REPEAT_NOTES,
   type Repeat,
 } from '../lib/builder'
+import { cn } from '../lib/utils'
 import { LineField } from './line-field'
 import { useLineUndo } from './line-undo'
 import { SuggestNote } from './suggest-line'
 import { Button } from './ui/button'
 
 type Scope = OwnLine['relationship']
+
+const SELECT =
+  'border-input bg-card focus-visible:border-ring focus-visible:ring-ring h-9 max-w-full border px-2 text-base focus-visible:outline-hidden focus-visible:ring-[3px] md:text-sm'
 
 const SCOPE_LABELS: Record<Scope, string> = { new: 'Never talked', known: 'Talked before', both: 'Either' }
 
@@ -62,6 +66,8 @@ export interface LineDraft {
   // Who it is for, once that has been chosen
   scope?: Scope
   dmOnly?: boolean
+  // Who has to have sent the connection request, once that has been chosen
+  requestFrom?: RequestFrom
 }
 
 export interface DraftProps {
@@ -71,13 +77,50 @@ export interface DraftProps {
 
 export interface OwnLinesHandlers {
   // Saves the line, or gives back why it cannot be saved
-  onAdd: (part: OwnLinePart, relationship: Scope, text: string, dmOnly: boolean) => string | null
+  onAdd: (
+    part: OwnLinePart,
+    relationship: Scope,
+    text: string,
+    only: { dmOnly: boolean; requestFrom?: RequestSender },
+  ) => string | null
   // What a saved line says again, which keeps it out of the message
   repeatOf: (line: OwnLine) => Repeat | null
   onEdit: (id: string, text: string) => void
   onToggleDmOnly: (id: string, dmOnly: boolean) => void
+  // Undefined when the line fits whoever sent the request
+  onRequestFromChange: (id: string, requestFrom: RequestSender | undefined) => void
   onRemove: (id: string) => void
   onRestore: (line: OwnLine, beforeId: string | null) => void
+}
+
+// "Works whoever sent the request" is how a line without a side is shown, and nothing is saved for it
+function senderOf(requestFrom: RequestFrom): RequestSender | undefined {
+  return requestFrom === 'unsure' ? undefined : requestFrom
+}
+
+function RequestFromSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: RequestFrom
+  onChange: (requestFrom: RequestFrom) => void
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value as RequestFrom)}
+      className={cn(SELECT, 'w-full sm:w-auto')}
+    >
+      {REQUEST_FROM_SCOPES.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  )
 }
 
 function DmOnlyCheckbox({
@@ -121,7 +164,7 @@ function ScopeSelect({
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value as Scope)}
-      className="border-input bg-card basis-full sm:basis-auto focus-visible:border-ring focus-visible:ring-ring h-9 border px-2 text-base focus-visible:outline-hidden focus-visible:ring-[3px] md:text-sm"
+      className={cn(SELECT, 'basis-full sm:basis-auto')}
     >
       {scopes.map((scope) => (
         <option key={scope} value={scope}>
@@ -137,6 +180,7 @@ export function OwnLinesEditor({
   part,
   purpose,
   relationship,
+  requestFrom,
   lines,
   draft,
   onDraftChange,
@@ -144,6 +188,7 @@ export function OwnLinesEditor({
   repeatOf,
   onEdit,
   onToggleDmOnly,
+  onRequestFromChange,
   onRemove,
   onRestore,
 }: DraftProps & {
@@ -152,11 +197,14 @@ export function OwnLinesEditor({
   part: OwnLinePart
   purpose: Purpose
   relationship: Relationship
+  // Who sent the connection request, for this message
+  requestFrom: RequestFrom
   lines: OwnLine[]
   onAdd: OwnLinesHandlers['onAdd']
   repeatOf: OwnLinesHandlers['repeatOf']
   onEdit: OwnLinesHandlers['onEdit']
   onToggleDmOnly: OwnLinesHandlers['onToggleDmOnly']
+  onRequestFromChange: OwnLinesHandlers['onRequestFromChange']
   onRemove: OwnLinesHandlers['onRemove']
   onRestore: OwnLinesHandlers['onRestore']
 }) {
@@ -174,17 +222,22 @@ export function OwnLinesEditor({
   const defaultScope: Scope = fixed ?? (config.part === 'opener' ? relationship : 'both')
   // A purpose for one relationship decides for itself, whatever was picked under another purpose
   const chosen = fixed ?? (scope && config.scopes.includes(scope) ? scope : defaultScope)
+  // Like the relationship, an opener starts out for this answer: "thanks for accepting" thanks the wrong person otherwise
+  const chosenFrom = draft.requestFrom ?? (config.part === 'opener' ? requestFrom : 'unsure')
 
   function submit(event: FormEvent) {
     event.preventDefault()
     if (!draftText.trim()) return
-    const problem = onAdd(config.part, chosen, draftText, canBeDmOnly && dmOnly)
+    const problem = onAdd(config.part, chosen, draftText, {
+      dmOnly: canBeDmOnly && dmOnly,
+      requestFrom: purpose.asksRequestFrom ? senderOf(chosenFrom) : undefined,
+    })
     if (problem) {
       setError(problem)
       draftField.current?.focus()
       return
     }
-    onDraftChange({ text: '', scope })
+    onDraftChange({ text: '', scope, requestFrom: draft.requestFrom })
     setError(null)
     setAdded(true)
     // An empty field disables "Add", which would drop the keyboard if it was there
@@ -237,10 +290,17 @@ export function OwnLinesEditor({
                     {problem} This line is not used until you fix it.
                   </p>
                 ) : (
-                  (!fixed || canBeDmOnly) && (
+                  (!fixed || canBeDmOnly || purpose.asksRequestFrom) && (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       {!fixed && (
                         <p className="text-muted-foreground text-sm">For: {SCOPE_LABELS[line.relationship]}</p>
+                      )}
+                      {purpose.asksRequestFrom && (
+                        <RequestFromSelect
+                          label={`When to use your own ${config.singular}, line ${index + 1}`}
+                          value={line.requestFrom ?? 'unsure'}
+                          onChange={(next) => onRequestFromChange(line.id, senderOf(next))}
+                        />
                       )}
                       {canBeDmOnly && (
                         <DmOnlyCheckbox
@@ -295,6 +355,17 @@ export function OwnLinesEditor({
             Add
           </Button>
         </div>
+        {purpose.asksRequestFrom && (
+          <RequestFromSelect
+            label={`When to use your new ${config.singular}`}
+            value={chosenFrom}
+            onChange={(next) => {
+              onDraftChange({ ...draft, requestFrom: next })
+              // The line may be new for this answer
+              setError(null)
+            }}
+          />
+        )}
         {error && (
           <p id={`${id}-error`} role="alert" className="text-destructive text-sm break-words">
             {error}

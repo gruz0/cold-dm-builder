@@ -1,4 +1,12 @@
-import { type Format, type Line, PURPOSES, type PurposeId, RELATIONSHIPS, type Relationship } from './content'
+import {
+  type Format,
+  type Line,
+  PURPOSES,
+  type PurposeId,
+  RELATIONSHIPS,
+  REQUEST_FROM_ONLY,
+  type Relationship,
+} from './content'
 import { fillLine, guessArticle } from './lib/builder'
 import { type Example, type ExampleLines, exampleFields, makeExample } from './lib/example'
 
@@ -70,7 +78,7 @@ export const HOME = {
     {
       title: 'Won’t everyone send the same message?',
       // src/pages.test.ts checks the number
-      text: 'The built-in lines make 2,142 different messages, and new ones stay away from the last 10 you copied. You can also add lines of your own, which nobody else has.',
+      text: 'The built-in lines make 2,232 different messages, and new ones stay away from the last 10 you copied. You can also add lines of your own, which nobody else has.',
     },
     {
       title: 'Will I get more replies?',
@@ -211,22 +219,24 @@ export const PAGES: PurposePage[] = [
     label: 'Just connected',
     heading: 'First messages to a new LinkedIn connection',
     intro:
-      'Say hello to someone you’ve just connected with, before you both forget why. The lines were written by a person, not an AI, and nothing you type leaves your browser.',
+      'Say hello to someone you’ve just connected with, before you both forget why. There’s no AI in the app: shuffle ready-made lines, change any of them to sound like you, and nothing you type leaves your browser.',
     title: 'First messages to a new LinkedIn connection | Cold DM Builder',
     description:
-      'What to write to someone you’ve just connected with on LinkedIn: a short first hello. Written by a person, not an AI. Free, no account.',
+      'What to write after a LinkedIn connection request is accepted, yours or theirs. Shuffle ready-made lines and make them yours. Free, no account.',
     examples: [
       {
         relationship: 'new',
-        opener: 'thanks for connecting.',
-        context: 'A bit about me: I {service}.',
+        requestFrom: 'me',
+        opener: 'thanks for accepting.',
+        context: "I sent the request because I'd like to know more people in your line of work.",
         ask: 'What are you working on these days?',
       },
       {
         relationship: 'new',
-        opener: "it'd be a shame to connect and never say a word, so hello.",
-        context: "I like to know a bit about the people I'm connected to.",
-        ask: 'How did you end up doing what you do?',
+        requestFrom: 'them',
+        opener: 'thanks for the invite.',
+        context: 'A bit about me: I {service}.',
+        ask: 'What brought you to my profile?',
       },
     ],
   },
@@ -415,10 +425,16 @@ export function pageLines(page: PurposePage): LineGroup[] {
   const fields = exampleFields(purpose)
   const group = (title: string, lines: Line[]): LineGroup => ({
     title,
-    lines: lines.map(({ text, only, dmOnly }) => ({
+    lines: lines.map(({ text, only, requestFrom, dmOnly }) => ({
       text: fillLine(text, fields, guessArticle(fields.role)) ?? text,
       // A purpose for direct messages only has nothing to tell apart
-      note: only ? onlyFor(only) : dmOnly && purpose.format !== 'dm' ? 'Direct messages only' : null,
+      note: only
+        ? onlyFor(only)
+        : requestFrom
+          ? REQUEST_FROM_ONLY[requestFrom]
+          : dmOnly && purpose.format !== 'dm'
+            ? 'Direct messages only'
+            : null,
     })),
   })
   const openers = purpose.relationship

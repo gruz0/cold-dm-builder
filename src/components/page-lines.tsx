@@ -43,7 +43,13 @@ export function PageLines({
         <SuggestNote>Wrote one of your own?</SuggestNote>
       </div>
       <div inert={!onStart}>
-        <Button type="button" variant="outline" onClick={onStart ?? undefined}>
+        {/* Wraps for someone with large text on a narrow screen */}
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto min-h-9 max-w-full whitespace-normal"
+          onClick={onStart ?? undefined}
+        >
           <ArrowUp />
           Write my message
         </Button>

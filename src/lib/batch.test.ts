@@ -55,6 +55,7 @@ function contextFor(
   const settings: Settings = {
     purpose,
     relationship: 'new',
+    requestFrom: 'unsure',
     format: 'dm',
     fields: FILLED,
     articleOverride: null,

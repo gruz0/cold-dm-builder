@@ -37,7 +37,8 @@ export default function App({ link, initialPage }: { link: LinkValues; initialPa
         <div className="mb-4 border-t pt-6">
           <PurposeLinks page={page} base={BASE} />
         </div>
-        <p>
+        {/* On a phone the links wrap, and this keeps them far enough apart to tap */}
+        <p className="leading-6">
           Built by{' '}
           <a href={AUTHOR_URL} className="text-foreground underline underline-offset-2">
             Alexander Kadyrov

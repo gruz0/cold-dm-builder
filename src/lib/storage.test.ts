@@ -38,6 +38,7 @@ describe('parseProfile', () => {
       articleOverride: { word: 'ux', article: 'a' },
       purposeId: 'hiring',
       relationship: 'known',
+      requestFrom: 'them',
       format: 'request',
       premium: true,
       psOn: true,

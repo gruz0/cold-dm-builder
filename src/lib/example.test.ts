@@ -125,6 +125,17 @@ describe('using an example', () => {
     expect(matchesExample(profile, example)).toBe(true)
   })
 
+  it('answers who sent the request, and stops matching when that changes', () => {
+    const page = PAGES.find(({ purposeId }) => purposeId === 'connected') ?? PAGES[0]
+    const [mine, theirs] = pageExamples(page)
+    expect([mine.requestFrom, theirs.requestFrom]).toEqual(['me', 'them'])
+    const profile = applyExample(DEFAULT_PROFILE, mine)
+    expect(profile.requestFrom).toBe('me')
+    expect(matchesExample({ ...profile, requestFrom: 'them' }, mine)).toBe(false)
+    // Another purpose does not ask, so the saved answer stays
+    expect(applyExample(profile, FIRST_EXAMPLE).requestFrom).toBe('me')
+  })
+
   it('no longer matches after another purpose or relationship is chosen', () => {
     const profile = applyExample(DEFAULT_PROFILE, FIRST_EXAMPLE)
     expect(matchesExample({ ...profile, relationship: 'known' }, FIRST_EXAMPLE)).toBe(false)

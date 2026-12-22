@@ -5,6 +5,8 @@ import {
   type Purpose,
   type PurposeId,
   type Relationship,
+  type RequestFrom,
+  type RequestSender,
 } from '../content'
 import {
   buildPools,
@@ -26,6 +28,8 @@ import type { Profile } from './storage'
 // Built-in lines, exactly as they are in content.ts
 export interface ExampleLines {
   relationship: Relationship
+  // For a purpose that asks who sent the request, when a line depends on it
+  requestFrom?: RequestSender
   opener: string
   context: string
   ask: string
@@ -34,6 +38,7 @@ export interface ExampleLines {
 export interface Example {
   purpose: Purpose
   relationship: Relationship
+  requestFrom?: RequestSender
   // The made-up recipient
   name: string
   picks: Picks
@@ -50,13 +55,19 @@ export function exampleFields(purpose: Purpose): Fields {
   return fields
 }
 
-function exampleContext(purpose: Purpose, relationship: Relationship, name: string): ShuffleContext {
+function exampleContext(
+  purpose: Purpose,
+  relationship: Relationship,
+  requestFrom: RequestFrom,
+  name: string,
+): ShuffleContext {
   const fields = exampleFields(purpose)
   const switches = { openerOn: true, signoffOn: true, psOn: false }
   const format = effectiveFormat(purpose, 'dm')
   const pools = buildPools({
     purpose,
     relationship,
+    requestFrom,
     format,
     fields,
     articleOverride: null,
@@ -82,16 +93,22 @@ function exampleWith(
   relationship: Relationship,
   name: string,
   pick: (context: ShuffleContext) => Picks,
+  requestFrom?: RequestSender,
 ): Example {
-  const context = exampleContext(purpose, relationship, name)
+  const context = exampleContext(purpose, relationship, requestFrom ?? 'unsure', name)
   const picks = pick(context)
-  return { purpose, relationship, name, picks, text: messageFor(context, picks).text }
+  const text = messageFor(context, picks).text
+  return { purpose, relationship, ...(requestFrom ? { requestFrom } : {}), name, picks, text }
 }
 
 // An example of chosen lines. Always for the same name, because these are also in the HTML, which the app replaces.
-export function makeExample(purposeId: PurposeId, { relationship, opener, context, ask }: ExampleLines): Example {
+export function makeExample(
+  purposeId: PurposeId,
+  { relationship, requestFrom, opener, context, ask }: ExampleLines,
+): Example {
   const purpose = PURPOSES.find((candidate) => candidate.id === purposeId) ?? PURPOSES[0]
-  return exampleWith(purpose, relationship, FIRST_NAME, () => ({ opener, context, ask, signoff: 'Best,', ps: null }))
+  const picks: Picks = { opener, context, ask, signoff: 'Best,', ps: null }
+  return exampleWith(purpose, relationship, FIRST_NAME, () => picks, requestFrom)
 }
 
 // What the home page starts with
@@ -121,18 +138,24 @@ export function shuffleExample(current: Example, random: Random = Math.random): 
 }
 
 // "Use this one" answers the purpose and "talked before", as if they had been clicked. A purpose for one
-// relationship leaves the saved choice alone for the others.
-export function applyExample(profile: Profile, { purpose, relationship }: Example): Profile {
+// relationship leaves the saved choice alone for the others. Lines that fit whoever sent the request do not say who did,
+// so an earlier answer about someone else does not stay.
+export function applyExample(profile: Profile, { purpose, relationship, requestFrom }: Example): Profile {
   return {
     ...profile,
     purposeId: purpose.id,
     relationship: purpose.relationship ? profile.relationship : relationship,
+    requestFrom: purpose.asksRequestFrom ? (requestFrom ?? 'unsure') : profile.requestFrom,
   }
 }
 
 // Whether the answers are still the example's, or they went back and chose something else
-export function matchesExample(profile: Profile, { purpose, relationship }: Example): boolean {
-  return profile.purposeId === purpose.id && effectiveRelationship(purpose, profile.relationship) === relationship
+export function matchesExample(profile: Profile, { purpose, relationship, requestFrom }: Example): boolean {
+  return (
+    profile.purposeId === purpose.id &&
+    effectiveRelationship(purpose, profile.relationship) === relationship &&
+    (!requestFrom || profile.requestFrom === requestFrom)
+  )
 }
 
 // Puts the example's lines in the message. It has to wait until the details are filled in: a line whose details are

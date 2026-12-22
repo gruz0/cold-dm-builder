@@ -7,7 +7,9 @@ import {
   type Purpose,
   type PurposeId,
   RELATIONSHIPS,
+  REQUEST_FROM,
   type Relationship,
+  type RequestFrom,
 } from '../content'
 import { effectiveFormat } from '../lib/builder'
 import { nextStep, type Step, stepsFor } from '../lib/steps'
@@ -26,6 +28,8 @@ interface GuidedStepProps {
   purpose: Purpose
   // Questions a link has already answered, which are not counted
   answered: Step[]
+  // Questions they have answered here themselves, so going back shows what they chose
+  chosen: Step[]
   recipient: string
   // They pressed "Use this one" on an example, so its lines are what they get at the end
   usingExample: boolean
@@ -37,6 +41,7 @@ interface GuidedStepProps {
   canCancel: boolean
   onChoosePurpose: (id: PurposeId) => void
   onChooseRelationship: (relationship: Relationship) => void
+  onChooseRequestFrom: (requestFrom: RequestFrom) => void
   onRecipientChange: (name: string) => void
   onFieldChange: (field: FieldId, value: string) => void
   onToggleArticle: () => void
@@ -53,6 +58,7 @@ const QUESTIONS: Record<Step, { title: string; hint?: string }> = {
     hint: 'Their first name, if you want it in the greeting. You can leave it empty.',
   },
   relationship: { title: 'Have you talked before?', hint: 'This decides how the message opens.' },
+  requestFrom: { title: 'Who sent the connection request?', hint: 'Some lines only make sense one way round.' },
   details: { title: 'A few details about you', hint: 'Saved in this browser as you type. Nowhere else.' },
 }
 
@@ -128,7 +134,7 @@ function ChoiceButton({
 }
 
 export function GuidedStep(props: GuidedStepProps) {
-  const { step, profile, purpose, answered, canCancel, onBack, onCancel } = props
+  const { step, profile, purpose, answered, chosen, canCancel, onBack, onCancel } = props
   const steps = stepsFor(purpose, answered)
   const position = steps.indexOf(step) + 1
   const question = questionFor(step, purpose)
@@ -162,7 +168,7 @@ export function GuidedStep(props: GuidedStepProps) {
             key={option.id}
             label={option.label}
             description={option.description}
-            selected={canCancel && option.id === profile.purposeId}
+            selected={(canCancel || chosen.includes(step)) && option.id === profile.purposeId}
             onClick={() => props.onChoosePurpose(option.id)}
           />
         ))}
@@ -176,7 +182,22 @@ export function GuidedStep(props: GuidedStepProps) {
             key={option.value}
             label={option.label}
             description={option.description}
+            selected={chosen.includes(step) && option.value === profile.relationship}
             onClick={() => props.onChooseRelationship(option.value)}
+          />
+        ))}
+      </div>
+    )
+  } else if (step === 'requestFrom') {
+    content = (
+      <div className="space-y-3">
+        {REQUEST_FROM.map((option) => (
+          <ChoiceButton
+            key={option.value}
+            label={option.label}
+            description={option.description}
+            selected={chosen.includes(step) && option.value === profile.requestFrom}
+            onClick={() => props.onChooseRequestFrom(option.value)}
           />
         ))}
       </div>

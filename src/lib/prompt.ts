@@ -7,7 +7,11 @@ export const SETUP_INSTRUCTIONS = instructions
 function list(title: string, lines: Line[]): string[] {
   if (lines.length === 0) return []
   const items = lines.map((line) => {
-    const notes = [line.only && `"${line.only}" only`, line.dmOnly && 'DM only'].filter(Boolean)
+    const notes = [
+      line.only && `"${line.only}" only`,
+      line.requestFrom && `requestFrom "${line.requestFrom}" only`,
+      line.dmOnly && 'DM only',
+    ].filter(Boolean)
     return notes.length > 0 ? `- ${line.text} (${notes.join(', ')})` : `- ${line.text}`
   })
   return [`${title}:\n\n${items.join('\n')}`]
