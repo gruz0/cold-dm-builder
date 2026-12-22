@@ -140,10 +140,10 @@ describe('describeReset', () => {
   it('says what is about to go', () => {
     expect(describeReset(only('name'), counts)).toBe('your name')
     expect(describeReset(only('ownLines', 'name'), counts)).toBe(
-      '1 of your openers, context lines and asks and your name',
+      'your openers, context lines and asks (1) and your name',
     )
     expect(describeReset(only('psLines', 'signoffLines', 'name'), counts)).toBe(
-      '1 of your sign-off lines, 1 of your P.S. lines and your name',
+      'your sign-off lines (1), your P.S. lines (1) and your name',
     )
     expect(describeReset(only('hiddenLines'), counts)).toBe('your list of hidden lines')
     expect(describeReset(only('sentMessages'), counts)).toBe('your list of copied messages')
