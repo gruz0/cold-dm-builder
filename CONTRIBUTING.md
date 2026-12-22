@@ -27,6 +27,7 @@ bun run dev
 | `public/SETUP.md`, `public/AGENTS.md` | Served next to the app: how an AI writes a setup, and a short pointer to that for agents |
 | `src/lib/clipboard.ts` | Copy to the clipboard, with a fallback |
 | `src/lib/history.ts` | The Back button: earlier messages, and which of them can still be used |
+| `src/lib/link.ts` | Links that fill in the builder: read one, clear it from the address bar, and make one to share |
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
 | `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `ai-setup.tsx` is the prompt for the user's AI, `setup-loader.tsx` is the paste box it shares with the bug report panel. `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's gear; `batch-card.tsx` is the list for several people; `danger-zone.tsx` deletes what you tick (logic in `src/lib/reset.ts`) |
@@ -88,6 +89,7 @@ Ask for the setup from "Reporting a problem?" at the bottom of the page. Paste i
 
 - Keep everything in the browser. No backend, no accounts, no AI or API calls.
 - Never save a recipient's name, including the list for several people, or who they are asked to introduce and why. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
+- Links carry their values after the `#`, never after a `?`, because a recipient's name must not reach a server. `takeLink()` clears them and has to run before `initAnalytics()` in `src/main.tsx`. A link must not set saved details, because anyone can make one.
 - Analytics events are fixed names with no properties (`message-generated`, `message-copied`). Never send message text, names or saved fields.
 - Don't claim reply rates or results, and don't state other LinkedIn limits: they change and can't be checked here.
 

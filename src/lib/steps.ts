@@ -9,23 +9,25 @@ function needsDetails(purpose: Purpose): boolean {
   return purpose.fields.some((field) => field.id !== 'signature')
 }
 
-export function stepsFor(purpose: Purpose): Step[] {
-  return [
+// `answered` are the questions a link has already answered, which are not asked again
+export function stepsFor(purpose: Purpose, answered: Step[] = []): Step[] {
+  const steps: Step[] = [
     'name',
     'purpose',
     'recipient',
     ...(purpose.relationship ? [] : (['relationship'] as const)),
     ...(needsDetails(purpose) ? (['details'] as const) : []),
   ]
+  return steps.filter((step) => !answered.includes(step))
 }
 
-export function nextStep(step: Step, purpose: Purpose): Step | null {
-  const steps = stepsFor(purpose)
+export function nextStep(step: Step, purpose: Purpose, answered: Step[] = []): Step | null {
+  const steps = stepsFor(purpose, answered)
   return steps[steps.indexOf(step) + 1] ?? null
 }
 
-export function previousStep(step: Step, purpose: Purpose): Step | null {
-  const steps = stepsFor(purpose)
+export function previousStep(step: Step, purpose: Purpose, answered: Step[] = []): Step | null {
+  const steps = stepsFor(purpose, answered)
   const index = steps.indexOf(step)
   return index > 0 ? steps[index - 1] : null
 }

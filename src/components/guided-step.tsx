@@ -22,6 +22,8 @@ interface GuidedStepProps {
   profile: Profile
   fields: Fields
   purpose: Purpose
+  // Questions a link has already answered, which are not counted
+  answered: Step[]
   recipient: string
   // Someone who is already set up and only wants another purpose can back out
   canCancel: boolean
@@ -88,12 +90,12 @@ function ChoiceButton({
 }
 
 export function GuidedStep(props: GuidedStepProps) {
-  const { step, profile, purpose, canCancel, onBack, onCancel } = props
-  const steps = stepsFor(purpose)
+  const { step, profile, purpose, answered, canCancel, onBack, onCancel } = props
+  const steps = stepsFor(purpose, answered)
   const position = steps.indexOf(step) + 1
   const name = profile.fields.signature.trim()
   const question = questionFor(step, purpose, name)
-  const isLast = nextStep(step, purpose) === null
+  const isLast = nextStep(step, purpose, answered) === null
   const body = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 

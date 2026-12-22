@@ -1,9 +1,10 @@
 import { ColdDmBuilder } from './components/cold-dm-builder'
 import { ThemeToggle } from './components/theme-toggle'
+import type { LinkValues } from './lib/link'
 import { AUTHOR_URL, REPOSITORY_URL, SAY42_URL } from './lib/site'
 import { useTheme } from './theme'
 
-export default function App() {
+export default function App({ link }: { link: LinkValues }) {
   const { theme, setTheme } = useTheme()
 
   return (
@@ -22,7 +23,7 @@ export default function App() {
             </p>
           </header>
 
-          <ColdDmBuilder />
+          <ColdDmBuilder link={link} />
         </div>
       </main>
 
