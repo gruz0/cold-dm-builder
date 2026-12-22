@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.9.0](https://github.com/gruz0/cold-dm-builder/compare/v1.8.0...v1.9.0) (2026-12-22)
+
+
+### Features
+
+* add a page for connection requests ([#37](https://github.com/gruz0/cold-dm-builder/issues/37)) ([a829dce](https://github.com/gruz0/cold-dm-builder/commit/a829dceb2b8cbc658244804a90ec7d14f1d034c3))
+* add short lines for connection requests ([#34](https://github.com/gruz0/cold-dm-builder/issues/34)) ([6106a07](https://github.com/gruz0/cold-dm-builder/commit/6106a074694219d62a1a20698d0bc1cfe2a291c2))
+* mark which messages got a reply ([#36](https://github.com/gruz0/cold-dm-builder/issues/36)) ([aa2b761](https://github.com/gruz0/cold-dm-builder/commit/aa2b761a840c399c4cb607fb409bbcb7a1eb71ee))
+* stay away from recent messages in the list for several people ([#39](https://github.com/gruz0/cold-dm-builder/issues/39)) ([9450f89](https://github.com/gruz0/cold-dm-builder/commit/9450f89266395d644eabba46d0c493ce991ee86e))
+* stay away from recently copied messages ([#38](https://github.com/gruz0/cold-dm-builder/issues/38)) ([a356049](https://github.com/gruz0/cold-dm-builder/commit/a356049460394cf6b8a5e5dba61e8116d464473b))
+
 ## [1.8.0](https://github.com/gruz0/cold-dm-builder/compare/v1.7.0...v1.8.0) (2026-12-22)
 
 
