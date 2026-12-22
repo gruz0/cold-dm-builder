@@ -69,6 +69,8 @@ interface MessageCardProps {
   // The message for this recipient has been copied
   canMoveOn: boolean
   onNextPerson: () => void
+  // Asks to pass the app on, under the message
+  sharePrompt: ReactNode
   // What opens under a row's gear: the lines to choose from and the user's own lines
   renderPanel: (part: Part) => ReactNode
   className?: string
@@ -112,6 +114,7 @@ export function MessageCard({
   onCopy,
   canMoveOn,
   onNextPerson,
+  sharePrompt,
   renderPanel,
   className,
 }: MessageCardProps) {
@@ -270,6 +273,8 @@ export function MessageCard({
               )
             })}
           </div>
+
+          {sharePrompt}
         </div>
 
         <div className="space-y-4">

@@ -32,6 +32,7 @@ bun run dev
 | `src/lib/history.ts` | The Back button: earlier messages, and which of them can still be used |
 | `src/lib/next-person.ts` | The Next person button: other lines, with room left for another name |
 | `src/lib/link.ts` | Links that fill in the builder: read one, clear it from the address bar, and make one to share |
+| `src/lib/share.ts` | When to ask, once, to pass the app on: after a copied message, once the person has left and come back |
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/scroll.ts` | How far to scroll to the message after the last first-visit question |
 | `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
@@ -120,7 +121,7 @@ Ask for the setup from "Reporting a problem?" at the bottom of the page. Paste i
 - Never save a recipient's name, including the list for several people, or who they are asked to introduce and why. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
 - Links carry their values after the `#`, never after a `?`, because a recipient's name must not reach a server. `takeLink()` clears them and has to run before `initAnalytics()` in `src/main.tsx`. A link must not set saved details, because anyone can make one.
 - Choosing another purpose on a purpose's page goes to the home page's address, not to the new purpose's. Analytics reports the address, and what someone picks is not its business.
-- Analytics events are fixed names with no properties (`example-used`, `message-generated`, `message-copied`). Never send message text, names or saved fields.
+- Analytics events are fixed names with no properties (`example-used`, `message-generated`, `message-copied`, `share-link-copied`). Never send message text, names or saved fields.
 - Don't claim reply rates or results, and don't state other LinkedIn limits: they change and can't be checked here.
 
 ## Deployment
