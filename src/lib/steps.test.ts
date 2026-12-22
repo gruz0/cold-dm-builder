@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PURPOSES } from '../content'
-import { firstStep, nextStep, previousStep, stepsFor } from './steps'
+import { firstStep, nextStep, previousStep, stepAfterExample, stepsFor } from './steps'
 
 const [role, hiring, reconnect, services, followup, connected, intro] = PURPOSES
 
@@ -46,5 +46,12 @@ describe('first-visit steps', () => {
     expect(firstStep(hiring, ['purpose'])).toBe('relationship')
     expect(firstStep(reconnect, ['purpose'])).toBe('recipient')
     expect(firstStep(hiring, ['purpose', 'recipient', 'relationship'])).toBe('details')
+  })
+
+  it('go to the recipient after "Use this one", or to the details when a link has the name', () => {
+    for (const purpose of PURPOSES) {
+      expect(stepAfterExample(purpose)).toBe('recipient')
+      expect(stepAfterExample(purpose, ['purpose', 'recipient'])).toBe('details')
+    }
   })
 })

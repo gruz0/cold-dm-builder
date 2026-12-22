@@ -1,10 +1,20 @@
-import { PURPOSES, RELATIONSHIPS } from '../content'
-import { exampleText, type PurposePage } from '../pages'
+import { RELATIONSHIPS } from '../content'
+import type { Example } from '../lib/example'
+import { type PurposePage, pageExamples } from '../pages'
+import { UseExample } from './use-example'
 
 // What a purpose's messages look like, for someone who has not answered the questions yet.
 // Also written into the HTML at build time, so it has no state and reads nothing from the browser.
-export function PageExamples({ page }: { page: PurposePage }) {
-  const purpose = PURPOSES.find((candidate) => candidate.id === page.purposeId)
+export function PageExamples({
+  page,
+  used,
+  onUse,
+}: {
+  page: PurposePage
+  used: Example | null
+  // Null in the HTML that is there before the app starts
+  onUse: ((example: Example) => void) | null
+}) {
   return (
     <section aria-labelledby="examples" className="rule-top w-full max-w-4xl space-y-4 pt-5">
       <div className="space-y-1">
@@ -16,15 +26,22 @@ export function PageExamples({ page }: { page: PurposePage }) {
         </p>
       </div>
       <ul className="grid gap-6 pr-2 md:grid-cols-2">
-        {page.examples.map((example) => (
-          <li key={example.opener} className="sheet space-y-3 p-5">
+        {pageExamples(page).map((example, index) => (
+          <li key={example.text} className="sheet flex flex-col gap-3 p-5">
             {/* A purpose for one relationship has nothing to tell apart */}
-            {!purpose?.relationship && (
+            {!example.purpose.relationship && (
               <h3 className="text-muted-foreground text-sm">
                 {RELATIONSHIPS.find(({ value }) => value === example.relationship)?.label}
               </h3>
             )}
-            <p className="font-typed break-words whitespace-pre-line">{exampleText(page, example)}</p>
+            <p id={`example-${index + 1}`} className="font-typed grow break-words whitespace-pre-line">
+              {example.text}
+            </p>
+            <UseExample
+              messageId={`example-${index + 1}`}
+              used={example.text === used?.text}
+              onUse={onUse && (() => onUse(example))}
+            />
           </li>
         ))}
       </ul>

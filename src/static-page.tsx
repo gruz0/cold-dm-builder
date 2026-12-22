@@ -37,6 +37,7 @@ function FirstQuestion({ page }: { page: PurposePage | null }) {
         onBack={null}
         onCancel={nothing}
         onFinish={nothing}
+        usingExample={false}
       />
     </div>
   )
@@ -54,12 +55,12 @@ export function StaticPage({ page, base }: { page: PurposePage | null; base: str
           {page ? (
             <div className="space-y-8 [.set-up_&]:hidden">
               <FirstQuestion page={page} />
-              <PageExamples page={page} />
+              <PageExamples page={page} used={null} onUse={null} />
             </div>
           ) : (
             <div className={cn(HOME_COLUMNS, '[.from-link_&]:hidden [.set-up_&]:hidden')}>
               <FirstQuestion page={null} />
-              <ExampleCard example={FIRST_EXAMPLE} action={null} />
+              <ExampleCard example={FIRST_EXAMPLE} action={null} used={false} onUse={null} />
             </div>
           )}
         </div>

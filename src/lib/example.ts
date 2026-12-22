@@ -15,8 +15,10 @@ import {
   type Picks,
   type Random,
   reconcile,
+  type Selection,
   type ShuffleContext,
 } from './builder'
+import type { Profile } from './storage'
 
 // Messages to show someone who has not filled anything in. They are made from the built-in lines only.
 
@@ -31,11 +33,17 @@ export interface ExampleLines {
 export interface Example {
   purpose: Purpose
   relationship: Relationship
+  // The made-up recipient
+  name: string
+  picks: Picks
   text: string
 }
 
+const FIRST_NAME = 'Sarah'
+const NAMES = [FIRST_NAME, 'Omar', 'Priya', 'Daniel', 'Lena', 'Kenji', 'Aisha', 'Lucas', 'Nadia', 'Tom']
+
 // The details are the ones shown as placeholders in the form
-function exampleContext(purpose: Purpose, relationship: Relationship): ShuffleContext {
+function exampleContext(purpose: Purpose, relationship: Relationship, name: string): ShuffleContext {
   const fields: Fields = { role: '', companyType: '', company: '', service: '', signature: '', ...EMPTY_MESSAGE_FIELDS }
   for (const field of purpose.fields) fields[field.id] = field.placeholder
   const switches = { openerOn: true, signoffOn: true, psOn: false }
@@ -56,24 +64,30 @@ function exampleContext(purpose: Purpose, relationship: Relationship): ShuffleCo
     selection: EMPTY_SELECTION,
     pools,
     format,
-    name: 'Sarah',
+    name,
     signature: fields.signature,
     breaks: { opener: true, context: true, ask: true },
   }
 }
 
-function exampleWith(purpose: Purpose, relationship: Relationship, pick: (context: ShuffleContext) => Picks): Example {
-  const context = exampleContext(purpose, relationship)
-  return { purpose, relationship, text: messageFor(context, pick(context)).text }
+function exampleWith(
+  purpose: Purpose,
+  relationship: Relationship,
+  name: string,
+  pick: (context: ShuffleContext) => Picks,
+): Example {
+  const context = exampleContext(purpose, relationship, name)
+  const picks = pick(context)
+  return { purpose, relationship, name, picks, text: messageFor(context, picks).text }
 }
 
-// An example of chosen lines, as it would be copied
+// An example of chosen lines. Always for the same name, because these are also in the HTML, which the app replaces.
 export function makeExample(purposeId: PurposeId, { relationship, opener, context, ask }: ExampleLines): Example {
   const purpose = PURPOSES.find((candidate) => candidate.id === purposeId) ?? PURPOSES[0]
-  return exampleWith(purpose, relationship, () => ({ opener, context, ask, signoff: 'Best,', ps: null }))
+  return exampleWith(purpose, relationship, FIRST_NAME, () => ({ opener, context, ask, signoff: 'Best,', ps: null }))
 }
 
-// What the home page starts with. Always the same one, because it is also in the HTML, which the app replaces.
+// What the home page starts with
 export const FIRST_EXAMPLE = makeExample('role', {
   relationship: 'new',
   opener: "this is a cold message, but at least it's a short one.",
@@ -85,12 +99,37 @@ function randomItem<T>(items: T[], random: Random): T {
   return items[Math.floor(random() * items.length)]
 }
 
-// Always for another purpose than the one shown now, so every click shows something new the builder can do
+// Always for another purpose and another person than the one shown now, so every click shows something new
 export function shuffleExample(current: Example, random: Random = Math.random): Example {
   const purpose = randomItem(
     PURPOSES.filter(({ id }) => id !== current.purpose.id),
     random,
   )
   const relationship = effectiveRelationship(purpose, randomItem<Relationship>(['new', 'known'], random))
-  return exampleWith(purpose, relationship, ({ selection, pools }) => reconcile(selection, pools, random).picks)
+  const name = randomItem(
+    NAMES.filter((candidate) => candidate !== current.name),
+    random,
+  )
+  return exampleWith(purpose, relationship, name, ({ selection, pools }) => reconcile(selection, pools, random).picks)
+}
+
+// "Use this one" answers the purpose and "talked before", as if they had been clicked. A purpose for one
+// relationship leaves the saved choice alone for the others.
+export function applyExample(profile: Profile, { purpose, relationship }: Example): Profile {
+  return {
+    ...profile,
+    purposeId: purpose.id,
+    relationship: purpose.relationship ? profile.relationship : relationship,
+  }
+}
+
+// Whether the answers are still the example's, or they went back and chose something else
+export function matchesExample(profile: Profile, { purpose, relationship }: Example): boolean {
+  return profile.purposeId === purpose.id && effectiveRelationship(purpose, profile.relationship) === relationship
+}
+
+// Puts the example's lines in the message. It has to wait until the details are filled in: a line whose details are
+// still missing is not allowed, so it would be replaced by another one. The P.S. is their own.
+export function pickExample(selection: Selection, { picks }: Example): Selection {
+  return { ...selection, picks: { ...picks, ps: selection.picks.ps } }
 }

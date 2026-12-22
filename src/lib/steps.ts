@@ -20,6 +20,11 @@ export function firstStep(purpose: Purpose, answered: Step[] = []): Step {
   return stepsFor(purpose, answered)[0] ?? 'details'
 }
 
+// Where "Use this one" on an example goes: it answers the purpose and "talked before". They can still go back to those.
+export function stepAfterExample(purpose: Purpose, answered: Step[] = []): Step {
+  return firstStep(purpose, [...answered, 'purpose', 'relationship'])
+}
+
 export function nextStep(step: Step, purpose: Purpose, answered: Step[] = []): Step | null {
   const steps = stepsFor(purpose, answered)
   return steps[steps.indexOf(step) + 1] ?? null

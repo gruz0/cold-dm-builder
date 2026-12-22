@@ -27,6 +27,8 @@ interface GuidedStepProps {
   // Questions a link has already answered, which are not counted
   answered: Step[]
   recipient: string
+  // They pressed "Use this one" on an example, so its lines are what they get at the end
+  usingExample: boolean
   // Someone who is already set up and only wants another purpose can back out
   canCancel: boolean
   onChoosePurpose: (id: PurposeId) => void
@@ -66,6 +68,14 @@ function questionFor(step: Step, purpose: Purpose): { title: string; hint?: stri
   return QUESTIONS.details
 }
 
+// What happens to the example they chose, which is no longer in front of them
+function exampleNote(step: Step, purpose: Purpose): string | null {
+  if (step === 'recipient') return 'You’ll get the message you picked, with your own details in it.'
+  if (step !== 'details') return null
+  if (purpose.fields.every((field) => field.id === 'signature')) return 'You’ll get the message you picked.'
+  return 'You’ll get the message you picked. Fill in all the details to keep every line.'
+}
+
 function ChoiceButton({
   label,
   description,
@@ -101,6 +111,7 @@ export function GuidedStep(props: GuidedStepProps) {
   const steps = stepsFor(purpose, answered)
   const position = steps.indexOf(step) + 1
   const question = questionFor(step, purpose)
+  const note = props.usingExample ? exampleNote(step, purpose) : null
   const isLast = nextStep(step, purpose, answered) === null
   const body = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -178,6 +189,7 @@ export function GuidedStep(props: GuidedStepProps) {
             {question.title}
           </h2>
           {question.hint && <p className="text-muted-foreground text-sm">{question.hint}</p>}
+          {note && <p className="text-sm">{note}</p>}
         </div>
 
         <form ref={body} onSubmit={submit} className="space-y-6">

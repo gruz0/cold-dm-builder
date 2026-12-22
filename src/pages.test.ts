@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PURPOSES } from './content'
-import { exampleText, PAGES, pageAt, pageFor } from './pages'
+import { PAGES, pageAt, pageExamples, pageFor } from './pages'
 
 const BASE = '/cold-dm-builder/'
 
@@ -46,11 +46,10 @@ describe('the pages', () => {
   })
 
   it('writes an example out in full', () => {
-    expect(exampleText(pageFor('hiring'), pageFor('hiring').examples[0])).toBe(
+    expect(pageExamples(pageFor('hiring'))[0].text).toBe(
       "Hi Sarah,\n\nI'll keep this short, because you probably get a lot of these.\n\nWe're hiring a product designer at Acme.\n\nWould you be open to a quick chat, even if you're happy where you are?\n\nBest,\nAlex",
     )
-    for (const page of PAGES)
-      for (const example of page.examples) expect(exampleText(page, example)).not.toMatch(/[{}]/)
+    for (const page of PAGES) for (const { text } of pageExamples(page)) expect(text).not.toMatch(/[{}]/)
   })
 })
 
