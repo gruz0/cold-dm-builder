@@ -21,6 +21,13 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
     label: 'My hidden lines',
     hint: (count) => (count ? `${count} hidden. Deleting this list brings back every line on it.` : 'None yet'),
   },
+  sentMessages: {
+    label: 'My copied messages',
+    hint: (count) =>
+      count
+        ? `${count} with the lines they used, also lines you deleted since, and which got a reply. “Copy setup” leaves these out.`
+        : 'None yet',
+  },
   name: { label: 'My name', hint: (count) => (count ? 'The name under your sign-off' : 'Not entered') },
   details: {
     label: 'My role, company, kind of company and what I do',

@@ -11,6 +11,7 @@ import {
   type Pool,
   placeholdersIn,
 } from '../lib/builder'
+import type { LineUse } from '../lib/sent'
 import { cn } from '../lib/utils'
 import { goToField, LineField } from './line-field'
 import { type DraftProps, OwnLinesEditor, type OwnLinesHandlers } from './own-lines-editor'
@@ -157,6 +158,7 @@ interface LineRowProps {
   // Of the whole message with this line, in a connection request
   length: number | null
   limit: number | null
+  use: LineUse
   onPick: (key: string) => void
   // For a built-in line that can be copied
   copying?: Copying
@@ -173,6 +175,7 @@ function LineRow({
   pickedKey,
   length,
   limit,
+  use,
   onPick,
   copying,
   onHide,
@@ -231,12 +234,17 @@ function LineRow({
               <span className="font-typed block text-base break-words">{candidate.text}</span>
               {/* In a connection request every line shows its length, so the list keeps its height whichever
                   line is picked elsewhere */}
-              {(own || length !== null) && (
+              {(own || length !== null || use.copied > 0) && (
                 <span className="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
                   {own && <span>Yours</span>}
                   {length !== null && (
                     <span className={cn(over && 'text-destructive font-medium')}>
                       Message would be {length} / {limit}
+                    </span>
+                  )}
+                  {use.copied > 0 && (
+                    <span className="tabular-nums">
+                      Copied {use.copied}, replies {use.replies}
                     </span>
                   )}
                 </span>
@@ -293,6 +301,8 @@ interface LinePickerProps {
   limit: number | null
   // How long the whole message would be with this line, to flag one that is over the limit
   lengthIf: (key: string) => number
+  // How often this line was copied and answered
+  usageOf: (key: string) => LineUse
   onPick: (key: string) => void
   // Left out for a part whose built-in lines are not worth editing
   copying?: Copying
@@ -337,6 +347,7 @@ export function LinePicker({
   pickedKey,
   limit,
   lengthIf,
+  usageOf,
   onPick,
   copying,
   hiding,
@@ -415,6 +426,7 @@ export function LinePicker({
               pickedKey={pickedKey}
               length={limit === null ? null : lengthIf(candidate.key)}
               limit={limit}
+              use={usageOf(candidate.key)}
               onPick={onPick}
               copying={isOwnKey(candidate.key) ? undefined : copying}
               onHide={hiding && !isOwnKey(candidate.key) ? () => hide(candidate.key) : undefined}
@@ -494,6 +506,7 @@ interface PartPanelProps extends OwnLinesHandlers, DraftProps {
   limit: number | null
   // How long the whole message would be with this line, to flag one that is over the limit
   lengthIf: (key: string) => number
+  usageOf: (key: string) => LineUse
   purpose: Purpose
   relationship: Relationship
   ownLines: OwnLine[]
@@ -510,6 +523,7 @@ export function PartPanel({
   pickedKey,
   limit,
   lengthIf,
+  usageOf,
   purpose,
   relationship,
   ownLines,
@@ -537,6 +551,7 @@ export function PartPanel({
           pickedKey={pickedKey}
           limit={limit}
           lengthIf={lengthIf}
+          usageOf={usageOf}
           onPick={onPick}
           copying={copying}
           hiding={hiding}
