@@ -10,13 +10,23 @@ import {
   type Relationship,
 } from '../content'
 import {
+  type BatchRow,
+  countDifferent,
+  MAX_RECIPIENTS,
+  makeBatch,
+  parseNames,
+  refreshBatch,
+  rowMessage,
+  shuffleRow,
+} from '../lib/batch'
+import {
   buildPools,
   CONNECTION_REQUEST_LIMIT,
-  composeMessage,
   countCharacters,
   EMPTY_SELECTION,
   effectiveFormat,
   isBreakable,
+  messageFor,
   messageLength,
   type OwnLine,
   PART_LABELS,
@@ -49,6 +59,7 @@ import {
   saveSignoffLines,
 } from '../lib/storage'
 import { AiSetup } from './ai-setup'
+import { BatchCard, type BatchNotice } from './batch-card'
 import { DangerZone } from './danger-zone'
 import { GuidedStep } from './guided-step'
 import { MessageCard } from './message-card'
@@ -66,6 +77,10 @@ interface State {
   ownLines: OwnLine[]
   // Typed for each message and never saved
   recipient: string
+  // The same, for writing to several people at once: the names as typed, and a message for each
+  names: string
+  batch: BatchRow[]
+  batchNotice: BatchNotice | null
   selection: Selection
   // Visible next to the counter: why a shuffle did nothing
   notice: string | null
@@ -124,6 +139,9 @@ function initialState(): State {
     signoffLines: loadSignoffLines(),
     ownLines: loadOwnLines(),
     recipient: '',
+    names: '',
+    batch: [],
+    batchNotice: null,
     selection: EMPTY_SELECTION,
     notice: null,
     status: '',
@@ -132,13 +150,18 @@ function initialState(): State {
   return { ...state, selection: reconcile(EMPTY_SELECTION, derive(state).pools) }
 }
 
-// Applies a change to the saved details or the P.S. lines, and keeps every pick that is still allowed
+// Keeps every pick that is still allowed, in the message and in the list for several people
+function withAllowedLines(state: State, selection: Selection): State {
+  const next = { ...state, selection: reconcile(selection, derive(state).pools) }
+  return { ...next, batch: refreshBatch(state.batch, derive(next).context) }
+}
+
+// Applies a change to the saved details or the P.S. lines
 function change(
   state: State,
   changes: { profile?: Profile; psLines?: PsLine[]; signoffLines?: PsLine[]; ownLines?: OwnLine[] },
 ): State {
-  const next = { ...state, ...changes, notice: null, status: '' }
-  return { ...next, selection: reconcile(state.selection, derive(next).pools) }
+  return withAllowedLines({ ...state, ...changes, notice: null, batchNotice: null, status: '' }, state.selection)
 }
 
 function newId(prefix: string) {
@@ -159,17 +182,7 @@ export function ColdDmBuilder() {
   const { profile, psLines, signoffLines, ownLines, selection } = state
   const { purpose, settings, pools, context } = derive(state)
   const isRequest = settings.format === 'request'
-  const compose = (picks: Selection['picks']) =>
-    composeMessage({
-      name: state.recipient,
-      signature: profile.fields.signature,
-      openerOn: profile.openerOn,
-      signoffOn: profile.signoffOn,
-      psOn: profile.psOn,
-      pools,
-      picks,
-      breaks: profile.lineBreaks,
-    })
+  const compose = (picks: Selection['picks']) => messageFor(context, picks)
   const message = compose(selection.picks)
 
   useEffect(() => saveProfile(profile), [profile])
@@ -293,6 +306,61 @@ export function ColdDmBuilder() {
     copiedTimer.current = setTimeout(() => setCopied(false), 2000)
   }
 
+  function makeMessages() {
+    const all = parseNames(state.names)
+    if (all.length === 0) {
+      setState({ ...state, batchNotice: { rowId: null, text: 'Add at least one name first.' }, status: '' })
+      return
+    }
+    const names = all.slice(0, MAX_RECIPIENTS)
+    const text =
+      all.length > names.length
+        ? `You entered ${all.length} names. These are the messages for the first ${names.length}.`
+        : `Made ${names.length} ${names.length === 1 ? 'message' : 'messages'}.`
+    setState({
+      ...state,
+      batch: makeBatch(names, state.batch, context, () => newId('person')),
+      batchNotice: { rowId: null, text },
+      status: '',
+    })
+  }
+
+  function shuffleFor(row: BatchRow) {
+    const batch = shuffleRow(state.batch, row.id, context)
+    if (!batch) {
+      const text = isRequest
+        ? `No other line fits in ${CONNECTION_REQUEST_LIMIT} characters.`
+        : 'There is no other line to pick here.'
+      setState({ ...state, batchNotice: { rowId: row.id, text }, status: '' })
+      return
+    }
+    const shuffled = batch.find((candidate) => candidate.id === row.id) ?? row
+    setState({
+      ...state,
+      batch,
+      batchNotice: null,
+      status: `Message shuffled. ${rowMessage(shuffled, context).text}`,
+    })
+  }
+
+  async function copyFor(row: BatchRow) {
+    const { text } = rowMessage(row, context)
+    if (!(await copyText(text))) {
+      const batchNotice = { rowId: row.id, text: 'Could not copy. Select the message and copy it yourself.' }
+      setState((current) => ({ ...current, batchNotice, status: '' }))
+      return
+    }
+    trackEvent('message-copied')
+    setState((current) => ({
+      ...current,
+      batch: current.batch.map((candidate) =>
+        candidate.id === row.id ? { ...candidate, copiedText: text } : candidate,
+      ),
+      batchNotice: null,
+      status: `Message for ${row.name} copied.`,
+    }))
+  }
+
   function toggleBreak(part: Part) {
     if (!isBreakable(part)) return
     updateProfile({ lineBreaks: { ...profile.lineBreaks, [part]: !profile.lineBreaks[part] } })
@@ -314,17 +382,19 @@ export function ColdDmBuilder() {
     // A loaded setup is a finished one
     const profile = { ...loaded.profile, setupDone: true }
     // The panel it was pasted into says how it went
-    const next: State = { ...state, ...loaded, profile, step: null, notice: null, status: '' }
+    const next: State = { ...state, ...loaded, profile, step: null, notice: null, batchNotice: null, status: '' }
     setLinesVersion(linesVersion + 1)
-    setState({ ...next, selection: reconcile(loaded.selection, derive(next).pools) })
+    setState(withAllowedLines(next, loaded.selection))
     return { issues }
   }
 
   // Deletes what the Danger zone was asked to. Choosing "choices" starts the first questions again.
   function deleteSaved(choice: ResetChoice) {
     const next = applyReset({ profile, psLines, signoffLines, ownLines }, choice)
-    // Picks and locks go with the choices, and the recipient is not kept for a new start
-    const base: State = choice.choices ? { ...state, selection: EMPTY_SELECTION, recipient: '' } : state
+    // Picks and locks go with the choices, and no recipient is kept for a new start
+    const base: State = choice.choices
+      ? { ...state, selection: EMPTY_SELECTION, recipient: '', names: '', batch: [] }
+      : state
     const after = change(base, next)
     setLinesVersion(linesVersion + 1)
     setState({ ...after, step: next.profile.setupDone ? after.step : 'name', status: '' })
@@ -337,6 +407,11 @@ export function ColdDmBuilder() {
   const filled = Object.fromEntries(
     Object.entries(pools).map(([part, pool]) => [part, pool.candidates.length > 0]),
   ) as Record<Part, boolean>
+
+  // The first part with nothing to say yet. Without it there is no whole message to make for anyone.
+  const missingPart = (['opener', 'context', 'ask'] as const).find(
+    (part) => !filled[part] && (part !== 'opener' || profile.openerOn),
+  )
 
   const ownCounts = Object.fromEntries(
     (['opener', 'context', 'ask', 'signoff', 'ps'] as const).map((part) => [
@@ -511,6 +586,20 @@ export function ColdDmBuilder() {
               />
             )
           }}
+        />
+
+        <BatchCard
+          names={state.names}
+          rows={state.batch}
+          messageOf={(row) => rowMessage(row, context)}
+          different={countDifferent(state.batch, pools)}
+          isRequest={isRequest}
+          missing={missingPart ? { note: pools[missingPart].note, field: pools[missingPart].field } : null}
+          notice={state.batchNotice}
+          onNamesChange={(names) => setState({ ...state, names, batchNotice: null, status: '' })}
+          onMake={makeMessages}
+          onShuffle={shuffleFor}
+          onCopy={copyFor}
         />
       </div>
 

@@ -20,6 +20,7 @@ bun run dev
 | --- | --- |
 | `src/content.ts` | The purposes and every line the builder picks from |
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
+| `src/lib/batch.ts` | A message for each of several people: reading the list of names, and giving everyone a different mix of lines that fits |
 | `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines and own lines in `localStorage`, guarded for blocked storage |
 | `src/lib/snapshot.ts` | The copyable setup, for bug reports and for the user's AI: create it, parse it back, and explain why own lines are or aren't used |
 | `src/lib/prompt.ts` | The prompt the user pastes into their AI: `public/SETUP.md`, the built-in lines from `content.ts` and their setup |
@@ -27,7 +28,7 @@ bun run dev
 | `src/lib/clipboard.ts` | Copy to the clipboard, with a fallback |
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
-| `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `ai-setup.tsx` is the prompt for the user's AI, `setup-loader.tsx` is the paste box it shares with the bug report panel. `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's gear; `danger-zone.tsx` deletes what you tick (logic in `src/lib/reset.ts`) |
+| `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `ai-setup.tsx` is the prompt for the user's AI, `setup-loader.tsx` is the paste box it shares with the bug report panel. `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's gear; `batch-card.tsx` is the list for several people; `danger-zone.tsx` deletes what you tick (logic in `src/lib/reset.ts`) |
 | `src/components/ui` | Vendored shadcn/ui primitives, plus the segmented control |
 | `src/analytics.ts` | Umami loader and the fixed event list |
 | `src/theme.ts` | Light, dark and system theme handling |
@@ -85,7 +86,7 @@ Ask for the setup from "Reporting a problem?" at the bottom of the page. Paste i
 ## Product and privacy conventions
 
 - Keep everything in the browser. No backend, no accounts, no AI or API calls.
-- Never save the recipient's name. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
+- Never save a recipient's name, including the list for several people. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
 - Analytics events are fixed names with no properties (`message-generated`, `message-copied`). Never send message text, names or saved fields.
 - Don't claim reply rates or results, and don't state other LinkedIn limits: they change and can't be checked here.
 

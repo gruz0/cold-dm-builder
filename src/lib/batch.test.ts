@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest'
+import { type Fields, PURPOSES, type PurposeId } from '../content'
+import { type BatchRow, countDifferent, makeBatch, parseNames, refreshBatch, rowMessage, shuffleRow } from './batch'
+import {
+  buildPools,
+  CONNECTION_REQUEST_LIMIT,
+  countCharacters,
+  EMPTY_SELECTION,
+  type Locks,
+  type Part,
+  type Random,
+  reconcile,
+  type Settings,
+  type ShuffleContext,
+} from './builder'
+
+const FILLED: Fields = {
+  role: 'founding engineer',
+  companyType: 'an early-stage startup',
+  company: 'Acme',
+  service: 'fix billing for startups',
+  signature: 'Alex',
+}
+
+// Repeatable, and different on every call
+function seeded(seed = 1): Random {
+  let state = seed
+  return () => {
+    state = (state * 48271) % 2147483647
+    return state / 2147483647
+  }
+}
+
+function contextFor(
+  purposeId: PurposeId,
+  overrides: Partial<Settings> = {},
+  locks: Partial<Locks> = {},
+): ShuffleContext {
+  const purpose = PURPOSES.find((candidate) => candidate.id === purposeId) ?? PURPOSES[0]
+  const settings: Settings = {
+    purpose,
+    relationship: 'new',
+    format: 'dm',
+    fields: FILLED,
+    articleOverride: null,
+    openerOn: true,
+    psOn: false,
+    psLines: [],
+    signoffOn: true,
+    signoffLines: [],
+    ownLines: [],
+    ...overrides,
+  }
+  const pools = buildPools(settings)
+  const { picks } = reconcile(EMPTY_SELECTION, pools, seeded(7))
+  return {
+    selection: { picks, locks: { ...EMPTY_SELECTION.locks, ...locks } },
+    pools,
+    format: settings.format,
+    name: 'Somebody else',
+    signature: settings.fields.signature,
+    openerOn: settings.openerOn,
+    signoffOn: settings.signoffOn,
+    psOn: settings.psOn,
+  }
+}
+
+function people(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => `Person${index}`)
+}
+
+function make(names: string[], context: ShuffleContext, previous: BatchRow[] = [], random = seeded()): BatchRow[] {
+  let id = previous.length
+  return makeBatch(names, previous, context, () => `row-${id++}`, random)
+}
+
+function timesUsed(rows: BatchRow[], part: Part): number[] {
+  const counts = new Map<string | null, number>()
+  for (const { picks } of rows) counts.set(picks[part], (counts.get(picks[part]) ?? 0) + 1)
+  return [...counts.values()]
+}
+
+describe('parseNames', () => {
+  it('takes one name per line, or a list with commas, semicolons or tabs', () => {
+    expect(parseNames('Sarah\nOmar\r\nLena')).toEqual(['Sarah', 'Omar', 'Lena'])
+    expect(parseNames('Sarah, Omar;Lena\tKim')).toEqual(['Sarah', 'Omar', 'Lena', 'Kim'])
+  })
+
+  it('tidies spaces and leaves out empty ones', () => {
+    expect(parseNames('  Mary   Ann ,\n\n , Omar ')).toEqual(['Mary Ann', 'Omar'])
+    expect(parseNames(' \n , ')).toEqual([])
+  })
+
+  it('keeps the same name twice, because it is two people', () => {
+    expect(parseNames('Sarah\nSarah')).toEqual(['Sarah', 'Sarah'])
+  })
+})
+
+describe('makeBatch', () => {
+  it('writes to each person by name, in the order given', () => {
+    const context = contextFor('role')
+    const rows = make(['Sarah', 'Omar', 'Al'], context)
+    expect(rows.map((row) => row.name)).toEqual(['Sarah', 'Omar', 'Al'])
+    for (const row of rows) {
+      const message = rowMessage(row, context)
+      expect(message.text.startsWith(`Hi ${row.name},`)).toBe(true)
+      expect(message.complete).toBe(true)
+    }
+  })
+
+  it('gives everyone another mix, down to the last one there is', () => {
+    const context = contextFor('hiring')
+    const { opener, context: middle, ask } = context.pools
+    const total = opener.candidates.length * middle.candidates.length * ask.candidates.length
+    expect(countDifferent(make(people(total), context), context.pools)).toBe(total)
+    expect(countDifferent(make(people(total + 5), context), context.pools)).toBe(total)
+  })
+
+  it('spreads each line evenly', () => {
+    const context = contextFor('hiring')
+    const rows = make(people(10), context)
+    expect(timesUsed(rows, 'ask')).toEqual([2, 2, 2, 2, 2])
+    expect(timesUsed(rows, 'opener')).toEqual([2, 2, 2, 2, 2])
+  })
+
+  it('still tells mixes apart when the opener is off', () => {
+    const context = contextFor('hiring', { openerOn: false })
+    const total = context.pools.context.candidates.length * context.pools.ask.candidates.length
+    const rows = make(people(total), context)
+    expect(rows.every((row) => row.picks.opener === null)).toBe(true)
+    expect(countDifferent(rows, context.pools)).toBe(total)
+  })
+
+  it('gives everyone the locked line and varies the rest', () => {
+    const context = contextFor('hiring', {}, { ask: true })
+    const rows = make(people(12), context)
+    expect(new Set(rows.map((row) => row.picks.ask))).toEqual(new Set([context.selection.picks.ask]))
+    expect(countDifferent(rows, context.pools)).toBe(12)
+  })
+
+  it('counts a repeat when the locks leave no other mix', () => {
+    const context = contextFor('hiring', {}, { opener: true, context: true, ask: true })
+    expect(countDifferent(make(people(3), context), context.pools)).toBe(1)
+  })
+
+  it('does not count an own line that repeats a built-in one as another message', () => {
+    const plain = contextFor('hiring', {}, { opener: true, context: true })
+    const text = plain.pools.ask.candidates[0].text
+    const context = contextFor(
+      'hiring',
+      { ownLines: [{ id: 'copy', purposeId: 'hiring', part: 'ask', relationship: 'both', text }] },
+      { opener: true, context: true },
+    )
+    const rows = make(people(context.pools.ask.candidates.length), context)
+    expect(countDifferent(rows, context.pools)).toBe(plain.pools.ask.candidates.length)
+  })
+
+  it('keeps a message that was already copied, and avoids its lines for the others', () => {
+    const context = contextFor('role')
+    const before = make(['Sarah', 'Omar', 'Sarah'], context)
+    before[0] = { ...before[0], copiedText: 'sent' }
+    const after = make(['Lena', 'Sarah', 'Omar', 'Sarah'], context, before, seeded(99))
+    expect(after[1]).toEqual(before[0])
+    expect(after.filter((row) => row.copiedText !== null)).toHaveLength(1)
+    expect(new Set(after.map((row) => row.id)).size).toBe(4)
+    expect(countDifferent(after, context.pools)).toBe(4)
+  })
+
+  describe('in a connection request', () => {
+    const REQUEST = { format: 'request' as const }
+
+    it('keeps every message within the limit with its own name', () => {
+      const context = contextFor('role', { ...REQUEST, psOn: true, psLines: [{ id: 'p', text: 'I have three cats.' }] })
+      const names = [...people(20), 'Maximiliana Konstantinopolsky', 'Анна 👋']
+      for (const row of make(names, context)) {
+        expect(countCharacters(rowMessage(row, context).text)).toBeLessThanOrEqual(CONNECTION_REQUEST_LIMIT)
+      }
+    })
+
+    it('leaves the few mixes that fit a long name to that name', () => {
+      const context = contextFor('hiring', { ...REQUEST, signoffOn: false }, { opener: true, context: true })
+      // Long enough that only the shortest ask fits
+      const lengths = context.pools.ask.candidates
+        .map((ask) => {
+          const picks = { ...context.selection.picks, ask: ask.key }
+          return countCharacters(rowMessage({ id: '', name: '', picks, copiedText: null }, context).text)
+        })
+        .sort((a, b) => a - b)
+      const long = 'x'.repeat(CONNECTION_REQUEST_LIMIT - lengths[0] - 1)
+      const names = [...people(context.pools.ask.candidates.length - 1), long]
+      for (let seed = 1; seed <= 20; seed += 1) {
+        const rows = make(names, context, [], seeded(seed))
+        expect(countDifferent(rows, context.pools)).toBe(names.length)
+      }
+    })
+
+    it('uses the shortest lines when nothing fits', () => {
+      const context = contextFor('hiring', REQUEST)
+      const [row] = make(['x'.repeat(300)], context)
+      const length = countCharacters(rowMessage(row, context).text)
+      expect(length).toBeGreaterThan(CONNECTION_REQUEST_LIMIT)
+      for (const ask of context.pools.ask.candidates) {
+        const other = { ...row, picks: { ...row.picks, ask: ask.key } }
+        expect(countCharacters(rowMessage(other, context).text)).toBeGreaterThanOrEqual(length)
+      }
+      expect(shuffleRow([row], row.id, context)).toBeNull()
+    })
+  })
+})
+
+describe('refreshBatch', () => {
+  it('leaves messages alone while their lines are still allowed', () => {
+    const context = contextFor('role')
+    const rows = make(people(5), context)
+    const renamed = contextFor('role', { fields: { ...FILLED, role: 'designer' } })
+    expect(refreshBatch(rows, renamed)).toEqual(rows)
+  })
+
+  it('picks new lines, all different, when the purpose changes', () => {
+    const rows = make(people(8), contextFor('role'))
+    const context = contextFor('services')
+    const after = refreshBatch(rows, context, seeded())
+    expect(after.every((row) => rowMessage(row, context).complete)).toBe(true)
+    expect(countDifferent(after, context.pools)).toBe(8)
+  })
+
+  it('makes messages fit when the format becomes a connection request', () => {
+    const rows = make(people(30), contextFor('role'))
+    const context = contextFor('role', { format: 'request' })
+    for (const row of refreshBatch(rows, context, seeded())) {
+      expect(countCharacters(rowMessage(row, context).text)).toBeLessThanOrEqual(CONNECTION_REQUEST_LIMIT)
+    }
+  })
+})
+
+describe('shuffleRow', () => {
+  it('changes one person to a mix nobody else has', () => {
+    const context = contextFor('hiring')
+    let rows = make(people(10), context)
+    const random = seeded(3)
+    for (let round = 0; round < 50; round += 1) {
+      const next = shuffleRow(rows, rows[4].id, context, random)
+      if (!next) throw new Error('Nothing to shuffle')
+      expect(next[4].picks).not.toEqual(rows[4].picks)
+      expect(next.filter((_, index) => index !== 4)).toEqual(rows.filter((_, index) => index !== 4))
+      expect(countDifferent(next, context.pools)).toBe(10)
+      rows = next
+    }
+  })
+
+  it('changes only the sign-off when everything else is locked', () => {
+    const context = contextFor('hiring', {}, { opener: true, context: true, ask: true })
+    const rows = make(['Sarah'], context)
+    const next = shuffleRow(rows, rows[0].id, context, seeded())
+    expect(next?.[0].picks.signoff).not.toBe(rows[0].picks.signoff)
+    expect({ ...next?.[0].picks, signoff: null }).toEqual({ ...rows[0].picks, signoff: null })
+  })
+
+  it('says when there is nothing to change to', () => {
+    const context = contextFor('hiring', { signoffOn: false }, { opener: true, context: true, ask: true })
+    const rows = make(['Sarah'], context)
+    expect(shuffleRow(rows, rows[0].id, context)).toBeNull()
+    expect(shuffleRow(rows, 'gone', context)).toBeNull()
+  })
+})
