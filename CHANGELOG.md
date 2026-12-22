@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.0](https://github.com/gruz0/cold-dm-builder/compare/v1.5.0...v1.6.0) (2026-12-22)
+
+
+### Features
+
+* list every line on each purpose page ([#24](https://github.com/gruz0/cold-dm-builder/issues/24)) ([1f233db](https://github.com/gruz0/cold-dm-builder/commit/1f233dbb847573f30fe7b9b07df726caf4d0ef06))
+* use an example message as your own ([#22](https://github.com/gruz0/cold-dm-builder/issues/22)) ([fb80827](https://github.com/gruz0/cold-dm-builder/commit/fb80827b890084a7e3c868381ce17acee400c54f))
+
 ## [1.5.0](https://github.com/gruz0/cold-dm-builder/compare/v1.4.0...v1.5.0) (2026-12-22)
 
 
