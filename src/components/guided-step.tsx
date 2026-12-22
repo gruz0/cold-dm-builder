@@ -19,6 +19,8 @@ import { Card, CardContent } from './ui/card'
 
 interface GuidedStepProps {
   step: Step
+  // Whether the question gets the keyboard when it appears
+  takeFocus: boolean
   profile: Profile
   fields: Fields
   purpose: Purpose
@@ -102,6 +104,7 @@ export function GuidedStep(props: GuidedStepProps) {
   // A new question gets the keyboard: the first field if there is one, otherwise the question itself
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a change of question moves focus
   useEffect(() => {
+    if (!props.takeFocus) return
     const field = body.current?.querySelector<HTMLElement>('input')
     ;(field ?? heading.current)?.focus()
   }, [step])

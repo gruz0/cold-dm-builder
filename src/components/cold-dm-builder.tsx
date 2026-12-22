@@ -68,6 +68,7 @@ import { AiSetup } from './ai-setup'
 import { BatchCard, type BatchNotice } from './batch-card'
 import { DangerZone } from './danger-zone'
 import { GuidedStep } from './guided-step'
+import { HomeExample } from './home-example'
 import { MessageCard } from './message-card'
 import type { OwnLinesHandlers } from './own-lines-editor'
 import { PageExamples } from './page-examples'
@@ -101,6 +102,10 @@ interface State {
   step: Step | null
   // First-visit questions that the link they came from has already answered
   answered: Step[]
+  // They came from a link that fills in the builder, so they know what it is for
+  fromLink: boolean
+  // They have pressed something that leads to a question, so the question gets the keyboard
+  asked: boolean
 }
 
 interface Derived {
@@ -162,6 +167,8 @@ function initialState(link: LinkValues): State {
     status: '',
     step: profile.setupDone ? null : 'name',
     answered: [],
+    fromLink: false,
+    asked: false,
   }
   return openLink({ ...state, selection: reconcile(EMPTY_SELECTION, derive(state).pools) }, link)
 }
@@ -206,6 +213,7 @@ function openLink(state: State, link: LinkValues): State {
     // On a first visit the questions start over, without the ones that are answered now
     step: profile.setupDone ? null : 'name',
     answered,
+    fromLink: true,
   })
 }
 
@@ -290,7 +298,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   }
 
   function go(step: Step | null) {
-    setState({ ...state, step, notice: null, status: '' })
+    setState({ ...state, step, asked: true, notice: null, status: '' })
   }
 
   function choosePurpose(id: PurposeId) {
@@ -497,11 +505,12 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           names: '',
           batch: [],
           answered: [],
+          fromLink: false,
         }
       : state
     const after = change(base, next)
     setLinesVersion(linesVersion + 1)
-    setState({ ...after, step: next.profile.setupDone ? after.step : 'name', status: '' })
+    setState({ ...after, step: next.profile.setupDone ? after.step : 'name', asked: true, status: '' })
   }
 
   function changeField(field: FieldId, value: string) {
@@ -565,9 +574,13 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     const step = state.step
     // Someone changing the purpose later is not going back through the questions
     const previous = profile.setupDone ? null : previousStep(step, purpose, state.answered)
+    const showExample = step === 'name' && !page && !profile.setupDone && !state.fromLink
     return (
       <div className="space-y-8">
+        {showExample && <HomeExample />}
         <GuidedStep
+          // On arrival the example comes first. The keyboard in the field would scroll a small screen past it.
+          takeFocus={state.asked || !showExample}
           step={step}
           profile={profile}
           fields={settings.fields}

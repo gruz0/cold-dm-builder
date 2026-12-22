@@ -22,6 +22,7 @@ bun run dev
 | `src/pages.ts` | The page of each purpose: its address, title, description, heading and example messages |
 | `src/static-page.tsx`, `src/build-pages.tsx`, `src/lib/page-html.ts` | The HTML of those pages and the sitemap. They run in Node, from the Vite plugin in `scripts/purpose-pages.ts` |
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
+| `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines |
 | `src/lib/batch.ts` | A message for each of several people: reading the list of names, and giving everyone a different mix of lines that fits |
 | `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines and own lines in `localStorage`, guarded for blocked storage |
 | `src/lib/snapshot.ts` | The copyable setup, for bug reports and for the user's AI: create it, parse it back, and explain why own lines are or aren't used |
