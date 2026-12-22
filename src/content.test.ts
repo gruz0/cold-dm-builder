@@ -11,6 +11,7 @@ const FILLED = {
   signature: 'Alex',
   target: 'someone on the payments team at Acme',
   reason: 'how they handle merchant onboarding',
+  topic: 'how your team handles onboarding',
 }
 
 function allLines(): { where: string; line: Line }[] {
@@ -23,7 +24,7 @@ function allLines(): { where: string; line: Line }[] {
 }
 
 describe('the lines', () => {
-  it('has lines for all seven purposes', () => {
+  it('has lines for all eight purposes', () => {
     expect(PURPOSES.map((purpose) => purpose.id)).toEqual([
       'role',
       'hiring',
@@ -32,6 +33,7 @@ describe('the lines', () => {
       'followup',
       'connected',
       'intro',
+      'thanks',
     ])
   })
 
@@ -55,6 +57,12 @@ describe('the lines', () => {
       expect(line.text, where).not.toMatch(/!/)
       expect(line.text, where).not.toMatch(/\p{Extended_Pictographic}|[→←↑↓⇒➜]|->/u)
       expect(line.text, where).not.toMatch(/hope this message finds you|reaching out because|synergy/i)
+    }
+  })
+
+  it('does not say when you talked in the thanks for a call, because the app does not know', () => {
+    for (const { where, line } of allLines().filter(({ where }) => where.startsWith('thanks '))) {
+      expect(line.text, where).not.toMatch(/\b(today|yesterday|this morning|earlier|last week)\b/i)
     }
   })
 

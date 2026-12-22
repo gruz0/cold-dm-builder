@@ -23,7 +23,7 @@ export const HOME = {
   title: 'Cold DM Builder: short LinkedIn messages, no AI',
   heading: 'Cold DM Builder',
   intro:
-    'Short LinkedIn messages and connection requests, put together from lines a person wrote, not an AI. Pick what the message is for, shuffle until it sounds like you, and copy it. Nothing you type leaves your browser.',
+    'Short LinkedIn messages and connection requests, put together from ready-made lines, with no AI in the app. Pick what the message is for, shuffle, change any line until it sounds like you, and copy it. Nothing you type leaves your browser.',
 }
 
 export const PAGES: PurposePage[] = [
@@ -199,6 +199,31 @@ export const PAGES: PurposePage[] = [
         opener: 'I have a small favour to ask.',
         context: "I'd love to talk to {target} about {reason}.",
         ask: 'If you think it makes sense, would you be up for a quick intro?',
+      },
+    ],
+  },
+  {
+    purposeId: 'thanks',
+    slug: 'thank-you-after-interview',
+    label: 'Thanks after a call',
+    heading: 'Thank-you messages after an interview or a call',
+    intro:
+      'Say thanks, mention what you talked about, and leave it easy to reply. There’s no AI in the app: shuffle ready-made lines, change any of them to sound like you, and nothing you type leaves your browser.',
+    title: 'Thank-you messages after an interview | Cold DM Builder',
+    description:
+      'Short thank-you messages for LinkedIn after a job interview or a call. Shuffle ready-made lines and make them yours. Free, no account.',
+    examples: [
+      {
+        relationship: 'known',
+        opener: 'thanks for taking the time to talk to me.',
+        context: 'What you said about {topic} stuck with me.',
+        ask: "If any questions come up on your side, I'm happy to answer them.",
+      },
+      {
+        relationship: 'known',
+        opener: 'thank you for being so open with me.',
+        context: 'I learned a lot from talking to you.',
+        ask: 'What would be a good next step from here?',
       },
     ],
   },

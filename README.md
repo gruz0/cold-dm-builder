@@ -1,6 +1,6 @@
 # Cold DM Builder
 
-Short LinkedIn messages and connection requests, put together from lines a person wrote, not an AI. Pick what the message is for, whether you've talked before, and fill in your details once. Then shuffle until it sounds like you, and copy it.
+Short LinkedIn messages and connection requests, put together from ready-made lines, with no AI in the app. Pick what the message is for, whether you've talked before, and fill in your details once. Then shuffle until it sounds like you, and copy it.
 
 [Open the builder](https://gruz0.github.io/cold-dm-builder/) · [View the source](https://github.com/gruz0/cold-dm-builder)
 
@@ -15,11 +15,11 @@ While job hunting I wrote short messages to founders, CEOs and CTOs, including p
 - an opener that matches the relationship: "it's been a while" is wrong for a stranger, and "we've never spoken" is wrong for an old colleague
 - variety, because the same text sent to 30 people gets recognised as a template
 
-Most "LinkedIn message generators" are AI wrappers, and their output reads like AI. This one picks from lines written by hand and lets you mix them. The lines are in [`src/content.ts`](src/content.ts).
+Most "LinkedIn message generators" are AI wrappers, and their output reads like AI. This one has no AI in it: it picks from a fixed list of lines, and you mix them and change them to sound like you. The lines are in [`src/content.ts`](src/content.ts).
 
 ## How many messages it can make
 
-The built-in lines make **1,638 different direct messages**, counting every mix of opener, context and ask:
+The built-in lines make **1,758 different direct messages**, counting every mix of opener, context and ask:
 
 | Purpose | Never talked | Talked before |
 | --- | ---: | ---: |
@@ -30,20 +30,22 @@ The built-in lines make **1,638 different direct messages**, counting every mix 
 | Following up | 60 | – |
 | Just connected | 36 | – |
 | Asking for an intro | 60 | 60 |
+| Thanks after a call | – | 120 |
 
 That's before the sign-offs, your own lines and your P.S. A connection request has fewer, because lines that assume you're already connected are left out and the whole message has to fit in 300 characters.
 
 ## What it does
 
-- Seven purposes: looking for a role, hiring, reconnecting, offering services (for freelancers and consultants), following up on a message that got no reply, saying hello to someone you've just connected with, and asking for an intro to someone they may know. A first visit asks one question at a time (purpose, talked before, the recipient's name, your details) and then shows the builder. Reconnecting, following up and just connected skip "talked before". Your own name comes last, with the details, and goes under your sign-off. Reconnecting and following up need nothing else from you. After that, the card is headed by the purpose, and the pencil next to it asks the first question again
+- Eight purposes: looking for a role, hiring, reconnecting, offering services (for freelancers and consultants), following up on a message that got no reply, saying hello to someone you've just connected with, asking for an intro to someone they may know, and saying thanks after a call or a job interview. A first visit asks one question at a time (purpose, talked before, the recipient's name, your details) and then shows the builder. Reconnecting, following up, just connected and thanks after a call skip "talked before". Your own name comes last, with the details, and goes under your sign-off. Reconnecting and following up need nothing else from you. After that, the card is headed by the purpose, and the pencil next to it asks the first question again
 - An example message on the home page, beside the first question of a first visit, or below it on a small screen. Shuffle shows one for another purpose, made from the built-in lines with made-up names and details. "Use this one" answers the purpose and "talked before", asks for the rest, and then shows that message with your details in it. It's gone once the questions are answered, and a link that fills in the builder skips it
 - A page for each purpose, such as [`/hiring/`](https://gruz0.github.io/cold-dm-builder/hiring/), with two example messages, each with "Use this one", every built-in line it can use, and that purpose already chosen (see [A page for each purpose](#a-page-for-each-purpose))
-- Never talked or talked before, which decides which openers can be picked (reconnecting always means talked before, and following up and just connected have their own openers)
-- Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to LinkedIn's 300 characters, counted live including the name, the P.S. and the sign-off. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up and just connected are direct messages only, so they have no toggle
+- Never talked or talked before, which decides which openers can be picked (reconnecting and thanks after a call always mean talked before, and following up and just connected have their own openers)
+- Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to LinkedIn's 300 characters, counted live including the name, the P.S. and the sign-off. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up, just connected and thanks after a call are direct messages only, so they have no toggle
 - Shuffle one part (opener, context, ask, sign-off, P.S.) or all of them, and lock a part to keep it. The row buttons are icons, with a key above the rows: the arrow leaves an empty line before the opener, context or ask, if the message reads better broken up, the crossed arrows shuffle that part, and the padlock locks it
 - Back returns to the message before the last shuffle, up to 20 steps. Locked parts stay as they are, and in a connection request it skips messages over 300 characters. The steps are forgotten when you reload the page or change the purpose
 - The opener, sign-off and P.S. each have an on/off switch at the top of their gear panel (a part that is off is dimmed and marked "Off" in its row). The opener can be switched off for a shorter message. The greeting then stands on its own line ("Hi Sarah," and an empty line), because the context and ask start with a capital letter
 - Asking for an intro has two details of its own: who you want to meet, and what you want to talk to them about. They're typed for each message and never saved, and they're left out of the setup and the AI prompt you can copy
+- Thanks after a call has one optional detail of its own: what you talked about. It's treated the same way, and "Next person" clears it, because the next call was about something else
 - `a` or `an` guessed from the role, with a button to fix it (for "a UX designer" or "an MBA intern")
 - A sign-off row between the ask and the P.S., with a few closings ("Best regards,", "Best,", "Thanks," and more) and your own, picked, shuffled and locked like the other parts. Your name goes on the line under it. Without a name, the preview shows a note instead of a lone closing, and nothing of it is copied. Switch the sign-off off to leave just the name
 - Your own P.S. lines, under the P.S. row's gear, where you can also write, edit and delete them. Click one to use it, like the other parts. The app ships none, because a fun fact only works if it's yours
@@ -52,12 +54,12 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 - Your own openers, context lines and asks, for each purpose, written in the same gear panel. They're picked together with the built-in ones, and can use placeholders like `{a:role}` for your details. An opener can be marked "direct messages only" if it assumes you're already connected. Deleting one of your own lines (or a sign-off or P.S. line) can be undone until you delete another or close the panel. The built-in lines themselves can't be changed, because they live in the source, but you can edit a copy
 - The "Danger zone" at the bottom, closed until you open it, deletes what you tick, after one confirmation: your own openers, context lines and asks, sign-off lines, P.S. lines, your name, your role and company details, or your choices (purpose, talked before, message type, which parts are on, line breaks and locks), which also brings the first questions back. "Everything" is a full reset. Items with nothing saved are greyed out.
 - Copy puts the plain text on the clipboard
-- "Next person", after you copy, gets the builder ready for another message: it picks other lines, clears the recipient's name and puts the cursor there. Locked parts, your details and your choices stay, and so does who you want to be introduced to and why. If no other line fits, it says that the lines are the same
+- "Next person", after you copy, gets the builder ready for another message: it picks other lines, clears the recipient's name and puts the cursor there. Locked parts, your details and your choices stay, and so does who you want to be introduced to and why. What you talked about in a call is cleared, and so is a line that needs it, even a locked one. If no other line fits, it says that the lines are the same
 - After you copy a message, leave the page and come back, a line under the message asks once if you know someone who writes these, with a button that copies a link to the home page. It waits until you come back so that the link doesn't replace a message you haven't pasted yet. It goes away when you close it, copy another message, press "Next person" or reload the page, and deleting your choices in the "Danger zone" lets it show again
 - A link can open the builder already filled in, with the purpose, the recipient's name, talked before and the message type (see [Links that fill in the builder](#links-that-fill-in-the-builder)). "Copy link" makes one to the purpose's own page from your current choices, without names or your details
 - "Several people at once" takes a list of first names (up to 100) and makes a message for each, with the purpose, details and format you already chose. No two people get the same opener, context and ask while there is an unused mix left, and each line is used about as often as the others. When the mixes run out, it says so. A locked part is the same for everyone. Each message can be shuffled and copied on its own, the list shows which ones you've copied, and a connection request is held to 300 characters with that person's name
 - "Write your own lines with your AI" gives you a prompt to paste into the AI you use: the instructions from [`SETUP.md`](public/SETUP.md) plus the built-in lines and your current setup. It hands back a setup, which you paste into the same panel. The app calls no AI itself. Agents that open links can start from [`AGENTS.md`](https://gruz0.github.io/cold-dm-builder/AGENTS.md)
-- "Reporting a problem?" at the bottom copies your whole setup (details, P.S. and sign-off lines, own lines, current picks and locks, and a diagnosis of why each own line is or isn't used) as JSON, and loads one back after asking once, because it replaces what is saved, so a problem can be reproduced. The recipient's name is left out, and so is anyone you want to be introduced to
+- "Reporting a problem?" at the bottom copies your whole setup (details, P.S. and sign-off lines, own lines, current picks and locks, and a diagnosis of why each own line is or isn't used) as JSON, and loads one back after asking once, because it replaces what is saved, so a problem can be reproduced. The recipient's name is left out, and so are the details of an intro or a call
 
 ## A page for each purpose
 
@@ -70,6 +72,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 | Following up | <https://gruz0.github.io/cold-dm-builder/following-up/> |
 | Just connected | <https://gruz0.github.io/cold-dm-builder/just-connected/> |
 | Asking for an intro | <https://gruz0.github.io/cold-dm-builder/asking-for-an-intro/> |
+| Thanks after a call | <https://gruz0.github.io/cold-dm-builder/thank-you-after-interview/> |
 
 Each has its own title, description and preview image, so a shared link says what it is for. It is the same builder with the same saved details. The first questions skip the purpose, and choosing another one takes you to the home page's address.
 
@@ -81,7 +84,7 @@ https://gruz0.github.io/cold-dm-builder/hiring/#talked=no&format=request&name=Sa
 
 | Key | Values |
 | --- | --- |
-| `purpose` | `role`, `hiring`, `reconnect`, `services`, `followup`, `connected`, `intro`. Only needed on the home page's address, as in `/cold-dm-builder/#purpose=hiring`. On a purpose's own page it wins over the page |
+| `purpose` | `role`, `hiring`, `reconnect`, `services`, `followup`, `connected`, `intro`, `thanks`. Only needed on the home page's address, as in `/cold-dm-builder/#purpose=hiring`. On a purpose's own page it wins over the page |
 | `name` | The recipient's first name, up to 60 characters |
 | `talked` | `no` or `yes` |
 | `format` | `dm` or `request` (a connection request) |
@@ -100,7 +103,7 @@ Your own browser history still keeps the link as you opened it, with the name. T
 
 ## Data and privacy
 
-Everything runs in the browser. There is no backend, no account and no AI. The prompt for your own AI holds your details and lines, and goes only where you paste it. Your details, P.S. lines and sign-off lines are kept in your browser's `localStorage` on your device only, and the recipients' names, and who you want to be introduced to and why, are never saved. The app works with storage blocked, it just doesn't remember.
+Everything runs in the browser. There is no backend, no account and no AI. The prompt for your own AI holds your details and lines, and goes only where you paste it. Your details, P.S. lines and sign-off lines are kept in your browser's `localStorage` on your device only, and the recipients' names, who you want to be introduced to and why, and what you talked about in a call are never saved. The app works with storage blocked, it just doesn't remember.
 
 The app uses cookie-free Umami analytics on its production host for page visits and four fixed actions (an example used, a message shown, a message copied, the link to the app copied from the line under the message). That link ends in `?utm_source=share`, the same for everyone, so visits from it can be counted. Nothing you type is part of them.
 

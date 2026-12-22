@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_SELECTION, type Locks, messageLength, type Pool, type ShuffleContext } from './builder'
-import { nextPerson } from './next-person'
+import { detailsForNextPerson, nextPerson } from './next-person'
 
 function pool(...texts: string[]): Pool {
   return { candidates: texts.map((text) => ({ key: text, text })), unavailable: [], note: '' }
@@ -30,6 +30,16 @@ function shuffleContext({
     ...overrides,
   }
 }
+
+describe('detailsForNextPerson', () => {
+  it('forgets what you talked about, but keeps who you want to meet and why', () => {
+    expect(detailsForNextPerson({ target: 'Maria', reason: 'billing', topic: 'the merger' })).toEqual({
+      target: 'Maria',
+      reason: 'billing',
+      topic: '',
+    })
+  })
+})
 
 describe('nextPerson', () => {
   it('changes every part that is not locked', () => {

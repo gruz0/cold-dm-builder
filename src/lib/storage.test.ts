@@ -179,4 +179,11 @@ describe('details that can name someone else', () => {
     expect(profile.fields).toEqual(DEFAULT_PROFILE.fields)
     expect(profile.fields).not.toHaveProperty('target')
   })
+
+  it('and neither is what you talked about', () => {
+    const profile = parseProfile(JSON.stringify({ purposeId: 'thanks', fields: { topic: 'the merger' } }))
+    expect(profile.purposeId).toBe('thanks')
+    expect(profile.fields).toEqual(DEFAULT_PROFILE.fields)
+    expect(profile.fields).not.toHaveProperty('topic')
+  })
 })

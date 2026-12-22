@@ -3,7 +3,6 @@ import { type FormEvent, type ReactNode, useEffect, useRef } from 'react'
 import {
   type FieldId,
   type Fields,
-  isMessageField,
   PURPOSES,
   type Purpose,
   type PurposeId,
@@ -52,15 +51,22 @@ const QUESTIONS: Record<Step, { title: string; hint?: string }> = {
   details: { title: 'A few details about you', hint: 'Saved in this browser as you type. Nowhere else.' },
 }
 
-// For a purpose whose details are about someone else, and not saved. Your own name still is.
-const INTRO_DETAILS = {
-  title: 'A few details about the intro',
-  hint: 'These are for this message only. Your name is the one thing saved, in this browser.',
+// For a purpose whose details are not about you, and not saved. Your own name still is.
+const UNSAVED_DETAILS: Partial<Record<PurposeId, { title: string; hint: string }>> = {
+  intro: {
+    title: 'A few details about the intro',
+    hint: 'These are for this message only. Your name is the one thing saved, in this browser.',
+  },
+  thanks: {
+    title: 'What did you talk about?',
+    hint: 'It’s for this message only. Your name is the one thing saved, in this browser.',
+  },
 }
 
 function questionFor(step: Step, purpose: Purpose): { title: string; hint?: string } {
   if (step !== 'details') return QUESTIONS[step]
-  if (purpose.fields.some((field) => isMessageField(field.id))) return INTRO_DETAILS
+  const unsaved = UNSAVED_DETAILS[purpose.id]
+  if (unsaved) return unsaved
   // Nothing but the name to ask for
   if (purpose.fields.every((field) => field.id === 'signature')) {
     return { ...QUESTIONS.details, title: 'What’s your name?' }

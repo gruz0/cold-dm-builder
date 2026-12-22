@@ -64,6 +64,7 @@ describe('using an example', () => {
     signature: 'Kim',
     target: 'someone at Initech',
     reason: 'their hiring',
+    topic: 'their hiring plans',
   }
 
   function poolsWith(profile: Profile, fields: Fields) {
