@@ -44,6 +44,17 @@ describe('the built pages', () => {
     expect(files['index.html'].match(/Hi Sarah,/g)).toHaveLength(1)
   })
 
+  it('shows the first question before the app starts, but not as something to use yet', () => {
+    const questions = {
+      'index.html': 'What do you want to do?',
+      'hiring/index.html': 'Have you talked before?',
+      'reconnecting/index.html': 'Who is it for?',
+    }
+    for (const [file, question] of Object.entries(questions)) {
+      expect(files[file]).toMatch(new RegExp(`<div inert=""[^>]*>.*${question.replace('?', '\\?')}</h2>`))
+    }
+  })
+
   it('serves the same pages in development', () => {
     expect(renderAt(template, `${BASE}hiring/`, BASE)).toBe(files['hiring/index.html'])
     expect(renderAt(template, BASE, BASE)).toBe(files['index.html'])

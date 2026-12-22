@@ -200,7 +200,10 @@ export function MessageCard({
           </div>
 
           {/* The margin leaves room for the sheet underneath */}
-          <div className="sheet font-typed mr-2 mb-2 min-h-44 p-4 leading-relaxed sm:text-[1.0625rem] break-words whitespace-pre-wrap sm:p-6">
+          <div
+            id="message-preview"
+            className="sheet font-typed mr-2 mb-2 min-h-44 p-4 leading-relaxed sm:text-[1.0625rem] break-words whitespace-pre-wrap sm:p-6"
+          >
             {message.segments.map((segment, index) => {
               const key = `${index}-${segment.kind}-${segment.part ?? ''}`
               if (segment.kind === 'plain' || !segment.part) return <span key={key}>{segment.text}</span>

@@ -32,6 +32,7 @@ bun run dev
 | `src/lib/history.ts` | The Back button: earlier messages, and which of them can still be used |
 | `src/lib/link.ts` | Links that fill in the builder: read one, clear it from the address bar, and make one to share |
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
+| `src/lib/scroll.ts` | How far to scroll to the message after the last first-visit question |
 | `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
 | `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `ai-setup.tsx` is the prompt for the user's AI, `setup-loader.tsx` is the paste box it shares with the bug report panel. `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's gear; `batch-card.tsx` is the list for several people; `danger-zone.tsx` deletes what you tick (logic in `src/lib/reset.ts`) |
 | `src/components/ui` | Buttons, fields, cards and toggles (started from shadcn/ui and restyled), plus the segmented control |
@@ -64,7 +65,7 @@ The look is called "Carbon copy": a typed letter. Keep new screens to it.
 - **A sheet of paper** (`sheet`) is only for a message or an example of one.
 - **Colours** are variables in `src/styles.css`, one set for light and one for dark. Add a colour to both, and to the pairs in `src/styles.test.ts`, which checks text at 4.5:1 and field lines and focus rings at 3:1.
 
-The home example reserves the height of the longest message it can make, and the built pages reserve the height of the first question (`src/components/home-example.tsx`, `src/static-page.tsx`). After changing a font, a type size or a longer line, check at 320 and 390 px that shuffling the example doesn't move what is below it.
+The home example reserves the height of the longest message it can make (`src/components/home-example.tsx`). After changing a font, a type size or a longer line, check at 320, 390 and 1024 px that shuffling the example doesn't change the size of its card. The built pages show the real first question, inactive until the app starts (`src/static-page.tsx`), so nothing moves when it does.
 
 ## Changing the lines
 
@@ -87,7 +88,7 @@ The value of this app is in the lines. They are all in [`src/content.ts`](src/co
 - Never change a slug that has been released. People have shared it, and GitHub Pages has no redirects.
 - Examples are built-in lines, copied exactly. When you reword a line in `src/content.ts` that is used in one, change it here too. `src/pages.test.ts` fails if you forget.
 - After adding a purpose or changing a heading, run `bun run capture:og` and look at the images.
-- `PageHeader`, `PageExamples` and `PurposeLinks` are also rendered in Node, so they can't use the browser or `import.meta.env`.
+- `PageHeader`, `GuidedStep`, `ExampleCard`, `PageExamples` and `PurposeLinks` are also rendered in Node, so they can't use the browser or `import.meta.env`.
 
 ## Favicons
 

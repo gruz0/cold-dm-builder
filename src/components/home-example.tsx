@@ -10,6 +10,11 @@ function labelFor({ purpose, relationship }: Example): string {
   return `${purpose.label} · ${RELATIONSHIPS.find(({ value }) => value === relationship)?.label}`
 }
 
+// The first question and the example: side by side when there is room, otherwise the question first. From `xl` the
+// question is as wide as the ones after it, so it does not change size when the example goes.
+export const HOME_COLUMNS =
+  'grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[42rem_minmax(0,1fr)]'
+
 // Also written into the HTML at build time, so it has no state and reads nothing from the browser
 export function ExampleCard({ example, action }: { example: Example; action: ReactNode }) {
   return (
@@ -21,8 +26,8 @@ export function ExampleCard({ example, action }: { example: Example; action: Rea
         {action}
       </div>
       <p className="text-muted-foreground text-sm">{labelFor(example)}</p>
-      {/* As high as the longest message, so a shuffle does not move the question below */}
-      <div className="min-h-82 font-typed space-y-2 text-sm leading-normal sm:text-[0.9375rem] break-words whitespace-pre-line min-[23.4375rem]:min-h-72 sm:min-h-59">
+      {/* As high as the longest message, so a shuffle does not change the size of the card */}
+      <div className="min-h-82 font-typed space-y-2 text-sm leading-normal sm:text-[0.9375rem] break-words whitespace-pre-line min-[23.4375rem]:min-h-72 sm:min-h-59 lg:min-h-76">
         {example.text.split('\n\n').map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}

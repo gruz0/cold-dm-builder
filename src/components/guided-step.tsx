@@ -13,7 +13,7 @@ import {
 import { nextStep, type Step, stepsFor } from '../lib/steps'
 import type { Profile } from '../lib/storage'
 import { cn } from '../lib/utils'
-import { DetailsFields, NameField, RecipientField } from './setup-fields'
+import { DetailsFields, RecipientField } from './setup-fields'
 import { Button } from './ui/button'
 import { Card, CardContent } from './ui/card'
 
@@ -41,7 +41,6 @@ interface GuidedStepProps {
 }
 
 const QUESTIONS: Record<Step, { title: string; hint?: string }> = {
-  name: { title: 'What’s your name?' },
   purpose: { title: 'What do you want to do?', hint: 'The next questions depend on this.' },
   recipient: {
     title: 'Who is it for?',
@@ -51,25 +50,31 @@ const QUESTIONS: Record<Step, { title: string; hint?: string }> = {
   details: { title: 'A few details about you', hint: 'Saved in this browser as you type. Nowhere else.' },
 }
 
-// For a purpose whose details are about someone else, and not saved
-const UNSAVED_DETAILS = { title: 'A few details about the intro', hint: 'For this message only. Never saved.' }
+// For a purpose whose details are about someone else, and not saved. Your own name still is.
+const INTRO_DETAILS = {
+  title: 'A few details about the intro',
+  hint: 'These are for this message only. Your name is the one thing saved, in this browser.',
+}
 
-function questionFor(step: Step, purpose: Purpose, name: string): { title: string; hint?: string } {
-  // The name greets you where it reads naturally, and is left out when it was skipped
-  if (step === 'purpose' && name) return { ...QUESTIONS.purpose, title: `${name}, what do you want to do?` }
-  if (step === 'details' && purpose.fields.some((field) => isMessageField(field.id))) return UNSAVED_DETAILS
-  return QUESTIONS[step]
+function questionFor(step: Step, purpose: Purpose): { title: string; hint?: string } {
+  if (step !== 'details') return QUESTIONS[step]
+  if (purpose.fields.some((field) => isMessageField(field.id))) return INTRO_DETAILS
+  // Nothing but the name to ask for
+  if (purpose.fields.every((field) => field.id === 'signature')) {
+    return { ...QUESTIONS.details, title: 'What’s your name?' }
+  }
+  return QUESTIONS.details
 }
 
 function ChoiceButton({
   label,
   description,
-  selected,
+  selected = false,
   onClick,
 }: {
   label: string
   description: string
-  selected: boolean
+  selected?: boolean
   onClick: () => void
 }) {
   return (
@@ -95,8 +100,7 @@ export function GuidedStep(props: GuidedStepProps) {
   const { step, profile, purpose, answered, canCancel, onBack, onCancel } = props
   const steps = stepsFor(purpose, answered)
   const position = steps.indexOf(step) + 1
-  const name = profile.fields.signature.trim()
-  const question = questionFor(step, purpose, name)
+  const question = questionFor(step, purpose)
   const isLast = nextStep(step, purpose, answered) === null
   const body = useRef<HTMLFormElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -138,15 +142,10 @@ export function GuidedStep(props: GuidedStepProps) {
             key={option.value}
             label={option.label}
             description={option.description}
-            selected={option.value === profile.relationship}
             onClick={() => props.onChooseRelationship(option.value)}
           />
         ))}
       </div>
-    )
-  } else if (step === 'name') {
-    content = (
-      <NameField value={profile.fields.signature} onChange={(value) => props.onFieldChange('signature', value)} />
     )
   } else if (step === 'recipient') {
     content = <RecipientField value={props.recipient} onChange={props.onRecipientChange} />
@@ -156,15 +155,14 @@ export function GuidedStep(props: GuidedStepProps) {
         profile={profile}
         fields={props.fields}
         purpose={purpose}
-        skip={['signature']}
         onFieldChange={props.onFieldChange}
         onToggleArticle={props.onToggleArticle}
       />
     )
   }
 
-  const hasForm = step === 'name' || step === 'recipient' || step === 'details'
-  const empty = step === 'name' ? !name : step === 'recipient' ? !props.recipient.trim() : false
+  const hasForm = step === 'recipient' || step === 'details'
+  const empty = step === 'recipient' && !props.recipient.trim()
 
   return (
     <Card className="w-full max-w-2xl">
@@ -172,7 +170,8 @@ export function GuidedStep(props: GuidedStepProps) {
         <div className="space-y-2">
           {!canCancel && (
             <p className="text-muted-foreground label-caps tabular-nums">
-              Step {position} of {steps.length}
+              {/* How many there are depends on the purpose */}
+              {step === 'purpose' ? `Step ${position}` : `Step ${position} of ${steps.length}`}
             </p>
           )}
           <h2 ref={heading} tabIndex={-1} className="font-typed text-2xl font-bold outline-none">
@@ -184,22 +183,24 @@ export function GuidedStep(props: GuidedStepProps) {
         <form ref={body} onSubmit={submit} className="space-y-6">
           {content}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-2">
-              {onBack && (
-                <Button type="button" variant="ghost" onClick={onBack}>
-                  <ArrowLeft />
-                  Back
-                </Button>
-              )}
-              {canCancel && step === 'purpose' && (
-                <Button type="button" variant="ghost" onClick={onCancel}>
-                  Keep “{purpose.label}”
-                </Button>
-              )}
+          {(onBack || canCancel || hasForm) && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-2">
+                {onBack && (
+                  <Button type="button" variant="ghost" onClick={onBack}>
+                    <ArrowLeft />
+                    Back
+                  </Button>
+                )}
+                {canCancel && step === 'purpose' && (
+                  <Button type="button" variant="ghost" onClick={onCancel}>
+                    Keep “{purpose.label}”
+                  </Button>
+                )}
+              </div>
+              {hasForm && <Button type="submit">{isLast ? 'Show my message' : empty ? 'Skip' : 'Next'}</Button>}
             </div>
-            {hasForm && <Button type="submit">{isLast ? 'Show my message' : empty ? 'Skip' : 'Next'}</Button>}
-          </div>
+          )}
         </form>
       </CardContent>
     </Card>

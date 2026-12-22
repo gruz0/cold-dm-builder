@@ -51,8 +51,9 @@ import { restoreLine } from '../lib/lines'
 import { applyLink, type LinkValues, linkOnPage, linkTo, takeLink } from '../lib/link'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
+import { scrollToShow } from '../lib/scroll'
 import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
-import { nextStep, previousStep, type Step } from '../lib/steps'
+import { firstStep, nextStep, previousStep, type Step } from '../lib/steps'
 import {
   loadOwnLines,
   loadProfile,
@@ -69,7 +70,7 @@ import { AiSetup } from './ai-setup'
 import { BatchCard, type BatchNotice } from './batch-card'
 import { DangerZone } from './danger-zone'
 import { GuidedStep } from './guided-step'
-import { HomeExample } from './home-example'
+import { HOME_COLUMNS, HomeExample } from './home-example'
 import { MessageCard } from './message-card'
 import type { OwnLinesHandlers } from './own-lines-editor'
 import { PageExamples } from './page-examples'
@@ -166,7 +167,7 @@ function initialState(link: LinkValues): State {
     history: [],
     notice: null,
     status: '',
-    step: profile.setupDone ? null : 'name',
+    step: profile.setupDone ? null : 'purpose',
     answered: [],
     fromLink: false,
     asked: false,
@@ -212,7 +213,7 @@ function openLink(state: State, link: LinkValues): State {
     ...next,
     history: profile.purposeId === state.profile.purposeId ? state.history : [],
     // On a first visit the questions start over, without the ones that are answered now
-    step: profile.setupDone ? null : 'name',
+    step: profile.setupDone ? null : firstStep(derive(next).purpose, answered),
     answered,
     fromLink: true,
   })
@@ -284,7 +285,12 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     focusNext.current = null
     const target = document.getElementById(id)
     target?.focus({ preventScroll: true })
-    target?.scrollIntoView({ block: id === 'your-message' ? 'start' : 'nearest' })
+    const preview = document.getElementById('message-preview')
+    if (id === 'your-message' && target && preview) {
+      const top = target.getBoundingClientRect().top + window.scrollY
+      const bottom = preview.getBoundingClientRect().bottom + window.scrollY
+      window.scrollTo(0, scrollToShow(top, bottom, window.innerHeight))
+    } else target?.scrollIntoView({ block: 'nearest' })
   }, [state.step])
 
   function updateProfile(patch: Partial<Profile>) {
@@ -514,7 +520,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       : state
     const after = change(base, next)
     setLinesVersion(linesVersion + 1)
-    setState({ ...after, step: next.profile.setupDone ? after.step : 'name', asked: true, status: '' })
+    setState({ ...after, step: next.profile.setupDone ? after.step : 'purpose', asked: true, status: '' })
   }
 
   function changeField(field: FieldId, value: string) {
@@ -578,12 +584,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     const step = state.step
     // Someone changing the purpose later is not going back through the questions
     const previous = profile.setupDone ? null : previousStep(step, purpose, state.answered)
-    const showExample = step === 'name' && !page && !profile.setupDone && !state.fromLink
+    const showExample = step === 'purpose' && !page && !profile.setupDone && !state.fromLink
     return (
-      <div className="space-y-8">
-        {showExample && <HomeExample />}
+      <div className={showExample ? HOME_COLUMNS : 'space-y-8'}>
         <GuidedStep
-          // On arrival the example comes first. The keyboard in the field would scroll a small screen past it.
+          // On arrival at the home page, start at its top, so that a screen reader reads what this is first
           takeFocus={state.asked || !showExample}
           step={step}
           profile={profile}
@@ -607,6 +612,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           }}
           onFinish={() => advance(state, null)}
         />
+        {showExample && <HomeExample />}
         {page && !profile.setupDone && <PageExamples page={page} />}
       </div>
     )

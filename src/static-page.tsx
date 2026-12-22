@@ -1,9 +1,46 @@
-import { ExampleCard } from './components/home-example'
+import { GuidedStep } from './components/guided-step'
+import { ExampleCard, HOME_COLUMNS } from './components/home-example'
 import { PageExamples } from './components/page-examples'
 import { PageHeader } from './components/page-header'
 import { PurposeLinks } from './components/purpose-links'
+import { EMPTY_MESSAGE_FIELDS, PURPOSES } from './content'
 import { FIRST_EXAMPLE } from './lib/example'
+import { firstStep, type Step } from './lib/steps'
+import { DEFAULT_PROFILE } from './lib/storage'
+import { cn } from './lib/utils'
 import type { PurposePage } from './pages'
+
+const nothing = () => {}
+
+// The first question, as the app will show it, so nothing moves when it starts. It cannot be used before that, so it
+// is inert: a click or a name typed here would be lost. A link may have answered it, so then it only takes the room.
+function FirstQuestion({ page }: { page: PurposePage | null }) {
+  const answered: Step[] = page ? ['purpose'] : []
+  const purpose = PURPOSES.find(({ id }) => id === page?.purposeId) ?? PURPOSES[0]
+  return (
+    <div inert className="[.from-link_&]:invisible">
+      <GuidedStep
+        step={firstStep(purpose, answered)}
+        takeFocus={false}
+        profile={DEFAULT_PROFILE}
+        fields={{ ...DEFAULT_PROFILE.fields, ...EMPTY_MESSAGE_FIELDS }}
+        purpose={purpose}
+        answered={answered}
+        recipient=""
+        canCancel={false}
+        onChoosePurpose={nothing}
+        onChooseRelationship={nothing}
+        onRecipientChange={nothing}
+        onFieldChange={nothing}
+        onToggleArticle={nothing}
+        onNext={nothing}
+        onBack={null}
+        onCancel={nothing}
+        onFinish={nothing}
+      />
+    </div>
+  )
+}
 
 // What is in the HTML before the app starts, for search engines and slow connections. The app replaces it.
 export function StaticPage({ page, base }: { page: PurposePage | null; base: string }) {
@@ -16,14 +53,13 @@ export function StaticPage({ page, base }: { page: PurposePage | null; base: str
               "from-link" for someone with a link that fills it in, who gets no example on the home page */}
           {page ? (
             <div className="space-y-8 [.set-up_&]:hidden">
-              {/* About as high as the first question, so the examples stay where they are when it appears */}
-              <div className="min-h-77 min-[23.4375rem]:min-h-72 md:min-h-67" />
+              <FirstQuestion page={page} />
               <PageExamples page={page} />
             </div>
           ) : (
-            <div className="space-y-8 [.from-link_&]:hidden [.set-up_&]:hidden">
+            <div className={cn(HOME_COLUMNS, '[.from-link_&]:hidden [.set-up_&]:hidden')}>
+              <FirstQuestion page={null} />
               <ExampleCard example={FIRST_EXAMPLE} action={null} />
-              <div className="min-h-77 min-[23.4375rem]:min-h-72 md:min-h-67" />
             </div>
           )}
         </div>
