@@ -16,6 +16,8 @@ const PROFILE_KEY = 'cold-dm-builder:profile'
 const PS_KEY = 'cold-dm-builder:ps'
 const SIGNOFFS_KEY = 'cold-dm-builder:signoffs'
 const LINES_KEY = 'cold-dm-builder:lines'
+// Not part of the profile, which goes into the setup that people copy
+const SHARE_KEY = 'cold-dm-builder:share-asked'
 
 export interface Profile {
   fields: SavedFields
@@ -306,5 +308,29 @@ export function saveOwnLines(lines: OwnLine[]) {
     localStorage.setItem(LINES_KEY, JSON.stringify(lines))
   } catch {
     // Nothing to do: the lines will not survive a reload
+  }
+}
+
+export function loadShareAsked(): boolean {
+  try {
+    return localStorage.getItem(SHARE_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+export function saveShareAsked() {
+  try {
+    localStorage.setItem(SHARE_KEY, '1')
+  } catch {
+    // Nothing to do: it will be asked again after a reload
+  }
+}
+
+export function clearShareAsked() {
+  try {
+    localStorage.removeItem(SHARE_KEY)
+  } catch {
+    // Nothing to do: nothing was saved
   }
 }

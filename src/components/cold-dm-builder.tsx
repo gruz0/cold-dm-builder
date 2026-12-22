@@ -85,6 +85,7 @@ import { SetupCard } from './setup-card'
 import { focusRecipient } from './setup-fields'
 import type { LoadResult } from './setup-loader'
 import { SetupSnapshot } from './setup-snapshot'
+import { SharePrompt, useShare } from './share-prompt'
 import { SimpleLinesPanel } from './simple-lines-panel'
 
 interface State {
@@ -257,6 +258,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const focusNext = useRef<'your-message' | 'change-purpose' | null>(null)
   // Goes up when the saved lines are replaced or deleted, so an open panel forgets its drafts and its undo
   const [linesVersion, setLinesVersion] = useState(0)
+  const share = useShare()
 
   const { profile, psLines, signoffLines, ownLines, selection } = state
   const { purpose, settings, pools, context } = derive(state)
@@ -455,6 +457,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       return
     }
     trackEvent('message-copied')
+    share.send('copy')
     setCopied(true)
     setState((current) => ({ ...current, notice: null, status: 'Message copied.', copiedFor: recipient }))
     clearTimeout(copiedTimer.current)
@@ -468,6 +471,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     const { selection: next, notice } = nextPerson(context)
     clearTimeout(copiedTimer.current)
     setCopied(false)
+    share.send('close')
     // Going back would show what the last person got
     setState({ ...state, selection: next, history: [], recipient: '', copiedFor: null, notice, status: '' })
     focusRecipient()
@@ -519,6 +523,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       return
     }
     trackEvent('message-copied')
+    share.send('copy-in-list')
     setState((current) => ({
       ...current,
       batch: current.batch.map((candidate) =>
@@ -583,6 +588,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           fromLink: false,
         }
       : state
+    if (choice.choices) share.reset()
     const after = change(base, next)
     setLinesVersion(linesVersion + 1)
     setState({ ...after, step: next.profile.setupDone ? after.step : 'purpose', asked: true, status: '' })
@@ -747,6 +753,16 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           onCopy={copy}
           canMoveOn={canMoveOn}
           onNextPerson={startNextPerson}
+          sharePrompt={
+            <SharePrompt
+              shown={share.shown}
+              onClose={() => {
+                share.send('close')
+                // The button that was clicked is gone, so the keyboard goes to the top of the card
+                document.getElementById('your-message')?.focus({ preventScroll: true })
+              }}
+            />
+          }
           renderPanel={(part) => {
             const lengthIf = (key: string) => messageLength(context, { ...selection.picks, [part]: key })
             if (part === 'ps' || part === 'signoff') {
