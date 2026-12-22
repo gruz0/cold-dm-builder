@@ -632,6 +632,16 @@ export function reconcile(selection: Selection, pools: Pools, random: Random = M
   return { picks, locks }
 }
 
+// What to say when another answer took away lines that were locked, or null when every lock is still there
+export function droppedLocksNotice(before: Locks, after: Locks, switches: Switches): string | null {
+  const parts = visibleParts(switches).filter((part) => before[part] && !after[part])
+  if (parts.length === 0) return null
+  const names = join(parts.map((part) => (part === 'ps' ? PART_LABELS[part] : PART_LABELS[part].toLowerCase())))
+  return parts.length === 1
+    ? `The ${names} you locked doesn’t fit any more, so it was replaced and unlocked.`
+    : `The ${names} you locked don’t fit any more, so they were replaced and unlocked.`
+}
+
 // ---------------------------------------------------------------------------
 // The message
 

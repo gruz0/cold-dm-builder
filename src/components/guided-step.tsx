@@ -28,6 +28,8 @@ interface GuidedStepProps {
   purpose: Purpose
   // Questions a link has already answered, which are not counted
   answered: Step[]
+  // Questions they have answered here themselves, so going back shows what they chose
+  chosen: Step[]
   recipient: string
   // They pressed "Use this one" on an example, so its lines are what they get at the end
   usingExample: boolean
@@ -132,7 +134,7 @@ function ChoiceButton({
 }
 
 export function GuidedStep(props: GuidedStepProps) {
-  const { step, profile, purpose, answered, canCancel, onBack, onCancel } = props
+  const { step, profile, purpose, answered, chosen, canCancel, onBack, onCancel } = props
   const steps = stepsFor(purpose, answered)
   const position = steps.indexOf(step) + 1
   const question = questionFor(step, purpose)
@@ -166,7 +168,7 @@ export function GuidedStep(props: GuidedStepProps) {
             key={option.id}
             label={option.label}
             description={option.description}
-            selected={canCancel && option.id === profile.purposeId}
+            selected={(canCancel || chosen.includes(step)) && option.id === profile.purposeId}
             onClick={() => props.onChoosePurpose(option.id)}
           />
         ))}
@@ -180,6 +182,7 @@ export function GuidedStep(props: GuidedStepProps) {
             key={option.value}
             label={option.label}
             description={option.description}
+            selected={chosen.includes(step) && option.value === profile.relationship}
             onClick={() => props.onChooseRelationship(option.value)}
           />
         ))}
@@ -193,6 +196,7 @@ export function GuidedStep(props: GuidedStepProps) {
             key={option.value}
             label={option.label}
             description={option.description}
+            selected={chosen.includes(step) && option.value === profile.requestFrom}
             onClick={() => props.onChooseRequestFrom(option.value)}
           />
         ))}

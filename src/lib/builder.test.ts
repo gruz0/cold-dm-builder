@@ -7,6 +7,7 @@ import {
   copyBuiltIn,
   copyProblem,
   countCharacters,
+  droppedLocksNotice,
   EMPTY_SELECTION,
   effectiveFormat,
   explainOwnLines,
@@ -1547,5 +1548,39 @@ describe('thanks after a call', () => {
     expect(ownLineProblem('We talked at {company}.', purpose)).toBe(
       '{company} needs a field that “Thanks after a call” does not have. Use {topic} instead, or remove it.',
     )
+  })
+})
+
+describe('droppedLocksNotice', () => {
+  const on = { openerOn: true, signoffOn: true, psOn: true }
+  const none = EMPTY_SELECTION.locks
+
+  it('says nothing while every lock is still there', () => {
+    expect(droppedLocksNotice(none, none, on)).toBeNull()
+    expect(droppedLocksNotice({ ...none, ask: true }, { ...none, ask: true }, on)).toBeNull()
+  })
+
+  it('names the locked lines that no longer fit the answer', () => {
+    const before = settings({ purposeId: 'connected', requestFrom: 'me' })
+    const locked: Selection = {
+      picks: { ...EMPTY_SELECTION.picks, opener: 'thanks for accepting.' },
+      locks: { ...none, opener: true },
+    }
+    const same = reconcile(locked, buildPools(before))
+    expect(droppedLocksNotice(locked.locks, same.locks, on)).toBeNull()
+    const after = reconcile(locked, buildPools({ ...before, requestFrom: 'them' }))
+    expect(droppedLocksNotice(locked.locks, after.locks, on)).toBe(
+      'The opener you locked doesn’t fit any more, so it was replaced and unlocked.',
+    )
+  })
+
+  it('names several at once', () => {
+    expect(droppedLocksNotice({ ...none, opener: true, context: true }, none, on)).toBe(
+      'The opener and context you locked don’t fit any more, so they were replaced and unlocked.',
+    )
+  })
+
+  it('leaves out a part that is switched off, which is not in the message', () => {
+    expect(droppedLocksNotice({ ...none, opener: true }, none, { ...on, openerOn: false })).toBeNull()
   })
 })

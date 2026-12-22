@@ -29,7 +29,7 @@ export function PageExamples({
             : `All of these fit in ${REQUEST_LIMIT} characters, with the name and the sign-off counted. The names and details are made up.`}
         </p>
       </div>
-      <ul className="grid gap-6 pr-2 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-6 pr-2 md:grid-cols-2">
         {pageExamples(page).map((example, index) => (
           <li key={example.text} className="sheet flex flex-col gap-3 p-5">
             {!page.purposeId && (

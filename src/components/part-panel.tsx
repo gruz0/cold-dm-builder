@@ -1,6 +1,6 @@
 import { Check, EyeOff, Pencil, Plus } from 'lucide-react'
 import { type FormEvent, Fragment, type RefObject, useEffect, useId, useRef, useState } from 'react'
-import type { Purpose, Relationship } from '../content'
+import type { Purpose, Relationship, RequestFrom } from '../content'
 import {
   type Candidate,
   isOwnKey,
@@ -411,7 +411,14 @@ export function LinePicker({
           {copying && ' Use the pencil to change or hide one.'}
           {hiding && !copying && ' Use the crossed-out eye to hide one.'}
         </p>
-        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onWrite}>
+        {/* Wraps for someone with large text on a narrow screen */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-2 h-auto min-h-8 max-w-full whitespace-normal"
+          onClick={onWrite}
+        >
           <Plus />
           Write your own
         </Button>
@@ -511,6 +518,8 @@ interface PartPanelProps extends OwnLinesHandlers, DraftProps {
   usageOf: (key: string) => LineUse
   purpose: Purpose
   relationship: Relationship
+  // Who sent the connection request
+  requestFrom: RequestFrom
   ownLines: OwnLine[]
   onPick: (key: string) => void
   copying: Copying
@@ -528,6 +537,7 @@ export function PartPanel({
   usageOf,
   purpose,
   relationship,
+  requestFrom,
   ownLines,
   onPick,
   copying,
@@ -538,6 +548,7 @@ export function PartPanel({
   repeatOf,
   onEdit,
   onToggleDmOnly,
+  onRequestFromChange,
   onRemove,
   onRestore,
 }: PartPanelProps) {
@@ -570,6 +581,7 @@ export function PartPanel({
         part={part}
         purpose={purpose}
         relationship={relationship}
+        requestFrom={requestFrom}
         lines={ownLines.filter((line) => line.purposeId === purpose.id && line.part === part)}
         draft={draft}
         onDraftChange={onDraftChange}
@@ -577,6 +589,7 @@ export function PartPanel({
         repeatOf={repeatOf}
         onEdit={onEdit}
         onToggleDmOnly={onToggleDmOnly}
+        onRequestFromChange={onRequestFromChange}
         onRemove={onRemove}
         onRestore={onRestore}
       />

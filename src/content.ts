@@ -93,6 +93,13 @@ export const REQUEST_FROM_ONLY: Record<RequestSender, string> = {
   me: 'Only if you sent the request',
 }
 
+// The same as a choice, for a line of your own
+export const REQUEST_FROM_SCOPES: { value: RequestFrom; label: string }[] = [
+  { value: 'unsure', label: 'Works whoever sent the request' },
+  { value: 'them', label: REQUEST_FROM_ONLY.them },
+  { value: 'me', label: REQUEST_FROM_ONLY.me },
+]
+
 export const FORMATS: { value: Format; label: string }[] = [
   { value: 'dm', label: 'Direct message' },
   {

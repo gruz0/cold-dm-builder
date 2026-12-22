@@ -27,6 +27,7 @@ function FirstQuestion({ page, base }: { page: Page | null; base: string }) {
         fields={{ ...DEFAULT_PROFILE.fields, ...EMPTY_MESSAGE_FIELDS }}
         purpose={purpose}
         answered={answered}
+        chosen={[]}
         recipient=""
         canCancel={false}
         onChoosePurpose={nothing}

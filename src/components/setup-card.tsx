@@ -102,6 +102,8 @@ export function SetupCard({
                 value={profile.requestFrom}
                 options={REQUEST_FROM}
                 onValueChange={onRequestFromChange}
+                // The labels are short, so all three fit side by side on a phone
+                className="grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))]"
               />
             </div>
           )}
