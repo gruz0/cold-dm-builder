@@ -777,7 +777,7 @@ export function isRepeat(context: ShuffleContext): boolean {
 
 // With fewer fresh mixes than this, pressing "Shuffle all" would go round the same few messages, so close ones get a
 // chance too
-const ENOUGH_FRESH = 5
+export const ENOUGH_FRESH = 5
 
 // The options that are least like the recent messages. A repeat is only left when there is nothing else.
 function awayFromRecent<T>(

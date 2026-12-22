@@ -22,6 +22,8 @@ interface BatchCardProps {
   names: string
   rows: BatchRow[]
   messageOf: (row: BatchRow) => Message
+  // Whether a message with the same lines was copied lately
+  isRepeat: (row: BatchRow) => boolean
   // How many of the messages differ in more than the name, the sign-off and the P.S.
   different: number
   // Of a connection request, or null when the length does not matter
@@ -40,6 +42,7 @@ export function BatchCard({
   names,
   rows,
   messageOf,
+  isRepeat,
   different,
   limit,
   missing,
@@ -178,6 +181,13 @@ export function BatchCard({
                       <p className="bg-muted font-typed mt-3 p-3 leading-relaxed break-words whitespace-pre-wrap">
                         {message.text}
                       </p>
+                      {/* Not a status: copying one message can bring this up under many others at once */}
+                      {over <= 0 && message.complete && isRepeat(row) && (
+                        <p className="text-muted-foreground mt-3 text-sm">
+                          You copied a message with these lines recently. Shuffle it or unlock a part to make it
+                          different.
+                        </p>
+                      )}
                       <p role="status" className="text-muted-foreground mt-3 text-sm empty:mt-0">
                         {notice?.rowId === row.id
                           ? notice.text

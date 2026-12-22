@@ -1,7 +1,10 @@
 import {
   countCharacters,
   EMPTY_SELECTION,
+  ENOUGH_FRESH,
   type Message,
+  MIX_PARTS,
+  type Mix,
   messageFor,
   messageLength,
   type Part,
@@ -38,13 +41,19 @@ export function rowMessage(row: BatchRow, context: ShuffleContext): Message {
   return messageFor({ ...context, name: row.name }, row.picks)
 }
 
-// What makes two messages the same to people who compare them. Another sign-off or P.S. is not enough.
-const MIX: Part[] = ['opener', 'context', 'ask']
 const CLOSING: Part[] = ['signoff', 'ps']
 
 // By text and not by key, so an own line that reads like another once the details are in does not count as one more
-function mixOf(picks: Picks, pools: Pools): string {
-  return JSON.stringify(MIX.map((part) => textFor(part, pools, picks)))
+function mixOf(mix: Mix, pools: Pools): string {
+  return JSON.stringify(MIX_PARTS.map((part) => textFor(part, pools, { ...EMPTY_SELECTION.picks, ...mix })))
+}
+
+// Every line was in one message that was copied lately. Not for a person whose message was copied, because that one
+// can be their own.
+export function repeatsRecent(row: BatchRow, { pools, recent = [] }: ShuffleContext): boolean {
+  if (row.copiedText !== null) return false
+  const mix = mixOf(row.picks, pools)
+  return recent.some((other) => mixOf(other, pools) === mix)
 }
 
 export function countDifferent(rows: BatchRow[], pools: Pools): number {
@@ -58,6 +67,8 @@ interface Option {
   extra: number
   // How many people have this line already
   used: number
+  // The recent messages that have this line, one bit for each
+  recent: number
 }
 
 // Of the combinations that `score` allows (null means not allowed), one with the lowest score. Ties are random.
@@ -93,9 +104,26 @@ function sum(options: Option[], value: 'extra' | 'used'): number {
   return options.reduce((total, option) => total + option[value], 0)
 }
 
-// Lines for one person: a mix nobody in `taken` has, made of the lines used least so far. A mix is only repeated
-// when there is no other. Locked parts are the same for everyone. `current` is what the person has now (it is in
-// `taken` too), for a shuffle that has to change something. Returns null when nothing (else) fits the format.
+// The same steps as in the builder: 0 for one line at most in common with any recent message, 1 for more, 2 for all.
+// Bits, because it runs for every mix and every person.
+function likeness(options: Option[]): 0 | 1 | 2 {
+  let once = 0
+  let twice = 0
+  let all = -1
+  for (const { text, recent } of options) {
+    if (text === null) continue
+    twice |= once & recent
+    once |= recent
+    all &= recent
+  }
+  if (twice === 0) return 0
+  return all === 0 ? 1 : 2
+}
+
+// Lines for one person: a mix nobody in `taken` has, as unlike the messages copied lately as it can be, made of the
+// lines used least so far. A mix is only repeated when there is no other. Locked parts are the same for everyone.
+// `current` is what the person has now (it is in `taken` too), for a shuffle that has to change something. Returns null
+// when nothing (else) fits the format.
 function pickLines(
   name: string,
   taken: Picks[],
@@ -103,29 +131,31 @@ function pickLines(
   random: Random,
   current?: Picks,
 ): Picks | null {
-  const { pools, selection } = context
+  const { pools, selection, recent = [] } = context
   const named = { ...context, name }
   const limit = context.limit ?? Number.POSITIVE_INFINITY
 
   const allowed = (part: Part) =>
     pools[part].candidates.filter((line) => !selection.locks[part] || line.key === selection.picks[part])
   const first = { ...EMPTY_SELECTION.picks }
-  for (const part of [...MIX, ...CLOSING]) first[part] = allowed(part)[0]?.key ?? null
+  for (const part of [...MIX_PARTS, ...CLOSING]) first[part] = allowed(part)[0]?.key ?? null
   const base = messageLength(named, first)
 
   const optionsFor = (part: Part): Option[] => {
     const lines = allowed(part)
     // A part that is off or has nothing to pick is missing for everyone, so everyone has "it"
-    if (lines.length === 0) return [{ key: null, text: null, extra: 0, used: taken.length }]
+    if (lines.length === 0) return [{ key: null, text: null, extra: 0, used: taken.length, recent: 0 }]
     const texts = taken.map((picks) => textFor(part, pools, picks))
+    const recentTexts = recent.map((mix) => textFor(part, pools, { ...EMPTY_SELECTION.picks, ...mix }))
     return lines.map(({ key, text }) => ({
       key,
       text,
       extra: messageLength(named, { ...first, [part]: key }) - base,
       used: texts.filter((other) => other === text).length,
+      recent: recentTexts.reduce((bits, other, index) => (other === text ? bits | (1 << index) : bits), 0),
     }))
   }
-  const mixLists = MIX.map(optionsFor)
+  const mixLists = MIX_PARTS.map(optionsFor)
   const closingLists = CLOSING.map(optionsFor)
   const shortestClosing = closingLists.reduce(
     (total, list) => total + Math.min(...list.map((option) => option.extra)),
@@ -138,22 +168,40 @@ function pickLines(
     takenMixes.set(mix, (takenMixes.get(mix) ?? 0) + 1)
   }
   const currentMix = current && mixOf(current, pools)
-  // Larger than any sum of line counts, so a mix nobody has always wins
-  const perRepeat = MIX.length * taken.length + 1
+  const currentTexts = current && MIX_PARTS.map((part) => textFor(part, pools, current))
+  // A shuffle is about this person, so other lines than they have now come before using every line as often. That would
+  // leave only a few mixes to go round.
+  const preference = (options: Option[]) =>
+    currentTexts ? options.filter((option, index) => option.text === currentTexts[index]).length : sum(options, 'used')
+  // Larger than any preference, so being unlike the recent messages comes before using every line as often
+  const perStep = MIX_PARTS.length * taken.length + 1
+  // Larger than any likeness, so a mix nobody in the list has always wins
+  const perRepeat = 3 * perStep
 
-  const mix = pickLowest(
-    mixLists,
-    (options) => {
-      if (base + sum(options, 'extra') + shortestClosing > limit) return null
-      const used = sum(options, 'used')
-      // A mix can only be taken, or be the current one, when someone has each of its lines
-      if (options.some((option) => option.used === 0)) return used
-      const id = JSON.stringify(options.map((option) => option.text))
-      if (id === currentMix) return null
-      return (takenMixes.get(id) ?? 0) * perRepeat + used
-    },
-    random,
-  )
+  // Mixes that nobody has and that are not like a recent message
+  let fresh = 0
+  const pickMix = (closeIsFine: boolean) =>
+    pickLowest(
+      mixLists,
+      (options) => {
+        if (base + sum(options, 'extra') + shortestClosing > limit) return null
+        const like = likeness(options)
+        const score = (closeIsFine && like === 1 ? 0 : like) * perStep + preference(options)
+        // A mix can only be taken, or be the current one, when someone has each of its lines
+        if (options.every((option) => option.used > 0)) {
+          const id = JSON.stringify(options.map((option) => option.text))
+          if (id === currentMix) return null
+          const times = takenMixes.get(id)
+          if (times) return times * perRepeat + score
+        }
+        if (like === 0) fresh += 1
+        return score
+      },
+      random,
+    )
+  let mix = pickMix(false)
+  // Shuffling the same person again and again would go round the few fresh ones, so close ones get a chance too
+  if (current && fresh < ENOUGH_FRESH && random() * ENOUGH_FRESH >= fresh) mix = pickMix(true)
 
   const closingFor = (length: number, accept: (options: Option[]) => boolean) =>
     pickLowest(
@@ -190,7 +238,7 @@ function pickLines(
   return (
     closing &&
     toPicks(
-      MIX.map((part) => current[part]),
+      MIX_PARTS.map((part) => current[part]),
       closing,
     )
   )
@@ -201,7 +249,7 @@ function shortestLines(name: string, context: ShuffleContext): Picks {
   const { pools, selection } = context
   const named = { ...context, name }
   const picks = { ...EMPTY_SELECTION.picks }
-  for (const part of [...MIX, ...CLOSING]) {
+  for (const part of [...MIX_PARTS, ...CLOSING]) {
     if (selection.locks[part]) {
       picks[part] = selection.picks[part]
       continue
@@ -220,7 +268,7 @@ function shortestLines(name: string, context: ShuffleContext): Picks {
 
 function stillWorks(row: BatchRow, context: ShuffleContext): boolean {
   const { pools, limit } = context
-  const available = [...MIX, ...CLOSING].every((part) => {
+  const available = [...MIX_PARTS, ...CLOSING].every((part) => {
     const { candidates } = pools[part]
     return candidates.length === 0
       ? row.picks[part] === null
