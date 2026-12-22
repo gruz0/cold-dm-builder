@@ -193,11 +193,11 @@ describe('buildPools', () => {
     expect(pools.context.field).toBe('service')
   })
 
-  it('keeps "gone independent" for people who knew you', () => {
+  it('keeps "not sure if you knew" for people who knew you', () => {
     const texts = (relationship: 'new' | 'known') =>
       buildPools(settings({ purposeId: 'services', relationship })).context.candidates.map((c) => c.text)
-    expect(texts('new').some((text) => text.includes('gone independent'))).toBe(false)
-    expect(texts('known')).toContain("I've gone independent, and these days I fix billing for startups.")
+    expect(texts('new').some((text) => text.includes('Not sure if you knew'))).toBe(false)
+    expect(texts('known')).toContain('Not sure if you knew, but these days I fix billing for startups.')
   })
 
   it('keeps openers for the other relationship out', () => {
@@ -371,7 +371,7 @@ describe('lines that cannot be picked yet', () => {
 
   it('name every missing detail', () => {
     const lines = unavailable({ purposeId: 'hiring', fields: { ...FILLED, role: '', company: '' } }, 'context')
-    expect(lines).toHaveLength(3)
+    expect(lines).toHaveLength(settings({ purposeId: 'hiring' }).purpose.context.length)
     for (const line of lines) {
       // Named in the order the line uses them
       expect(line.reason).toMatch(/^Add your (role and your company|company and your role) to use it\.$/)
@@ -928,9 +928,33 @@ describe('following up', () => {
   })
 
   it('has its lines whether or not "talked before" was saved', () => {
+    const { openers, context, ask } = settings({ purposeId: 'followup' }).purpose
     for (const relationship of ['new', 'known'] as const) {
       const pools = buildPools(settings({ purposeId: 'followup', relationship }))
-      for (const part of ['opener', 'context', 'ask'] as const) expect(pools[part].candidates).toHaveLength(3)
+      expect(pools.opener.candidates).toHaveLength(openers.new.length)
+      expect(pools.context.candidates).toHaveLength(context.length)
+      expect(pools.ask.candidates).toHaveLength(ask.length)
     }
+  })
+})
+
+describe('just connected', () => {
+  it('is a direct message whatever format is saved', () => {
+    expect(effectiveFormat(settings({ purposeId: 'connected' }).purpose, 'request')).toBe('dm')
+  })
+
+  it('has every opener whether or not "talked before" was saved', () => {
+    const { openers } = settings({ purposeId: 'connected' }).purpose
+    for (const relationship of ['new', 'known'] as const) {
+      const pools = buildPools(settings({ purposeId: 'connected', relationship }))
+      expect(pools.opener.candidates).toHaveLength(openers.new.length)
+    }
+  })
+
+  it('still has a context line before you say what you do', () => {
+    const pools = buildPools(settings({ purposeId: 'connected', fields: { ...FILLED, service: '' } }))
+    expect(pools.context.candidates.map((c) => c.text)).toEqual([
+      "I like to know a bit about the people I'm connected to.",
+    ])
   })
 })

@@ -17,11 +17,26 @@ While job hunting I wrote short messages to founders, CEOs and CTOs, including p
 
 Most "LinkedIn message generators" are AI wrappers, and their output reads like AI. This one picks from lines written by hand and lets you mix them. The lines are in [`src/content.ts`](src/content.ts).
 
+## How many messages it can make
+
+The built-in lines make **1,518 different direct messages**, counting every mix of opener, context and ask:
+
+| Purpose | Never talked | Talked before |
+| --- | ---: | ---: |
+| Looking for a role | 648 | 378 |
+| Hiring | 100 | 80 |
+| Reconnecting | – | 80 |
+| Offering services | 72 | 64 |
+| Following up | 60 | – |
+| Just connected | 36 | – |
+
+That's before the sign-offs, your own lines and your P.S. A connection request has fewer, because lines that assume you're already connected are left out and the whole message has to fit in 300 characters.
+
 ## What it does
 
-- Five purposes: looking for a role, hiring, reconnecting, offering services (for freelancers and consultants), and following up on a message that got no reply. A first visit asks one question at a time (your name, purpose, the recipient's name, talked before, your details) and then shows the builder. Reconnecting and following up skip "talked before" and the details, since they only need your name. A name entered first greets you in the next question ("Alex, what do you want to do?") and goes under your sign-off. After that, the card is headed by the purpose, and the pencil next to it asks the first question again
-- Never talked or talked before, which decides which openers can be picked (reconnecting always means talked before, and following up has its own openers)
-- Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to LinkedIn's 300 characters, counted live including the name, the P.S. and the sign-off. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up is a direct message only, so it has no toggle
+- Six purposes: looking for a role, hiring, reconnecting, offering services (for freelancers and consultants), following up on a message that got no reply, and saying hello to someone you've just connected with. A first visit asks one question at a time (your name, purpose, the recipient's name, talked before, your details) and then shows the builder. Reconnecting and following up skip "talked before" and the details, since they only need your name, and just connected skips only "talked before". A name entered first greets you in the next question ("Alex, what do you want to do?") and goes under your sign-off. After that, the card is headed by the purpose, and the pencil next to it asks the first question again
+- Never talked or talked before, which decides which openers can be picked (reconnecting always means talked before, and following up and just connected have their own openers)
+- Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to LinkedIn's 300 characters, counted live including the name, the P.S. and the sign-off. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up and just connected are direct messages only, so they have no toggle
 - Shuffle one part (opener, context, ask, sign-off, P.S.) or all of them, and lock a part to keep it. The row buttons are icons, with a key above the rows: the arrow leaves an empty line before the opener, context or ask, if the message reads better broken up, the crossed arrows shuffle that part, and the padlock locks it
 - The opener, sign-off and P.S. each have an on/off switch at the top of their gear panel (a part that is off is dimmed and marked "Off" in its row). The opener can be switched off for a shorter message. The greeting then stands on its own line ("Hi Sarah," and an empty line), because the context and ask start with a capital letter
 - `a` or `an` guessed from the role, with a button to fix it (for "a UX designer" or "an MBA intern")
