@@ -280,6 +280,44 @@ function lineSources(part: OwnLinePart, settings: Settings): Source[] {
   return sources
 }
 
+// Whether two lines would read the same: spaces, capitals and the kind of apostrophe do not make another line
+export function isSameLine(a: string, b: string): boolean {
+  const plain = (text: string) => text.replace(/\s+/g, ' ').replace(/[‘’]/g, "'").trim().toLowerCase()
+  return plain(a) === plain(b)
+}
+
+// Why an edited copy of a built-in line cannot be saved, or null when it can
+export function copyProblem(part: OwnLinePart, text: string, settings: Settings): string | null {
+  const problem = ownLineProblem(text, settings.purpose)
+  if (problem) return problem
+  // The same line twice would be picked twice as often
+  const taken = lineSources(part, settings).some((line) => isSameLine(line.text, text))
+  return taken ? 'You already have this line. Change it a bit more.' : null
+}
+
+// The user's own version of a built-in line. It can be used where the original can. Null when there is no such line.
+export function copyBuiltIn(
+  part: OwnLinePart,
+  key: string,
+  text: string,
+  id: string,
+  settings: Settings,
+): OwnLine | null {
+  const { purpose } = settings
+  const relationship = effectiveRelationship(purpose, settings.relationship)
+  const lines = part === 'opener' ? purpose.openers[relationship] : purpose[part]
+  const original = lines.find((line) => line.text === key)
+  if (!original) return null
+  return {
+    id,
+    purposeId: purpose.id,
+    part,
+    relationship: part === 'opener' ? relationship : (original.only ?? 'both'),
+    text: text.trim(),
+    ...(original.dmOnly ? { dmOnly: true } : {}),
+  }
+}
+
 function builtInPool(part: OwnLinePart, settings: Settings): Pool {
   const sources = lineSources(part, settings)
   const article = resolveArticle(settings.fields.role, settings.articleOverride)
