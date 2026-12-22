@@ -19,7 +19,7 @@ export function ConfirmPanel({ question, confirmLabel, cancelLabel, onConfirm, o
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the panel; the question names the group
     <div role="group" aria-labelledby={id} className="border-destructive space-y-3 border p-3">
-      <p id={id} className="max-w-md text-sm">
+      <p id={id} className="max-w-md text-sm wrap-anywhere">
         {question}
       </p>
       <div className="flex flex-wrap gap-2">

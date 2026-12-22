@@ -1,25 +1,11 @@
 import { Check, Link } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { copyText } from '../lib/clipboard'
+import { CopyStatus } from './copy-status'
 import { Button } from './ui/button'
+import { useCopy } from './use-copy'
 
 // Give it the link as its key, so "copied" is never said about an earlier one
 export function CopyLink({ link }: { link: string }) {
-  const [result, setResult] = useState<'copied' | 'failed' | null>(null)
-  const [justCopied, setJustCopied] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  async function copy() {
-    // Emptied first, so that copying again is said again
-    setResult(null)
-    const copied = await copyText(link)
-    setResult(copied ? 'copied' : 'failed')
-    setJustCopied(copied)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setJustCopied(false), 2000)
-  }
+  const { result, justCopied, copy } = useCopy()
 
   return (
     <section className="space-y-2" aria-labelledby="share-choices">
@@ -36,16 +22,16 @@ export function CopyLink({ link }: { link: string }) {
         variant="outline"
         size="sm"
         className="h-auto min-h-8 py-1 whitespace-normal"
-        onClick={copy}
+        onClick={() => copy(link)}
       >
         {justCopied ? <Check /> : <Link />}
         Copy a link with these choices
       </Button>
-      {/* Hidden from view while empty, not removed: a region that was not there is not read out */}
-      <p role="status" className={result ? 'text-muted-foreground text-sm break-words' : 'sr-only'}>
-        {result === 'copied' && 'Link copied.'}
-        {result === 'failed' && `Could not copy. Select the link and copy it yourself: ${link}`}
-      </p>
+      <CopyStatus
+        result={result}
+        copied="Link copied."
+        failed={`Could not copy. Select the link and copy it yourself: ${link}`}
+      />
     </section>
   )
 }

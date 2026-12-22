@@ -1,12 +1,13 @@
 import { Check, Copy, FolderOpen, Upload } from 'lucide-react'
 import { type ChangeEvent, type ReactNode, useId, useRef, useState } from 'react'
-import { copyText } from '../lib/clipboard'
 import { describeIssues, parseSnapshot, type SetupSource } from '../lib/snapshot'
 import type { LoadIssue } from '../lib/storage'
 import { ConfirmPanel } from './confirm-panel'
+import { CopyStatus } from './copy-status'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
 import { Textarea } from './ui/textarea'
+import { useCopy } from './use-copy'
 
 // `added` is how many copied messages came with it that were not here yet
 export type LoadResult = { error: string } | { issues: LoadIssue[]; added: number }
@@ -26,6 +27,24 @@ function plural(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
+function CopyReport({ issues }: { issues: LoadIssue[] }) {
+  const { result, justCopied, copy } = useCopy()
+
+  return (
+    <div className="space-y-2">
+      <Button type="button" variant="outline" size="sm" onClick={() => copy(describeIssues(issues))}>
+        {justCopied ? <Check /> : <Copy />}
+        {justCopied ? 'Copied' : 'Copy this report'}
+      </Button>
+      <CopyStatus
+        result={result}
+        copied="Report copied."
+        failed="Could not copy. Select the report and copy it yourself."
+      />
+    </div>
+  )
+}
+
 interface SetupLoaderProps {
   label: string
   // What loading will replace, said before it happens
@@ -40,7 +59,6 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
   const [pasted, setPasted] = useState('')
   const [error, setError] = useState<{ text: string; source: SetupSource } | null>(null)
   const [issues, setIssues] = useState<LoadIssue[]>([])
-  const [reportCopied, setReportCopied] = useState(false)
   const [loaded, setLoaded] = useState<{ added: number } | null>(null)
   // Loading replaces what is saved, so it is asked once
   const [pending, setPending] = useState<Pending | null>(null)
@@ -96,7 +114,6 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
 
   function load({ text, source }: Pending) {
     const result = onLoad(text, source)
-    setReportCopied(false)
     if ('error' in result) {
       reject(result.error, source)
       return
@@ -107,10 +124,6 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
     setLoaded({ added: result.added })
     // The button that was clicked is gone, so the keyboard goes to the result
     queueMicrotask(() => resultText.current?.focus())
-  }
-
-  async function copyReport() {
-    setReportCopied(await copyText(describeIssues(issues)))
   }
 
   const skipped = issues.some((issue) => issue.skipped)
@@ -135,14 +148,7 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
           forgetResult()
         }}
       />
-      <input
-        ref={fileInput}
-        type="file"
-        accept=".json,application/json"
-        aria-label="Setup file"
-        hidden
-        onChange={chooseFile}
-      />
+      <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={chooseFile} />
       {pending ? (
         <ConfirmPanel
           question={pending.question}
@@ -186,40 +192,41 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
           {error.text}
         </p>
       )}
-      {/* Always there, so that a screen reader hears the report arrive */}
-      <div role="status" className={issues.length > 0 ? 'border-destructive space-y-3 border p-3 text-sm' : 'sr-only'}>
-        {issues.length > 0 && (
-          <>
-            <p className="font-medium">
-              Loaded, but {skipped ? 'some lines were left out' : 'something has a problem'}
-            </p>
-            {[true, false].map((left) => {
-              const group = issues.filter((issue) => issue.skipped === left)
-              if (group.length === 0) return null
-              return (
-                <div key={String(left)} className="space-y-1">
-                  <p className="text-muted-foreground">{left ? 'Left out:' : 'Loaded, but with a problem:'}</p>
-                  <ul className="list-disc space-y-1 pl-5">
-                    {group.map((issue) => (
-                      <li key={`${issue.what}-${issue.why}`}>
-                        <span className="font-medium">{issue.what}</span>: {issue.why}.
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )
-            })}
-            <Button type="button" variant="outline" size="sm" onClick={copyReport}>
-              {reportCopied ? <Check /> : <Copy />}
-              {reportCopied ? 'Copied' : 'Copy this report'}
-            </Button>
-          </>
-        )}
-      </div>
+      {/* Above the report, so the keyboard does not land past it */}
       <p ref={resultText} tabIndex={-1} role="status" className="text-muted-foreground text-sm outline-none">
         {loaded &&
           (loaded.added > 0 ? `Setup loaded, with ${plural(loaded.added, 'copied message')} added.` : 'Setup loaded.')}
       </p>
+      <div className={issues.length > 0 ? 'border-destructive space-y-3 border p-3 text-sm' : 'sr-only'}>
+        {/* Always there, so that a screen reader hears the report arrive. The button is outside it, or using it would read
+            the whole report again. */}
+        <div role="status" className="space-y-3">
+          {issues.length > 0 && (
+            <>
+              <p className="font-medium">
+                Loaded, but {skipped ? 'some lines were left out' : 'something has a problem'}
+              </p>
+              {[true, false].map((left) => {
+                const group = issues.filter((issue) => issue.skipped === left)
+                if (group.length === 0) return null
+                return (
+                  <div key={String(left)} className="space-y-1">
+                    <p className="text-muted-foreground">{left ? 'Left out:' : 'Loaded, but with a problem:'}</p>
+                    <ul className="list-disc space-y-1 pl-5">
+                      {group.map((issue) => (
+                        <li key={`${issue.what}-${issue.why}`} className="wrap-anywhere">
+                          <span className="font-medium">{issue.what}</span>: {issue.why}.
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              })}
+            </>
+          )}
+        </div>
+        {issues.length > 0 && <CopyReport issues={issues} />}
+      </div>
     </div>
   )
 }

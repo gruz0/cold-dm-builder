@@ -146,7 +146,7 @@ function lostMessages(saved: unknown, read: SentMessage[]): LoadIssue[] {
   return [
     {
       what: `${lost} copied ${lost === 1 ? 'message' : 'messages'}`,
-      why: 'something in them is missing, repeated or not known to this app',
+      why: 'incomplete, repeated or not known to this app',
       skipped: true,
     },
   ]
