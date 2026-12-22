@@ -81,7 +81,7 @@ export function SimpleLinesPanel({
 
       <section className="space-y-2">
         <div>
-          <h3 className="text-sm font-medium">{heading}</h3>
+          <h3 className="text-base font-semibold">{heading}</h3>
           <p className="text-muted-foreground text-sm">{on ? introOn : introOff}</p>
         </div>
 
@@ -111,7 +111,7 @@ export function SimpleLinesPanel({
           examples.length > 0 && (
             <div className="text-muted-foreground space-y-1 text-sm">
               <p>No lines yet. For example:</p>
-              <ul className="space-y-1 italic">
+              <ul className="space-y-1">
                 {examples.map((example) => (
                   <li key={example}>{example}</li>
                 ))}

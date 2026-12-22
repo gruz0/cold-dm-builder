@@ -47,6 +47,8 @@ describe('the built pages', () => {
       )
       const count = pageLines(page).reduce((total, { lines }) => total + lines.length, 0)
       expect(list.match(/<li/g), page.slug).toHaveLength(count)
+      // It leads back to the question, which cannot be used before the app starts
+      expect(list).toMatch(/<div inert=""><button[^>]*>.*Write my message<\/button>/)
     }
     expect(files['index.html']).not.toContain('id="all-lines"')
   })

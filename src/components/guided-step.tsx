@@ -76,6 +76,14 @@ function exampleNote(step: Step, purpose: Purpose): string | null {
   return 'You’ll get the message you picked. Fill in all the details to keep every line.'
 }
 
+// Takes someone who has read on down the page back to the question
+export function focusQuestion() {
+  const heading = document.getElementById('question')
+  const field = heading?.closest('[data-slot=card]')?.querySelector<HTMLElement>('input')
+  ;(field ?? heading)?.focus({ preventScroll: true })
+  heading?.scrollIntoView()
+}
+
 function ChoiceButton({
   label,
   description,
@@ -185,7 +193,13 @@ export function GuidedStep(props: GuidedStepProps) {
               {step === 'purpose' ? `Step ${position}` : `Step ${position} of ${steps.length}`}
             </p>
           )}
-          <h2 ref={heading} tabIndex={-1} className="font-typed text-2xl font-bold outline-none">
+          {/* The margin leaves the step above it in view */}
+          <h2
+            ref={heading}
+            id="question"
+            tabIndex={-1}
+            className="font-typed scroll-mt-16 text-2xl font-bold outline-none"
+          >
             {question.title}
           </h2>
           {question.hint && <p className="text-muted-foreground text-sm">{question.hint}</p>}

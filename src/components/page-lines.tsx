@@ -1,8 +1,17 @@
+import { ArrowUp } from 'lucide-react'
 import { type PurposePage, pageLines } from '../pages'
+import { Button } from './ui/button'
 
 // Every line the builder can pick for a purpose, for someone who wants to read them before answering anything.
 // Also written into the HTML at build time, so it has no state and reads nothing from the browser.
-export function PageLines({ page }: { page: PurposePage }) {
+export function PageLines({
+  page,
+  onStart,
+}: {
+  page: PurposePage
+  // Goes back up to the question. Null in the HTML that is there before the app starts.
+  onStart: (() => void) | null
+}) {
   return (
     <section aria-labelledby="all-lines" className="rule-top w-full max-w-4xl space-y-6 pt-5">
       <div className="space-y-1">
@@ -17,7 +26,7 @@ export function PageLines({ page }: { page: PurposePage }) {
       <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
         {pageLines(page).map(({ title, lines }) => (
           <div key={title} className="min-w-0">
-            <h3 className="border-b pb-2 text-sm font-medium">{title}</h3>
+            <h3 className="border-b pb-2 text-base font-semibold">{title}</h3>
             <ul>
               {lines.map(({ text, note }) => (
                 <li key={text} className="border-b py-2">
@@ -28,6 +37,12 @@ export function PageLines({ page }: { page: PurposePage }) {
             </ul>
           </div>
         ))}
+      </div>
+      <div inert={!onStart}>
+        <Button type="button" variant="outline" onClick={onStart ?? undefined}>
+          <ArrowUp />
+          Write my message
+        </Button>
       </div>
     </section>
   )

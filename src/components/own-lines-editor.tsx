@@ -167,7 +167,7 @@ export function OwnLinesEditor({
   return (
     <section aria-labelledby={`${id}-title`} className="space-y-2">
       <div>
-        <h3 id={`${id}-title`} className="text-sm font-medium">
+        <h3 id={`${id}-title`} className="text-base font-semibold">
           {config.title}
         </h3>
         <p className="text-muted-foreground text-sm">{config.hint}</p>
