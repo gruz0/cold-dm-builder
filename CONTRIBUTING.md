@@ -63,7 +63,7 @@ bun run dev
 The look is called "Carbon copy": a typed letter. Keep new screens to it.
 
 - **Rules, not boxes.** A section starts with a double rule (`rule-top`) and a `label-caps` heading. No rounded corners and no drop shadows.
-- **Three fonts.** IBM Plex Sans (`font-sans`) for the interface, IBM Plex Mono for headings (`label-caps`), and Courier Prime (`font-typed`) for anything that is, or goes into, the message: the message itself, the lines and the fields. They are served with the app from the `@fontsource` packages imported in `src/main.tsx`. Don't link a font service.
+- **Three fonts.** IBM Plex Sans (`font-sans`) for the interface, IBM Plex Mono for headings (`label-caps`), and Courier Prime (`font-typed`) for anything that is, or goes into, the message: the message itself, the lines and the fields. They are served with the app from the `@fontsource` packages imported in `src/main.tsx`. Don't link a font service. Until they arrive, the text is shown in the "Fallback" fonts in `src/styles.css`, which are sized to match so that nothing moves. After changing a font, measure those numbers again.
 - **One accent**, carbon blue (`primary`). The solid fill is for the main action only.
 - **The message's parts** have a highlighter colour each (`part-*`), used under the text (`marker`) and on the part's row. The row's label says the same, for anyone who can't tell the colours apart.
 - **A sheet of paper** (`sheet`) is only for a message or an example of one.
