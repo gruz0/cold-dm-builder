@@ -19,7 +19,7 @@ Most "LinkedIn message generators" are AI wrappers, and their output reads like 
 
 ## How many messages it can make
 
-The built-in lines make **1,518 different direct messages**, counting every mix of opener, context and ask:
+The built-in lines make **1,638 different direct messages**, counting every mix of opener, context and ask:
 
 | Purpose | Never talked | Talked before |
 | --- | ---: | ---: |
@@ -29,17 +29,19 @@ The built-in lines make **1,518 different direct messages**, counting every mix 
 | Offering services | 72 | 64 |
 | Following up | 60 | – |
 | Just connected | 36 | – |
+| Asking for an intro | 60 | 60 |
 
 That's before the sign-offs, your own lines and your P.S. A connection request has fewer, because lines that assume you're already connected are left out and the whole message has to fit in 300 characters.
 
 ## What it does
 
-- Six purposes: looking for a role, hiring, reconnecting, offering services (for freelancers and consultants), following up on a message that got no reply, and saying hello to someone you've just connected with. A first visit asks one question at a time (your name, purpose, the recipient's name, talked before, your details) and then shows the builder. Reconnecting and following up skip "talked before" and the details, since they only need your name, and just connected skips only "talked before". A name entered first greets you in the next question ("Alex, what do you want to do?") and goes under your sign-off. After that, the card is headed by the purpose, and the pencil next to it asks the first question again
+- Seven purposes: looking for a role, hiring, reconnecting, offering services (for freelancers and consultants), following up on a message that got no reply, saying hello to someone you've just connected with, and asking for an intro to someone they may know. A first visit asks one question at a time (your name, purpose, the recipient's name, talked before, your details) and then shows the builder. Reconnecting and following up skip "talked before" and the details, since they only need your name, and just connected skips only "talked before". A name entered first greets you in the next question ("Alex, what do you want to do?") and goes under your sign-off. After that, the card is headed by the purpose, and the pencil next to it asks the first question again
 - Never talked or talked before, which decides which openers can be picked (reconnecting always means talked before, and following up and just connected have their own openers)
 - Direct message or connection request, chosen with the toggle beside the character count. A connection request is held to LinkedIn's 300 characters, counted live including the name, the P.S. and the sign-off. Shuffling only picks lines that keep it within the limit, and openers that assume you're already connected are left out. Following up and just connected are direct messages only, so they have no toggle
 - Shuffle one part (opener, context, ask, sign-off, P.S.) or all of them, and lock a part to keep it. The row buttons are icons, with a key above the rows: the arrow leaves an empty line before the opener, context or ask, if the message reads better broken up, the crossed arrows shuffle that part, and the padlock locks it
 - Back returns to the message before the last shuffle, up to 20 steps. Locked parts stay as they are, and in a connection request it skips messages over 300 characters. The steps are forgotten when you reload the page or change the purpose
 - The opener, sign-off and P.S. each have an on/off switch at the top of their gear panel (a part that is off is dimmed and marked "Off" in its row). The opener can be switched off for a shorter message. The greeting then stands on its own line ("Hi Sarah," and an empty line), because the context and ask start with a capital letter
+- Asking for an intro has two details of its own: who you want to meet, and what you want to talk to them about. They're typed for each message and never saved, and they're left out of the setup and the AI prompt you can copy
 - `a` or `an` guessed from the role, with a button to fix it (for "a UX designer" or "an MBA intern")
 - A sign-off row between the ask and the P.S., with a few closings ("Best regards,", "Best,", "Thanks," and more) and your own, picked, shuffled and locked like the other parts. Your name goes on the line under it. Without a name, the preview shows a note instead of a lone closing, and nothing of it is copied. Switch the sign-off off to leave just the name
 - Your own P.S. lines, under the P.S. row's gear, where you can also write, edit and delete them. Click one to use it, like the other parts. The app ships none, because a fun fact only works if it's yours
@@ -49,11 +51,11 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 - Copy puts the plain text on the clipboard
 - "Several people at once" takes a list of first names (up to 100) and makes a message for each, with the purpose, details and format you already chose. No two people get the same opener, context and ask while there is an unused mix left, and each line is used about as often as the others. When the mixes run out, it says so. A locked part is the same for everyone. Each message can be shuffled and copied on its own, the list shows which ones you've copied, and a connection request is held to 300 characters with that person's name
 - "Write your own lines with your AI" gives you a prompt to paste into the AI you use: the instructions from [`SETUP.md`](public/SETUP.md) plus the built-in lines and your current setup. It hands back a setup, which you paste into the same panel. The app calls no AI itself. Agents that open links can start from [`AGENTS.md`](https://gruz0.github.io/cold-dm-builder/AGENTS.md)
-- "Reporting a problem?" at the bottom copies your whole setup (details, P.S. and sign-off lines, own lines, current picks and locks, and a diagnosis of why each own line is or isn't used) as JSON, and loads one back after asking once, because it replaces what is saved, so a problem can be reproduced. The recipient's name is left out
+- "Reporting a problem?" at the bottom copies your whole setup (details, P.S. and sign-off lines, own lines, current picks and locks, and a diagnosis of why each own line is or isn't used) as JSON, and loads one back after asking once, because it replaces what is saved, so a problem can be reproduced. The recipient's name is left out, and so is anyone you want to be introduced to
 
 ## Data and privacy
 
-Everything runs in the browser. There is no backend, no account and no AI. The prompt for your own AI holds your details and lines, and goes only where you paste it. Your details, P.S. lines and sign-off lines are kept in your browser's `localStorage` on your device only, and the recipients' names are never saved. The app works with storage blocked, it just doesn't remember.
+Everything runs in the browser. There is no backend, no account and no AI. The prompt for your own AI holds your details and lines, and goes only where you paste it. Your details, P.S. lines and sign-off lines are kept in your browser's `localStorage` on your device only, and the recipients' names, and who you want to be introduced to and why, are never saved. The app works with storage blocked, it just doesn't remember.
 
 The app uses cookie-free Umami analytics on its production host for page visits and two fixed actions (a message shown, a message copied). Nothing you type is part of them.
 

@@ -9,6 +9,8 @@ const FILLED = {
   company: 'Acme',
   service: 'fix billing',
   signature: 'Alex',
+  target: 'someone on the payments team at Acme',
+  reason: 'how they handle merchant onboarding',
 }
 
 function allLines(): { where: string; line: Line }[] {
@@ -21,7 +23,7 @@ function allLines(): { where: string; line: Line }[] {
 }
 
 describe('the lines', () => {
-  it('has lines for all six purposes', () => {
+  it('has lines for all seven purposes', () => {
     expect(PURPOSES.map((purpose) => purpose.id)).toEqual([
       'role',
       'hiring',
@@ -29,6 +31,7 @@ describe('the lines', () => {
       'services',
       'followup',
       'connected',
+      'intro',
     ])
   })
 

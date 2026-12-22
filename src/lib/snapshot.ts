@@ -1,11 +1,12 @@
+import type { Fields } from '../content'
 import {
+  buildPools,
   composeMessage,
   countCharacters,
   EMPTY_SELECTION,
   effectiveRelationship,
   explainOwnLines,
   type OwnLine,
-  type Pools,
   type PsLine,
   type Selection,
   type Settings,
@@ -13,7 +14,8 @@ import {
 import { type LoadIssue, type Profile, parseProfile, readOwnLines, readProfileIssues, readPsLines } from './storage'
 
 // A copy of everything that decides what the builder shows, so a problem can be reproduced somewhere else.
-// The recipient's name is left out: it is never saved, and a bug does not depend on it.
+// The recipient's name is left out, and so is who they are asked to introduce and why: none of it is ever saved, and a
+// bug does not depend on it.
 const APP = 'cold-dm-builder'
 const VERSION = 1
 
@@ -29,7 +31,6 @@ interface SnapshotState {
 
 interface SnapshotInput extends SnapshotState {
   settings: Settings
-  pools: Pools
 }
 
 // The part of a copy that a load reads back
@@ -42,7 +43,17 @@ export function createSetup(state: SnapshotState): string {
   return JSON.stringify(loadable(state), null, 2)
 }
 
-export function createSnapshot({ settings, pools, ...state }: SnapshotInput): string {
+// Shows that a field was filled in, without saying what with
+function hidden(field: 'target' | 'reason', fields: Fields): string {
+  return fields[field].trim() ? `{${field}}` : ''
+}
+
+export function createSnapshot({ settings, ...state }: SnapshotInput): string {
+  const { fields } = settings
+  const pools = buildPools({
+    ...settings,
+    fields: { ...fields, target: hidden('target', fields), reason: hidden('reason', fields) },
+  })
   // Composed here, without a name, so the recipient cannot end up in the copy by accident
   const message = composeMessage({
     name: '',

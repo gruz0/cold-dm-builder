@@ -36,7 +36,8 @@ export function SetupSnapshot({ getSnapshot, onLoad }: SetupSnapshotProps) {
           <p className="text-muted-foreground text-sm">
             This is everything that decides what you see: your details, sign-off and P.S. lines, own lines and the
             current picks and locks, plus a short diagnosis of why each of your own lines is or isn’t used. The
-            recipient’s name is left out. Nothing is sent anywhere: you choose where to paste it.
+            recipient’s name is left out, and so is anyone you want to be introduced to. Nothing is sent anywhere: you
+            choose where to paste it.
           </p>
 
           <div className="space-y-2">

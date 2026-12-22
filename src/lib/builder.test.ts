@@ -35,6 +35,8 @@ const FILLED: Fields = {
   company: 'Acme',
   service: 'fix billing for startups',
   signature: 'Alex',
+  target: 'someone on the payments team at Acme',
+  reason: 'how they handle merchant onboarding',
 }
 
 function settings(overrides: Partial<Settings> & { purposeId?: PurposeId } = {}): Settings {
@@ -425,7 +427,7 @@ describe('the sign-off', () => {
   })
 
   it('is the same for every purpose and relationship', () => {
-    for (const purposeId of ['role', 'hiring', 'reconnect', 'services'] as const) {
+    for (const purposeId of ['role', 'hiring', 'reconnect', 'services', 'intro'] as const) {
       expect(buildPools(onSettings({ purposeId })).signoff.candidates).toHaveLength(SIGNOFFS.length)
     }
   })
@@ -581,7 +583,7 @@ describe('the opener switch', () => {
   })
 
   it('is read well by every purpose without an opener', () => {
-    for (const purposeId of ['role', 'hiring', 'reconnect', 'services'] as const) {
+    for (const purposeId of ['role', 'hiring', 'reconnect', 'services', 'intro'] as const) {
       const pools = buildPools(off({ purposeId, relationship: 'known' }))
       const { picks } = reconcile(EMPTY_SELECTION, pools, cycle(0))
       const { text } = composeMessage({
@@ -956,5 +958,66 @@ describe('just connected', () => {
     expect(pools.context.candidates.map((c) => c.text)).toEqual([
       "I like to know a bit about the people I'm connected to.",
     ])
+  })
+})
+
+describe('asking for an intro', () => {
+  const intro = (overrides: Partial<Settings> = {}) => buildPools(settings({ purposeId: 'intro', ...overrides }))
+  const texts = (pools: Pools) => pools.context.candidates.map((line) => line.text)
+
+  it('says who you want to meet and why', () => {
+    expect(texts(intro())).toContain(
+      "I'd love to talk to someone on the payments team at Acme about how they handle merchant onboarding.",
+    )
+  })
+
+  it('asks who you want to meet first, and needs no reason for every line', () => {
+    const empty = intro({ fields: { ...FILLED, target: '', reason: '' } })
+    expect(empty.context.candidates).toEqual([])
+    expect(empty.context.field).toBe('target')
+    expect(empty.context.note).toBe('Add who you want to meet to get this line.')
+    expect(texts(intro({ fields: { ...FILLED, reason: '' } }))).toEqual([
+      "I'm trying to reach someone on the payments team at Acme, and I noticed you might know them.",
+    ])
+  })
+
+  it('reads well when the reason is typed with "about" or a full stop', () => {
+    for (const reason of ['about their billing', ' About  their billing. ', 'their billing?']) {
+      expect(texts(intro({ fields: { ...FILLED, target: 'Maria', reason } })), reason).toEqual([
+        "I'd love to talk to Maria about their billing.",
+        "I'm trying to reach Maria, and I noticed you might know them.",
+        'I want to ask Maria about their billing, and I thought you might know them.',
+      ])
+    }
+  })
+
+  it('uses every line in some connection request that fits', () => {
+    for (const relationship of ['new', 'known'] as const) {
+      const pools = intro({ relationship, format: 'request', signoffOn: true })
+      const context: ShuffleContext = {
+        selection: EMPTY_SELECTION,
+        pools,
+        format: 'request',
+        name: 'Sarah',
+        signature: 'Alex',
+        openerOn: true,
+        signoffOn: true,
+        psOn: false,
+      }
+      const shortest = (part: 'opener' | 'context' | 'ask' | 'signoff') =>
+        pools[part].candidates.reduce((a, b) => (b.text.length < a.text.length ? b : a)).key
+      const base: Picks = {
+        opener: shortest('opener'),
+        context: shortest('context'),
+        ask: shortest('ask'),
+        signoff: shortest('signoff'),
+        ps: null,
+      }
+      for (const part of ['opener', 'context', 'ask'] as const) {
+        for (const { key } of pools[part].candidates) {
+          expect(messageLength(context, { ...base, [part]: key }), key).toBeLessThanOrEqual(CONNECTION_REQUEST_LIMIT)
+        }
+      }
+    }
   })
 })

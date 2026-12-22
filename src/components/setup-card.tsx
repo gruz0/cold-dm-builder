@@ -1,5 +1,5 @@
 import { Pencil } from 'lucide-react'
-import { type FieldId, type Purpose, RELATIONSHIPS, type Relationship } from '../content'
+import { type FieldId, type Fields, type Purpose, RELATIONSHIPS, type Relationship } from '../content'
 import type { Profile } from '../lib/storage'
 import { DetailsFields, RecipientField } from './setup-fields'
 import { Button } from './ui/button'
@@ -8,6 +8,7 @@ import { SegmentedControl } from './ui/segmented-control'
 
 interface SetupCardProps {
   profile: Profile
+  fields: Fields
   purpose: Purpose
   recipient: string
   onChangePurpose: () => void
@@ -21,6 +22,7 @@ interface SetupCardProps {
 // Every answer in one place, for changing one of them after the first-visit questions
 export function SetupCard({
   profile,
+  fields,
   purpose,
   recipient,
   onChangePurpose,
@@ -72,9 +74,10 @@ export function SetupCard({
         </div>
 
         <fieldset className="min-w-0 space-y-4 md:self-start">
-          <legend className="sr-only">Your details</legend>
+          <legend className="sr-only">Details</legend>
           <DetailsFields
             profile={profile}
+            fields={fields}
             purpose={purpose}
             onFieldChange={onFieldChange}
             onToggleArticle={onToggleArticle}

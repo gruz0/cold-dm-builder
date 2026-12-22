@@ -91,6 +91,15 @@ function hasUnknownPlaceholder(text: string): boolean {
   return placeholdersIn(text).some((name) => !fieldFor(name))
 }
 
+// As it reads inside a line. Lines put their own "I" before the service and "about" before the reason, so one typed
+// with it would say it twice. The reason can also be followed by a comma, so it loses its own full stop.
+function fieldValue(field: FieldId, fields: Fields): string {
+  const value = fields[field].trim()
+  if (field === 'service') return value.replace(/^I\s+/i, '')
+  if (field === 'reason') return value.replace(/^about\s+/i, '').replace(/[.!?]+$/, '')
+  return value
+}
+
 // Fills in a line, or returns null when a field it needs is empty
 export function fillLine(text: string, fields: Fields, article: Article): string | null {
   if (hasUnknownPlaceholder(text) || missingFields(text, fields).length > 0) return null
@@ -98,8 +107,7 @@ export function fillLine(text: string, fields: Fields, article: Article): string
   return text
     .replace(/\{([^}]*)\}/g, (_, name: string) => {
       const field = fieldFor(name) as FieldId
-      // Lines put their own "I" before the service, so one typed with it would read "I I help…"
-      const value = field === 'service' ? fields[field].trim().replace(/^I\s+/i, '') : fields[field].trim()
+      const value = fieldValue(field, fields)
       return name === 'a:role' ? `${article} ${value}` : value
     })
     .replace(/\s+/g, ' ')

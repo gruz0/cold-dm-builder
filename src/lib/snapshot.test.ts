@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PURPOSES } from '../content'
+import { EMPTY_MESSAGE_FIELDS, PURPOSES } from '../content'
 import { buildPools, EMPTY_SELECTION, type OwnLine, type PsLine, reconcile, type Settings } from './builder'
 import { createSetup, createSnapshot, describeIssues, parseSnapshot } from './snapshot'
 import { DEFAULT_PROFILE } from './storage'
@@ -15,7 +15,7 @@ function snapshotOf(ownLines: OwnLine[], signoffLines: PsLine[] = []) {
     purpose,
     relationship: profile.relationship,
     format: 'dm',
-    fields: { ...profile.fields, signature: 'Alex & Lisa' },
+    fields: { ...profile.fields, ...EMPTY_MESSAGE_FIELDS, signature: 'Alex & Lisa' },
     articleOverride: null,
     psOn: false,
     psLines: [],
@@ -33,7 +33,6 @@ function snapshotOf(ownLines: OwnLine[], signoffLines: PsLine[] = []) {
     ownLines,
     selection,
     settings,
-    pools,
   })
   return { text, profile, selection }
 }
@@ -44,6 +43,37 @@ describe('createSnapshot', () => {
     const data = JSON.parse(text)
     expect(data).toMatchObject({ app: 'cold-dm-builder', version: 1, ownLines: [stuck], psLines: [{ id: 'p1' }] })
     expect(data.diagnostics.messageWithoutName).toMatch(/^Hi,\s/)
+  })
+
+  it('shows that the details of an intro are filled in, but not what they say', () => {
+    const intro = PURPOSES.find((candidate) => candidate.id === 'intro') as (typeof PURPOSES)[number]
+    const profile = { ...DEFAULT_PROFILE, purposeId: intro.id }
+    const base: Settings = {
+      purpose: intro,
+      relationship: 'new',
+      format: 'dm',
+      fields: { ...profile.fields, target: 'Maria at Acme', reason: 'their billing' },
+      articleOverride: null,
+      psOn: false,
+      psLines: [],
+      openerOn: true,
+      signoffOn: false,
+      signoffLines: [],
+      ownLines: [],
+    }
+    const copyOf = (settings: Settings) => {
+      const selection = reconcile(EMPTY_SELECTION, buildPools(settings), () => 0)
+      return createSnapshot({ profile, psLines: [], signoffLines: [], ownLines: [], selection, settings })
+    }
+
+    const text = copyOf(base)
+    expect(text).not.toMatch(/Maria|billing/)
+    const { diagnostics } = JSON.parse(text)
+    expect(diagnostics.messageWithoutName).toContain("I'd love to talk to {target} about {reason}.")
+    expect(diagnostics.linesToPickFrom.context).toBe(intro.context.length)
+
+    const { diagnostics: withoutReason } = JSON.parse(copyOf({ ...base, fields: { ...base.fields, reason: ' ' } }))
+    expect(withoutReason.linesToPickFrom.context).toBe(1)
   })
 
   it('says why each own line is or is not in play', () => {
@@ -143,7 +173,7 @@ describe('what a load reports', () => {
     expect(issuesOf({ profile: { purposeId: 'selling', relationship: 'known', format: 7 } })).toEqual([
       {
         what: 'profile.purposeId',
-        why: '"selling" must be "role", "hiring", "reconnect", "services", "followup" or "connected", so "role" was used',
+        why: '"selling" must be "role", "hiring", "reconnect", "services", "followup", "connected" or "intro", so "role" was used',
         skipped: false,
       },
       { what: 'profile.format', why: '7 must be "dm" or "request", so "dm" was used', skipped: false },
@@ -168,7 +198,7 @@ describe('what a load reports', () => {
       'Own line 5',
     ])
     expect(issues[0].why).toBe(
-      'purposeId "selling" must be "role", "hiring", "reconnect", "services", "followup" or "connected"; part "ps" must be "opener", "context" or "ask"; relationship "sometimes" must be "new", "known" or "both"',
+      'purposeId "selling" must be "role", "hiring", "reconnect", "services", "followup", "connected" or "intro"; part "ps" must be "opener", "context" or "ask"; relationship "sometimes" must be "new", "known" or "both"',
     )
     expect(issues[1].why).toBe('the id "a" is already used by an earlier line')
     expect(issues[2].why).toBe('it is not an object')

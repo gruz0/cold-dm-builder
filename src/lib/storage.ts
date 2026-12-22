@@ -1,4 +1,4 @@
-import type { Fields, Format, PurposeId, Relationship } from '../content'
+import type { Format, PurposeId, Relationship, SavedFields } from '../content'
 import { PURPOSES } from '../content'
 import {
   type Article,
@@ -10,14 +10,15 @@ import {
   type PsLine,
 } from './builder'
 
-// Everything here lives in the visitor's own browser. The recipient's name is never stored.
+// Everything here lives in the visitor's own browser. The recipient's name is never stored, and neither is
+// who they are asked to introduce or why (see MessageFields).
 const PROFILE_KEY = 'cold-dm-builder:profile'
 const PS_KEY = 'cold-dm-builder:ps'
 const SIGNOFFS_KEY = 'cold-dm-builder:signoffs'
 const LINES_KEY = 'cold-dm-builder:lines'
 
 export interface Profile {
-  fields: Fields
+  fields: SavedFields
   articleOverride: ArticleOverride | null
   purposeId: PurposeId
   relationship: Relationship
