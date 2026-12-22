@@ -4,9 +4,11 @@ import { PURPOSES, RELATIONSHIPS } from '../content'
 import { PART_LABELS } from './builder'
 import { SUGGEST_FORM_URL, SUGGEST_MAILTO } from './suggest'
 
+const questions = form.split(/^ {2}- type: /m)
+
 // The choices of one question in the form
 function optionsOf(id: string): string[] {
-  const question = form.split(/^ {2}- type: /m).find((block) => block.includes(`    id: ${id}\n`)) ?? ''
+  const question = questions.find((block) => block.includes(`    id: ${id}\n`)) ?? ''
   return Array.from(question.matchAll(/^ {8}- (.+)$/gm), (match) => match[1])
 }
 
@@ -15,6 +17,13 @@ describe('the form for suggesting a line', () => {
     expect(optionsOf('purpose')).toEqual(PURPOSES.map(({ label }) => label))
     expect(optionsOf('part')).toEqual([PART_LABELS.opener, PART_LABELS.context, PART_LABELS.ask])
     expect(optionsOf('relationship')).toEqual([...RELATIONSHIPS.map(({ label }) => label), 'Either'])
+  })
+
+  // GitHub picks the first option of a required single choice, so skipping it would send a wrong answer
+  it('starts every single choice empty', () => {
+    const single = questions.filter((block) => block.startsWith('dropdown') && !block.includes('multiple: true'))
+    expect(single).toHaveLength(3)
+    for (const question of single) expect(question).not.toContain('required: true')
   })
 
   // GitHub would get anything added to the address, and nothing typed in the app may leave the browser
