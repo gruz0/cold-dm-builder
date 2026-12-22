@@ -18,7 +18,7 @@ export function PageLines({
         <h2 id="all-lines" className="label-caps">
           Every line it can use
         </h2>
-        <p className="text-muted-foreground max-w-2xl text-sm">
+        <p className="text-muted-foreground max-w-md text-sm">
           A message gets one of each: an opener, a context line and an ask. The opener follows the greeting, so it
           starts in lowercase. You can add lines of your own in the builder.
         </p>

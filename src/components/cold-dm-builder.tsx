@@ -427,7 +427,9 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     }
     const fitted = fitRequest(fitRequest(next, [part]))
     const line = textFor(part, derive(fitted).pools, fitted.selection.picks)
-    setState({ ...fitted, status: line ? `${said} ${PART_LABELS[part]} is now: ${line}` : said })
+    // Showing the line again does not put it back in the message. Back does.
+    const history = remember(state.history, selection.picks)
+    setState({ ...fitted, history, status: line ? `${said} ${PART_LABELS[part]} is now: ${line}` : said })
   }
 
   function hidingFor(part: Part): Hiding {
@@ -890,7 +892,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
               ? {
                   note: pools[missingPart].note,
                   field: pools[missingPart].field,
-                  onShow: pools[missingPart].allHidden ? () => showPanel(missingPart) : undefined,
+                  onShow: pools[missingPart].opensPanel ? () => showPanel(missingPart) : undefined,
                 }
               : null
           }

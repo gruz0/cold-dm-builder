@@ -1,5 +1,5 @@
 import { Check, Copy, Upload } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { type ReactNode, useId, useRef, useState } from 'react'
 import { copyText } from '../lib/clipboard'
 import { describeIssues, parseSnapshot } from '../lib/snapshot'
 import type { LoadIssue } from '../lib/storage'
@@ -13,7 +13,7 @@ export type LoadResult = { error: string } | { issues: LoadIssue[] }
 interface SetupLoaderProps {
   label: string
   // What loading will replace, said before it happens
-  hint: string
+  hint: ReactNode
   // Says why the setup could not be loaded, or what it left out or loaded with a problem
   onLoad: (text: string) => LoadResult
 }
@@ -68,7 +68,7 @@ export function SetupLoader({ label, hint, onLoad }: SetupLoaderProps) {
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <p id={`${id}-hint`} className="text-muted-foreground text-sm">
+      <p id={`${id}-hint`} className="text-muted-foreground max-w-md text-sm">
         {hint}
       </p>
       <Textarea

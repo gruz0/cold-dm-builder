@@ -91,7 +91,7 @@ const LABELS: Record<ResetItem, (count: number) => string> = {
   ownLines: (count) => `${count} of your openers, context lines and asks`,
   signoffLines: (count) => `${count} of your sign-off lines`,
   psLines: (count) => `${count} of your P.S. lines`,
-  hiddenLines: () => 'your list of hidden lines (they come back)',
+  hiddenLines: () => 'your list of hidden lines',
   name: () => 'your name',
   details: () => 'your role, company, kind of company and what you do',
   choices: () => 'your choices (purpose, talked before, message type, which parts are on, line breaks and locks)',

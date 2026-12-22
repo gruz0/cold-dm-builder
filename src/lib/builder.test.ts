@@ -462,13 +462,13 @@ describe('hidden lines', () => {
 
   it('leave a note that leads to them when every line of a part is hidden', () => {
     const { ask } = pools({ hiddenLines: every('role', 'ask') })
-    expect(ask).toMatchObject({ candidates: [], unavailable: [], allHidden: true })
+    expect(ask).toMatchObject({ candidates: [], unavailable: [], opensPanel: true })
     expect(ask.note).toBe('You hid every ask that fits here. Show one again, or write your own.')
 
     const own: OwnLine = { id: 'a', purposeId: 'role', part: 'ask', relationship: 'both', text: 'Any leads?' }
     const withOwn = pools({ hiddenLines: every('role', 'ask'), ownLines: [own] }).ask
     expect(withOwn.candidates.map((line) => line.key)).toEqual(['own:a'])
-    expect(withOwn.allHidden).toBeUndefined()
+    expect(withOwn.opensPanel).toBeUndefined()
   })
 
   it('leave the note too when the lines that are left are for direct messages only', () => {
@@ -477,20 +477,20 @@ describe('hidden lines', () => {
       .map((line) => line.text)
     const { opener } = pools({ format: 'request', hiddenLines: openers })
     expect(opener.unavailable).toHaveLength(3)
-    expect(opener.allHidden).toBe(true)
+    expect(opener.opensPanel).toBe(true)
   })
 
   it('do not get in the way of a note about a missing detail', () => {
     const [first] = every('hiring', 'context')
     const { context } = pools({ purposeId: 'hiring', hiddenLines: [first], fields: { ...FILLED, company: '' } })
     expect(context.field).toBe('company')
-    expect(context.allHidden).toBeUndefined()
+    expect(context.opensPanel).toBeUndefined()
   })
 
   it('include sign-offs, and leave only the name when all of them are hidden', () => {
     expect(pools({ signoffOn: true, hiddenLines: ['Cheers,'] }).signoff.candidates).toHaveLength(SIGNOFFS.length - 1)
     const all = pools({ signoffOn: true, hiddenLines: [...SIGNOFFS] })
-    expect(all.signoff).toMatchObject({ candidates: [], allHidden: true })
+    expect(all.signoff).toMatchObject({ candidates: [], opensPanel: true })
     const { picks } = reconcile(EMPTY_SELECTION, all)
     const message = composeMessage({
       name: 'Sarah',
@@ -503,7 +503,9 @@ describe('hidden lines', () => {
     })
     expect(message.text).toMatch(/\n\nAlex$/)
     expect(message.complete).toBe(true)
-    expect(message.segments).toContainEqual(expect.objectContaining({ kind: 'note', part: 'signoff', allHidden: true }))
+    expect(message.segments).toContainEqual(
+      expect.objectContaining({ kind: 'note', part: 'signoff', opensPanel: true }),
+    )
   })
 
   it('never hide a line the user wrote, even with the same text', () => {

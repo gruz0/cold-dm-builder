@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { type FormEvent, useId, useRef, useState } from 'react'
+import { type FormEvent, type RefObject, useId, useState } from 'react'
 import type { Purpose, Relationship } from '../content'
 import { type OwnLine, type OwnLinePart, ownLineProblem, placeholdersFor } from '../lib/builder'
 import { LineField } from './line-field'
@@ -109,6 +109,7 @@ function ScopeSelect({
 }
 
 export function OwnLinesEditor({
+  draftField,
   part,
   purpose,
   relationship,
@@ -119,6 +120,8 @@ export function OwnLinesEditor({
   onRemove,
   onRestore,
 }: {
+  // The field for a new line
+  draftField: RefObject<HTMLTextAreaElement | null>
   part: OwnLinePart
   purpose: Purpose
   relationship: Relationship
@@ -133,7 +136,6 @@ export function OwnLinesEditor({
   const id = useId()
   const [draft, setDraft] = useState('')
   const [added, setAdded] = useState(false)
-  const draftField = useRef<HTMLTextAreaElement>(null)
   const [scope, setScope] = useState<Scope | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dmOnly, setDmOnly] = useState(false)

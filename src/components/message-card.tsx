@@ -155,7 +155,8 @@ export function MessageCard({
               Your message
             </h2>
           </CardTitle>
-          <div className="flex gap-2">
+          {/* Wraps for someone with large text on a narrow screen, and so do the rows of buttons below */}
+          <div className="flex flex-wrap gap-2">
             {/* Not `disabled`: going back to the first message would then drop the keyboard focus */}
             <Button
               type="button"
@@ -253,7 +254,7 @@ export function MessageCard({
                 'text-muted-foreground border border-dashed px-1 font-sans text-sm',
                 active && 'border-foreground/60',
               )
-              if (segment.kind === 'note' && (field || segment.allHidden)) {
+              if (segment.kind === 'note' && (field || segment.opensPanel)) {
                 // The note says what is missing, so it also takes you to the place to add it or show it again
                 return (
                   <button
@@ -320,7 +321,7 @@ export function MessageCard({
                   <div
                     role="group"
                     aria-label={`${label} controls`}
-                    className="flex items-center gap-2"
+                    className="flex flex-wrap items-center justify-end gap-2"
                     onPointerEnter={() => onActivePartChange(part)}
                     onPointerLeave={() => onActivePartChange(null)}
                     onFocus={() => onActivePartChange(part)}

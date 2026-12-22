@@ -144,8 +144,8 @@ export interface Pool {
   note: string
   // The first field the note asks for, so the page can take the user there
   field?: FieldId
-  // The note is about hidden lines, so the page can take the user to them
-  allHidden?: boolean
+  // The note is about lines to add or show again, so the page can open the part's panel
+  opensPanel?: boolean
 }
 
 const OFF_POOL: Pool = { candidates: [], unavailable: [], hidden: [], note: '' }
@@ -371,7 +371,7 @@ function builtInPool(part: OwnLinePart, settings: Settings): Pool {
     .map(({ key, text }) => ({ key, text: fillLine(text, settings.fields, article) ?? text }))
   const usable = (line: Source) => !line.blocked
   if (!sources.some(usable) && everything.some(usable)) {
-    return { candidates, unavailable, hidden, note: allHiddenNote(part), allHidden: true }
+    return { candidates, unavailable, hidden, note: allHiddenNote(part), opensPanel: true }
   }
 
   // Name the fields the closest line is still waiting for
@@ -392,7 +392,7 @@ function psPool(settings: Settings): Pool {
   const candidates = settings.psLines
     .map((line) => ({ key: line.id, text: psText(line.text) }))
     .filter((candidate) => candidate.text !== '')
-  return { candidates, unavailable: [], hidden: [], note: 'Add a P.S. line with the gear icon to use one here.' }
+  return { candidates, unavailable: [], hidden: [], note: 'Add a P.S. line to use one here.', opensPanel: true }
 }
 
 // The built-in closings, then the user's own. A closing is one line, so any line breaks become spaces.
@@ -410,7 +410,7 @@ function signoffPool(settings: Settings): Pool {
     unavailable: [],
     hidden: builtIn.filter(isHidden),
     note: allHiddenNote('signoff'),
-    allHidden: candidates.length === 0,
+    opensPanel: candidates.length === 0,
   }
 }
 
@@ -490,9 +490,9 @@ interface Segment {
   kind: 'plain' | 'part' | 'note'
   part?: Part
   text: string
-  // For a note: the field to fill in to get rid of it, or that there are hidden lines to show again
+  // For a note: the field to fill in to get rid of it, or that the part's panel is the place to do that
   field?: FieldId
-  allHidden?: boolean
+  opensPanel?: boolean
 }
 
 export interface Message {
@@ -559,7 +559,7 @@ export function composeMessage({
       before,
       segment:
         text === null
-          ? { kind: 'note', part, text: pools[part].note, field: pools[part].field, allHidden: pools[part].allHidden }
+          ? { kind: 'note', part, text: pools[part].note, field: pools[part].field, opensPanel: pools[part].opensPanel }
           : { kind: 'part', part, text },
     }
   }

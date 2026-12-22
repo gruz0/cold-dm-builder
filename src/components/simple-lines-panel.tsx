@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 import type { Pool, PsLine } from '../lib/builder'
-import { LineField } from './line-field'
+import { goToField, LineField } from './line-field'
 import { useLineUndo } from './line-undo'
 import { type Hiding, LinePicker } from './part-panel'
 import { Button } from './ui/button'
@@ -80,6 +80,7 @@ export function SimpleLinesPanel({
           lengthIf={lengthIf}
           onPick={onPick}
           hiding={hiding}
+          onWrite={() => goToField(draftField.current)}
         />
       )}
 

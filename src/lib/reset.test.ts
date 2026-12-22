@@ -119,7 +119,7 @@ describe('describeReset', () => {
     expect(describeReset(only('psLines', 'signoffLines', 'name'), counts)).toBe(
       '1 of your sign-off lines, 1 of your P.S. lines and your name',
     )
-    expect(describeReset(only('hiddenLines'), counts)).toBe('your list of hidden lines (they come back)')
+    expect(describeReset(only('hiddenLines'), counts)).toBe('your list of hidden lines')
     expect(describeReset(NO_RESET, counts)).toBe('')
   })
 })

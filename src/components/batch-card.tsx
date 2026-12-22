@@ -63,7 +63,7 @@ export function BatchCard({
         <div className="mt-4 space-y-6">
           <div className="space-y-2">
             <Label htmlFor={`${id}-names`}>First names</Label>
-            <p id={`${id}-hint`} className="text-muted-foreground text-sm">
+            <p id={`${id}-hint`} className="text-muted-foreground max-w-md text-sm">
               One per line, or separated by commas, up to {MAX_RECIPIENTS}. Everyone gets a different mix of lines, with
               the purpose and details above. Parts you locked are the same for everyone. Names are never saved.
             </p>
@@ -111,7 +111,7 @@ export function BatchCard({
                 {copied} of {rows.length} copied
               </p>
               {different < rows.length && (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-muted-foreground max-w-md text-sm">
                   {rows.length} people, but only {different} different {different === 1 ? 'message' : 'messages'}, so
                   some get the same lines. Unlock a part or write more of your own lines, then make them again.
                 </p>
