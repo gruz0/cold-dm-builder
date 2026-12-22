@@ -1,4 +1,4 @@
-import { Check, Copy, CornerDownLeft, Lock, LockOpen, Settings, Shuffle, Undo2 } from 'lucide-react'
+import { ArrowRight, Check, Copy, CornerDownLeft, Lock, LockOpen, Settings, Shuffle, Undo2 } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { FORMATS, type Format } from '../content'
 import {
@@ -66,6 +66,9 @@ interface MessageCardProps {
   onBack: () => void
   onShuffleAll: () => void
   onCopy: () => void
+  // The message for this recipient has been copied
+  canMoveOn: boolean
+  onNextPerson: () => void
   // What opens under a row's gear: the lines to choose from and the user's own lines
   renderPanel: (part: Part) => ReactNode
   className?: string
@@ -107,6 +110,8 @@ export function MessageCard({
   onBack,
   onShuffleAll,
   onCopy,
+  canMoveOn,
+  onNextPerson,
   renderPanel,
   className,
 }: MessageCardProps) {
@@ -154,6 +159,22 @@ export function MessageCard({
             <Button type="button" size="sm" className="min-w-24" disabled={!message.complete} onClick={onCopy}>
               {copied ? <Check /> : <Copy />}
               {copied ? 'Copied' : 'Copy'}
+            </Button>
+            {/* Always here, so it does not push the others aside when it starts to work */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+              aria-disabled={!canMoveOn}
+              aria-label="Next person"
+              title={canMoveOn ? 'Pick other lines and type the next name' : 'Copy this message first'}
+              onClick={onNextPerson}
+            >
+              <span>
+                Next<span className="hidden sm:inline"> person</span>
+              </span>
+              <ArrowRight />
             </Button>
           </div>
         </div>
