@@ -17,6 +17,8 @@ body:
       placeholder: we've never spoken, so I'll keep it short.
     validations:
       required: true
+  # GitHub picks the first option of a required single choice, and someone who skips it would send a wrong answer.
+  # So the single choices are not required: a blank is easier to spot.
   - type: dropdown
     id: part
     attributes:
@@ -25,8 +27,6 @@ body:
         - Opener
         - Context
         - Ask
-    validations:
-      required: true
   - type: dropdown
     id: purpose
     attributes:
@@ -53,8 +53,6 @@ body:
         - Never talked
         - Talked before
         - Either
-    validations:
-      required: true
   - type: dropdown
     id: sent
     attributes:
