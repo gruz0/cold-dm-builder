@@ -2,11 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { initAnalytics } from './analytics'
-import { takeLink } from './lib/link'
+import { linkOnPage, takeLink } from './lib/link'
+import { pageAt } from './pages'
 import './styles.css'
 
 // Before analytics, which reports the address: a link can have the recipient's name in it
-const link = takeLink()
+const page = pageAt(window.location.pathname, import.meta.env.BASE_URL)
+const link = linkOnPage(takeLink(), page)
 initAnalytics()
 
 const rootElement = document.getElementById('root')
@@ -14,6 +16,6 @@ if (!rootElement) throw new Error('Application root element was not found.')
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App link={link} />
+    <App link={link} initialPage={page} />
   </StrictMode>,
 )

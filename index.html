@@ -32,6 +32,9 @@
         const theme = localStorage.getItem('cold-dm-builder:theme')
         const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
         document.documentElement.classList.toggle('dark', dark)
+        // Someone who has answered the questions gets the builder, so do not flash the examples in src/static-page.tsx
+        const setUp = localStorage.getItem('cold-dm-builder:profile')?.includes('"setupDone":true')
+        document.documentElement.classList.toggle('set-up', setUp === true)
       } catch {}
     </script>
     <title>Cold DM Builder: short LinkedIn messages, no AI</title>

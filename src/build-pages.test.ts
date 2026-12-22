@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import template from '../index.html?raw'
+import { renderAt, renderFiles } from './build-pages'
+import { HOME, PAGES } from './pages'
+
+const BASE = '/cold-dm-builder/'
+const SITE = 'https://gruz0.github.io/cold-dm-builder/'
+const files = renderFiles(template, BASE)
+
+describe('the built pages', () => {
+  it('has the home page, one page for each purpose and a sitemap that lists them all', () => {
+    expect(Object.keys(files)).toEqual(['index.html', ...PAGES.map(({ slug }) => `${slug}/index.html`), 'sitemap.xml'])
+    const listed = Array.from(files['sitemap.xml'].matchAll(/<loc>([^<]*)<\/loc>/g), (match) => match[1])
+    expect(listed).toEqual([SITE, ...PAGES.map(({ slug }) => `${SITE}${slug}/`)])
+  })
+
+  it('gives each page its own title, address and preview, and nothing of the home page', () => {
+    for (const page of PAGES) {
+      const html = files[`${page.slug}/index.html`]
+      const head = html.slice(0, html.indexOf('</head>'))
+      expect(head).toContain(`<title>${page.title}</title>`)
+      expect(head).toContain(`<link rel="canonical" href="${SITE}${page.slug}/" />`)
+      expect(head).toContain(`<meta property="og:url" content="${SITE}${page.slug}/" />`)
+      expect(head.split(`content="${page.title}"`)).toHaveLength(3)
+      expect(head.split(`content="${page.description}"`)).toHaveLength(4)
+      expect(head.split(`content="${SITE}og/${page.slug}.png"`)).toHaveLength(3)
+      expect(head).not.toContain(HOME.title)
+      expect(head).not.toContain('og-image.png')
+    }
+  })
+
+  it('puts the heading, the examples and links to every page in the HTML', () => {
+    for (const page of PAGES) {
+      const html = files[`${page.slug}/index.html`]
+      expect(html).toContain(`${page.heading}</h1>`)
+      expect(html.match(/Hi Sarah,/g)).toHaveLength(2)
+      for (const { slug } of PAGES) expect(html).toContain(`href="${BASE}${slug}/"`)
+    }
+  })
+
+  it('keeps the home page as it is in index.html, with its heading in the body', () => {
+    expect(files['index.html']).toContain(`<title>${HOME.title}</title>`)
+    expect(files['index.html']).toContain(`${HOME.heading}</h1>`)
+    expect(files['index.html']).not.toContain('Hi Sarah,')
+  })
+
+  it('serves the same pages in development', () => {
+    expect(renderAt(template, `${BASE}hiring/`, BASE)).toBe(files['hiring/index.html'])
+    expect(renderAt(template, BASE, BASE)).toBe(files['index.html'])
+  })
+
+  it('fails when index.html has lost a tag, so no page ships with the wrong one', () => {
+    expect(() => renderFiles(template.replace('<link rel="canonical"', '<link rel="other"'), BASE)).toThrow('canonical')
+  })
+})

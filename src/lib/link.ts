@@ -1,8 +1,10 @@
 import { type Format, PURPOSES, type Purpose, type PurposeId, type Relationship } from '../content'
+import { type PurposePage, pageFor } from '../pages'
 import type { Step } from './steps'
 import type { Profile } from './storage'
 
-// A link can open the builder with a few things filled in: #purpose=hiring&name=Sarah&talked=no&format=request
+// A link can open the builder with a few things filled in: /hiring/#name=Sarah&talked=no&format=request
+// The purpose can also come after the "#", as #purpose=hiring, on the home page's address.
 // They come after the "#", which browsers never send to a server, because a name must not leave the browser.
 export interface LinkValues {
   name?: string
@@ -51,6 +53,11 @@ export function takeLink(): LinkValues {
   return parseLink(hash)
 }
 
+// A purpose's own page chooses the purpose, unless the link names another one
+export function linkOnPage(link: LinkValues, page: PurposePage | null): LinkValues {
+  return page ? { purposeId: page.purposeId, ...link } : link
+}
+
 // The choices a link makes, as if they had been clicked, and the first-visit questions it already answers.
 // A choice the purpose has no use for is ignored, so the saved one is left alone for the other purposes.
 export function applyLink(profile: Profile, link: LinkValues): { profile: Profile; answered: Step[] } {
@@ -71,10 +78,11 @@ export function applyLink(profile: Profile, link: LinkValues): { profile: Profil
   }
 }
 
-// A link to share. It never has a name or any of the details in it.
+// A link to share, to the purpose's own page. `base` is the home page's address. It never has a name or any of the details in it.
 export function linkTo(base: string, purpose: Purpose, relationship: Relationship, format: Format): string {
-  const params = new URLSearchParams({ purpose: purpose.id })
+  const params = new URLSearchParams()
   if (!purpose.relationship) params.set('talked', relationship === 'known' ? 'yes' : 'no')
   if (!purpose.format) params.set('format', format)
-  return `${base}#${params}`
+  const url = `${base}${pageFor(purpose.id).slug}/`
+  return params.size > 0 ? `${url}#${params}` : url
 }

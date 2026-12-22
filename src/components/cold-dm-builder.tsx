@@ -47,7 +47,7 @@ import {
 import { copyText } from '../lib/clipboard'
 import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
-import { applyLink, type LinkValues, linkTo, takeLink } from '../lib/link'
+import { applyLink, type LinkValues, linkOnPage, linkTo, takeLink } from '../lib/link'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
@@ -63,12 +63,14 @@ import {
   savePsLines,
   saveSignoffLines,
 } from '../lib/storage'
+import type { PurposePage } from '../pages'
 import { AiSetup } from './ai-setup'
 import { BatchCard, type BatchNotice } from './batch-card'
 import { DangerZone } from './danger-zone'
 import { GuidedStep } from './guided-step'
 import { MessageCard } from './message-card'
 import type { OwnLinesHandlers } from './own-lines-editor'
+import { PageExamples } from './page-examples'
 import { PartPanel } from './part-panel'
 import { SetupCard } from './setup-card'
 import type { LoadResult } from './setup-loader'
@@ -211,7 +213,15 @@ function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function ColdDmBuilder({ link }: { link: LinkValues }) {
+interface ColdDmBuilderProps {
+  link: LinkValues
+  // The purpose's own page it is on, or null on the home page
+  page: PurposePage | null
+  // Another purpose was chosen, so the page no longer fits
+  onLeavePage: () => void
+}
+
+export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const [state, setState] = useState(() => initialState(link))
   const [copied, setCopied] = useState(false)
   const [activePart, setActivePart] = useState<Part | null>(null)
@@ -239,11 +249,17 @@ export function ColdDmBuilder({ link }: { link: LinkValues }) {
   useEffect(() => {
     const onHashChange = () => {
       const next = takeLink()
-      setState((current) => openLink(current, next))
+      if (Object.keys(next).length === 0) return
+      setState((current) => openLink(current, linkOnPage(next, page)))
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
-  }, [])
+  }, [page])
+
+  // Every way to change the purpose ends up here: the pencil, a link, a loaded setup and the Danger zone
+  useEffect(() => {
+    if (page && page.purposeId !== profile.purposeId) onLeavePage()
+  }, [page, profile.purposeId, onLeavePage])
 
   // The first time a whole message is on screen in this visit
   useEffect(() => {
@@ -550,29 +566,32 @@ export function ColdDmBuilder({ link }: { link: LinkValues }) {
     // Someone changing the purpose later is not going back through the questions
     const previous = profile.setupDone ? null : previousStep(step, purpose, state.answered)
     return (
-      <GuidedStep
-        step={step}
-        profile={profile}
-        fields={settings.fields}
-        purpose={purpose}
-        answered={state.answered}
-        recipient={state.recipient}
-        canCancel={profile.setupDone}
-        onChoosePurpose={choosePurpose}
-        onChooseRelationship={chooseRelationship}
-        onRecipientChange={(recipient) => setState({ ...state, recipient, notice: null, status: '' })}
-        onFieldChange={changeField}
-        onToggleArticle={() =>
-          updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
-        }
-        onNext={() => go(nextStep(step, purpose, state.answered))}
-        onBack={previous ? () => go(previous) : null}
-        onCancel={() => {
-          focusNext.current = 'change-purpose'
-          go(null)
-        }}
-        onFinish={() => advance(state, null)}
-      />
+      <div className="space-y-8">
+        <GuidedStep
+          step={step}
+          profile={profile}
+          fields={settings.fields}
+          purpose={purpose}
+          answered={state.answered}
+          recipient={state.recipient}
+          canCancel={profile.setupDone}
+          onChoosePurpose={choosePurpose}
+          onChooseRelationship={chooseRelationship}
+          onRecipientChange={(recipient) => setState({ ...state, recipient, notice: null, status: '' })}
+          onFieldChange={changeField}
+          onToggleArticle={() =>
+            updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
+          }
+          onNext={() => go(nextStep(step, purpose, state.answered))}
+          onBack={previous ? () => go(previous) : null}
+          onCancel={() => {
+            focusNext.current = 'change-purpose'
+            go(null)
+          }}
+          onFinish={() => advance(state, null)}
+        />
+        {page && !profile.setupDone && <PageExamples page={page} />}
+      </div>
     )
   }
 
@@ -585,7 +604,7 @@ export function ColdDmBuilder({ link }: { link: LinkValues }) {
           purpose={purpose}
           recipient={state.recipient}
           link={linkTo(
-            window.location.origin + window.location.pathname,
+            window.location.origin + import.meta.env.BASE_URL,
             purpose,
             profile.relationship,
             settings.format,

@@ -5,7 +5,7 @@ Contributions should keep its central promise: short messages put together from 
 ## Prerequisites
 
 - [Bun](https://bun.sh/) 1.4.2
-- Google Chrome, only when regenerating the Open Graph image
+- Google Chrome, only when regenerating the Open Graph images
 
 ## Local setup
 
@@ -19,6 +19,8 @@ bun run dev
 | Path | Purpose |
 | --- | --- |
 | `src/content.ts` | The purposes and every line the builder picks from |
+| `src/pages.ts` | The page of each purpose: its address, title, description, heading and example messages |
+| `src/static-page.tsx`, `src/build-pages.tsx`, `src/lib/page-html.ts` | The HTML of those pages and the sitemap. They run in Node, from the Vite plugin in `scripts/purpose-pages.ts` |
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting and shuffling |
 | `src/lib/batch.ts` | A message for each of several people: reading the list of names, and giving everyone a different mix of lines that fits |
 | `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines and own lines in `localStorage`, guarded for blocked storage |
@@ -47,7 +49,7 @@ bun run dev
 | `bun run lint` | Run the Biome linter |
 | `bun run preview` | Preview the production build locally (use `bunx vite preview --base /cold-dm-builder/` to match GitHub Pages) |
 | `bun run test` | Run the test suite once |
-| `bun run capture:og` | Recreate `public/og-image.png` (1200×630) from the running app |
+| `bun run capture:og` | Recreate `public/og-image.png` and one image for each purpose in `public/og/` (1200×630) from the running app |
 
 ## Changing the lines
 
@@ -62,6 +64,15 @@ The value of this app is in the lines. They are all in [`src/content.ts`](src/co
 `src/content.test.ts` checks these rules. It also checks the table of message counts in `README.md`, so update the table when you add or remove a line.
 
 `public/SETUP.md` repeats the writing rules, the purposes and the setup format for a user's AI. Change it with them. `src/lib/prompt.test.ts` checks that its example loads and that every purpose and placeholder is listed, but not the wording.
+
+## The page of each purpose
+
+`src/pages.ts` has one entry for every purpose. The build writes `dist/<slug>/index.html` for each from `index.html`, with its own title, description, address and preview image, and the heading, examples and links in the HTML, so they can be read without JavaScript. It also writes `sitemap.xml`. `bun run dev` serves the same pages.
+
+- Never change a slug that has been released. People have shared it, and GitHub Pages has no redirects.
+- Examples are built-in lines, copied exactly. When you reword a line in `src/content.ts` that is used in one, change it here too. `src/pages.test.ts` fails if you forget.
+- After adding a purpose or changing a heading, run `bun run capture:og` and look at the images.
+- `PageHeader`, `PageExamples` and `PurposeLinks` are also rendered in Node, so they can't use the browser or `import.meta.env`.
 
 ## Favicons
 
@@ -90,6 +101,7 @@ Ask for the setup from "Reporting a problem?" at the bottom of the page. Paste i
 - Keep everything in the browser. No backend, no accounts, no AI or API calls.
 - Never save a recipient's name, including the list for several people, or who they are asked to introduce and why. Details like that are `MessageFieldId` in `src/content.ts`, which keeps them out of the saved profile. Saved data goes in `localStorage` under the `cold-dm-builder:` prefix, and every read and write is wrapped in try/catch.
 - Links carry their values after the `#`, never after a `?`, because a recipient's name must not reach a server. `takeLink()` clears them and has to run before `initAnalytics()` in `src/main.tsx`. A link must not set saved details, because anyone can make one.
+- Choosing another purpose on a purpose's page goes to the home page's address, not to the new purpose's. Analytics reports the address, and what someone picks is not its business.
 - Analytics events are fixed names with no properties (`message-generated`, `message-copied`). Never send message text, names or saved fields.
 - Don't claim reply rates or results, and don't state other LinkedIn limits: they change and can't be checked here.
 
