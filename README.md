@@ -49,9 +49,35 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 - Your own openers, context lines and asks, for each purpose, written in the same gear panel. They're picked together with the built-in ones, and can use placeholders like `{a:role}` for your details. An opener can be marked "direct messages only" if it assumes you're already connected. Deleting one of your own lines (or a sign-off or P.S. line) can be undone until you delete another or close the panel. The built-in lines can't be edited, because they live in the source
 - The "Danger zone" at the bottom, closed until you open it, deletes what you tick, after one confirmation: your own openers, context lines and asks, sign-off lines, P.S. lines, your name, your role and company details, or your choices (purpose, talked before, message type, which parts are on, line breaks and locks), which also brings the first questions back. "Everything" is a full reset. Items with nothing saved are greyed out.
 - Copy puts the plain text on the clipboard
+- A link can open the builder already filled in, with the purpose, the recipient's name, talked before and the message type (see [Links that fill in the builder](#links-that-fill-in-the-builder)). "Copy link" makes one from your current choices, without names or your details
 - "Several people at once" takes a list of first names (up to 100) and makes a message for each, with the purpose, details and format you already chose. No two people get the same opener, context and ask while there is an unused mix left, and each line is used about as often as the others. When the mixes run out, it says so. A locked part is the same for everyone. Each message can be shuffled and copied on its own, the list shows which ones you've copied, and a connection request is held to 300 characters with that person's name
 - "Write your own lines with your AI" gives you a prompt to paste into the AI you use: the instructions from [`SETUP.md`](public/SETUP.md) plus the built-in lines and your current setup. It hands back a setup, which you paste into the same panel. The app calls no AI itself. Agents that open links can start from [`AGENTS.md`](https://gruz0.github.io/cold-dm-builder/AGENTS.md)
 - "Reporting a problem?" at the bottom copies your whole setup (details, P.S. and sign-off lines, own lines, current picks and locks, and a diagnosis of why each own line is or isn't used) as JSON, and loads one back after asking once, because it replaces what is saved, so a problem can be reproduced. The recipient's name is left out, and so is anyone you want to be introduced to
+
+## Links that fill in the builder
+
+```
+https://gruz0.github.io/cold-dm-builder/#purpose=hiring&talked=no&format=request&name=Sarah
+```
+
+| Key | Values |
+| --- | --- |
+| `purpose` | `role`, `hiring`, `reconnect`, `services`, `followup`, `connected`, `intro` |
+| `name` | The recipient's first name, up to 60 characters |
+| `talked` | `no` or `yes` |
+| `format` | `dm` or `request` (a connection request) |
+
+Every key is optional, and anything the builder doesn't know is ignored. On a first visit, the questions a link answers are skipped. After that, the link's purpose, talked before and message type replace your last choices, as if you had clicked them. Your own details and lines can't be set by a link.
+
+In Google Sheets, with first names in column A, this makes a link for each row:
+
+```
+=HYPERLINK("https://gruz0.github.io/cold-dm-builder/#purpose=hiring&talked=no&name=" & ENCODEURL(A2), "Write to " & A2)
+```
+
+Keep the `#`. Browsers don't send what comes after it to the server, and the app clears it from the address bar before analytics loads. After a `?` instead, the name would be sent and the builder would ignore it.
+
+Your own browser history still keeps the link as you opened it, with the name. The app can't remove that.
 
 ## Data and privacy
 

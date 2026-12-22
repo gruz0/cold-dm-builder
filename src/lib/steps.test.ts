@@ -43,4 +43,15 @@ describe('first-visit steps', () => {
     expect(previousStep('purpose', role)).toBe('name')
     expect(previousStep('details', role)).toBe('relationship')
   })
+
+  it('leave out what a link has already answered, in both directions', () => {
+    expect(stepsFor(hiring, ['purpose', 'recipient', 'relationship'])).toEqual(['name', 'details'])
+    expect(nextStep('name', hiring, ['purpose'])).toBe('recipient')
+    expect(previousStep('recipient', hiring, ['purpose'])).toBe('name')
+  })
+
+  it('can end on the name or the purpose when a link answered the rest', () => {
+    expect(nextStep('name', reconnect, ['purpose', 'recipient'])).toBeNull()
+    expect(nextStep('purpose', reconnect, ['recipient'])).toBeNull()
+  })
 })

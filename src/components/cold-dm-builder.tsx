@@ -47,6 +47,7 @@ import {
 import { copyText } from '../lib/clipboard'
 import { type History, remember, stepBack } from '../lib/history'
 import { restoreLine } from '../lib/lines'
+import { applyLink, type LinkValues, linkTo, takeLink } from '../lib/link'
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { createSetup, createSnapshot, parseSnapshot } from '../lib/snapshot'
@@ -96,6 +97,8 @@ interface State {
   status: string
   // The first-visit question being asked, or null once the builder itself is showing
   step: Step | null
+  // First-visit questions that the link they came from has already answered
+  answered: Step[]
 }
 
 interface Derived {
@@ -138,7 +141,7 @@ function derive(state: State): Derived {
   return { purpose, settings, pools, context }
 }
 
-function initialState(): State {
+function initialState(link: LinkValues): State {
   const profile = loadProfile()
   const psLines = loadPsLines()
   const state: State = {
@@ -156,8 +159,9 @@ function initialState(): State {
     notice: null,
     status: '',
     step: profile.setupDone ? null : 'name',
+    answered: [],
   }
-  return { ...state, selection: reconcile(EMPTY_SELECTION, derive(state).pools) }
+  return openLink({ ...state, selection: reconcile(EMPTY_SELECTION, derive(state).pools) }, link)
 }
 
 // Keeps every pick that is still allowed, in the message and in the list for several people
@@ -180,12 +184,35 @@ function change(
   return withAllowedLines({ ...state, ...changes, notice: null, batchNotice: null, status: '' }, state.selection)
 }
 
+// A connection request that is over the limit: try other lines once
+function fitRequest(state: State): State {
+  const { settings, context } = derive(state)
+  if (settings.format !== 'request') return state
+  if (messageLength(context, state.selection.picks) <= CONNECTION_REQUEST_LIMIT) return state
+  const result = shuffle(unlockedParts(state.selection, state.profile), context)
+  return { ...state, selection: result.selection, notice: result.notice }
+}
+
+// Fills in what a link says, on arrival or in a page that is already open
+function openLink(state: State, link: LinkValues): State {
+  if (Object.keys(link).length === 0) return state
+  const { profile, answered } = applyLink(state.profile, link)
+  const next = change({ ...state, recipient: link.name ?? state.recipient }, { profile })
+  return fitRequest({
+    ...next,
+    history: profile.purposeId === state.profile.purposeId ? state.history : [],
+    // On a first visit the questions start over, without the ones that are answered now
+    step: profile.setupDone ? null : 'name',
+    answered,
+  })
+}
+
 function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function ColdDmBuilder() {
-  const [state, setState] = useState(initialState)
+export function ColdDmBuilder({ link }: { link: LinkValues }) {
+  const [state, setState] = useState(() => initialState(link))
   const [copied, setCopied] = useState(false)
   const [activePart, setActivePart] = useState<Part | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -207,6 +234,16 @@ export function ColdDmBuilder() {
   useEffect(() => saveSignoffLines(signoffLines), [signoffLines])
   useEffect(() => saveOwnLines(ownLines), [ownLines])
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
+
+  // Another link opened in this tab only changes what is after the "#", so the page does not load again
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = takeLink()
+      setState((current) => openLink(current, next))
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
 
   // The first time a whole message is on screen in this visit
   useEffect(() => {
@@ -233,16 +270,7 @@ export function ColdDmBuilder() {
     const next = change(state, { profile: { ...profile, format } })
     // The limit, and the lines for direct messages only, can both replace what was shown
     const history = remember(state.history, selection.picks)
-    if (format === 'request') {
-      // Turning on the limit with a message that is over it: try other lines once
-      const nextContext = derive(next).context
-      if (messageLength(nextContext, next.selection.picks) > CONNECTION_REQUEST_LIMIT) {
-        const result = shuffle(unlockedParts(next.selection, profile), nextContext)
-        setState({ ...next, selection: result.selection, history, notice: result.notice })
-        return
-      }
-    }
-    setState({ ...next, history })
+    setState(fitRequest({ ...next, history }))
   }
 
   function go(step: Step | null) {
@@ -256,17 +284,25 @@ export function ColdDmBuilder() {
     if (profile.setupDone) focusNext.current = 'change-purpose'
     // Earlier messages were for another purpose
     const history = id === profile.purposeId ? state.history : []
-    setState({ ...next, history, step: profile.setupDone ? null : nextStep('purpose', chosen) })
+    if (profile.setupDone) setState({ ...next, history, step: null })
+    else advance({ ...next, history }, nextStep('purpose', chosen, state.answered))
   }
 
   function chooseRelationship(relationship: Relationship) {
     const next = change(state, { profile: { ...profile, relationship } })
-    setState({ ...next, step: state.step ? nextStep(state.step, purpose) : null })
+    advance(next, nextStep('relationship', purpose, state.answered))
   }
 
-  function finishSetup() {
+  // The next first-visit question, or the builder itself after the last one
+  function advance(next: State, step: Step | null) {
+    if (step) {
+      setState({ ...next, step })
+      return
+    }
     focusNext.current = 'your-message'
-    setState({ ...change(state, { profile: { ...profile, setupDone: true } }), step: null })
+    const finished = change(next, { profile: { ...next.profile, setupDone: true } })
+    // A link can ask for a connection request before the details that make the message longer are filled in
+    setState(fitRequest({ ...finished, step: null }))
   }
 
   // Picking a line by hand locks the part, so shuffling does not take it away again
@@ -444,6 +480,7 @@ export function ColdDmBuilder() {
           messageFields: EMPTY_MESSAGE_FIELDS,
           names: '',
           batch: [],
+          answered: [],
         }
       : state
     const after = change(base, next)
@@ -511,13 +548,14 @@ export function ColdDmBuilder() {
   if (state.step !== null) {
     const step = state.step
     // Someone changing the purpose later is not going back through the questions
-    const previous = profile.setupDone ? null : previousStep(step, purpose)
+    const previous = profile.setupDone ? null : previousStep(step, purpose, state.answered)
     return (
       <GuidedStep
         step={step}
         profile={profile}
         fields={settings.fields}
         purpose={purpose}
+        answered={state.answered}
         recipient={state.recipient}
         canCancel={profile.setupDone}
         onChoosePurpose={choosePurpose}
@@ -527,13 +565,13 @@ export function ColdDmBuilder() {
         onToggleArticle={() =>
           updateProfile({ articleOverride: toggleArticle(profile.fields.role, profile.articleOverride) })
         }
-        onNext={() => go(nextStep(step, purpose))}
+        onNext={() => go(nextStep(step, purpose, state.answered))}
         onBack={previous ? () => go(previous) : null}
         onCancel={() => {
           focusNext.current = 'change-purpose'
           go(null)
         }}
-        onFinish={finishSetup}
+        onFinish={() => advance(state, null)}
       />
     )
   }
@@ -546,6 +584,12 @@ export function ColdDmBuilder() {
           fields={settings.fields}
           purpose={purpose}
           recipient={state.recipient}
+          link={linkTo(
+            window.location.origin + window.location.pathname,
+            purpose,
+            profile.relationship,
+            settings.format,
+          )}
           onChangePurpose={() => go('purpose')}
           onRelationshipChange={(relationship: Relationship) => updateProfile({ relationship })}
           onFieldChange={changeField}

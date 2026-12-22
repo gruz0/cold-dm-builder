@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react'
 import { type FieldId, type Fields, type Purpose, RELATIONSHIPS, type Relationship } from '../content'
 import type { Profile } from '../lib/storage'
+import { CopyLink } from './copy-link'
 import { DetailsFields, RecipientField } from './setup-fields'
 import { Button } from './ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
@@ -11,6 +12,8 @@ interface SetupCardProps {
   fields: Fields
   purpose: Purpose
   recipient: string
+  // Opens the builder with the same choices
+  link: string
   onChangePurpose: () => void
   onRelationshipChange: (relationship: Relationship) => void
   onFieldChange: (field: FieldId, value: string) => void
@@ -25,6 +28,7 @@ export function SetupCard({
   fields,
   purpose,
   recipient,
+  link,
   onChangePurpose,
   onRelationshipChange,
   onFieldChange,
@@ -36,10 +40,11 @@ export function SetupCard({
     <Card className={className}>
       <CardHeader>
         {/* The purpose is the heading: it says what is being set up, and the pencil changes it */}
-        <div className="flex items-center justify-between gap-4">
-          <CardTitle>
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle className="mr-auto">
             <h2 className="text-lg">{purpose.label}</h2>
           </CardTitle>
+          <CopyLink key={link} link={link} />
           <Button
             id="change-purpose"
             type="button"

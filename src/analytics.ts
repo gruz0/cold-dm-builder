@@ -30,6 +30,8 @@ export function initAnalytics() {
   script.src = 'https://cloud.umami.is/script.js'
   script.dataset.websiteId = UMAMI_WEBSITE_ID
   script.dataset.domains = UMAMI_DOMAIN
+  // A link can have a name after the "#". takeLink() clears it first; this is the second guard.
+  script.dataset.excludeHash = 'true'
   script.addEventListener('load', () => {
     for (const event of queuedEvents) window.umami?.track(event)
     queuedEvents.length = 0
