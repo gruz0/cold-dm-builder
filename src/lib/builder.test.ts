@@ -1627,3 +1627,66 @@ describe('droppedLocksNotice', () => {
     expect(droppedLocksNotice({ ...none, opener: true }, none, { ...on, openerOn: false })).toBeNull()
   })
 })
+
+describe('a P.S. that is only used when chosen', () => {
+  const CATS = { id: 'cats', text: 'I like cats.', onlyWhenChosen: true }
+  const PLANTS = { id: 'plants', text: 'I like plants.' }
+  const TREES = { id: 'trees', text: 'I like trees.' }
+
+  function contextWith(psLines: Settings['psLines'], ps: string | null, locked = false, limit: number | null = null) {
+    const pools = buildPools(settings({ psOn: true, psLines }))
+    const base = reconcile(EMPTY_SELECTION, pools, cycle(0))
+    const context: ShuffleContext = {
+      selection: { picks: { ...base.picks, ps }, locks: { ...base.locks, ps: locked } },
+      pools,
+      limit,
+      name: 'Sarah',
+      signature: 'Alex',
+      openerOn: true,
+      signoffOn: false,
+      psOn: true,
+    }
+    return context
+  }
+
+  it('is listed, but never picked at random', () => {
+    const pools = buildPools(settings({ psOn: true, psLines: [CATS, PLANTS] }))
+    expect(pools.ps.candidates.map(({ key }) => key)).toEqual(['cats', 'plants'])
+    for (let index = 0; index < 20; index += 1) {
+      const random = () => index / 20
+      expect(reconcile(EMPTY_SELECTION, pools, random).picks.ps).toBe('plants')
+      const context = contextWith([CATS, PLANTS, TREES], 'plants')
+      expect(shuffle(['opener', 'context', 'ask', 'ps'], context, random).selection.picks.ps).toBe('trees')
+    }
+  })
+
+  it('stays, with its lock, once it is chosen', () => {
+    const { pools, selection } = contextWith([CATS, PLANTS], 'cats', true)
+    expect(reconcile(selection, pools)).toEqual(selection)
+  })
+
+  it('leaves the message without a P.S. when there is no other, and asks for one', () => {
+    const context = contextWith([CATS], null)
+    expect(reconcile(EMPTY_SELECTION, context.pools).picks.ps).toBeNull()
+    const message = composeMessage({ ...context, picks: context.selection.picks })
+    expect(message.complete).toBe(true)
+    expect(message.text).not.toContain('P.S.')
+    expect(message.segments.at(-1)).toMatchObject({ kind: 'note', part: 'ps', opensPanel: true })
+    expect(message.segments.at(-1)?.text).toMatch(/^Choose a P\.S\./)
+  })
+
+  it('makes way for another one in a shuffle when it is unlocked, and stays when there is none', () => {
+    expect(shuffle(['ps'], contextWith([CATS, PLANTS], 'cats')).selection.picks.ps).toBe('plants')
+    const alone = shuffle(['ps'], contextWith([CATS], 'cats'))
+    expect(alone.selection.picks.ps).toBe('cats')
+    expect(alone.notice).toBe('There is no other line to pick here.')
+  })
+
+  it('can stay in a connection request when the others are too long', () => {
+    const long = { id: 'long', text: 'x'.repeat(300) }
+    const context = contextWith([CATS, long], 'cats', false, PREMIUM_REQUEST_LIMIT)
+    const result = shuffle(['opener', 'context', 'ask', 'ps'], context)
+    expect(result.changed).toBe(true)
+    expect(result.selection.picks.ps).toBe('cats')
+  })
+})

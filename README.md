@@ -78,7 +78,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 - **Openers that fit.** The app asks whether you've talked before, unless the purpose already says so, and picks openers to match. For someone who has just connected, it asks who sent the request, so you never thank them for accepting one they sent.
 - **Shuffle and lock.** Shuffle one part or the whole message, lock the parts you like, and go back up to 20 steps.
 - **Choose by hand.** "Choose" lists every line for a part. The ones you can't use right now are greyed out, with the reason.
-- **Sign-off and P.S.** Pick a closing or add your own. The P.S. lines are all yours to write, because a fun fact only works if it's about you.
+- **Sign-off and P.S.** Pick a closing or add your own. The P.S. lines are all yours to write, because a fun fact only works if it's about you. Tick "Only when I choose it" for one that isn't for everyone, and it's never picked at random.
 - **Shorter if you like.** The opener, the sign-off and the P.S. can each be switched off.
 
 ### Fit a connection request
@@ -97,8 +97,8 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 
 ### Write to more than one person
 
-- **Next person.** After you copy, it clears the name and picks other lines. Your saved details and locked parts stay. What you talked about in a call or worked on together is cleared, because it was about that person, and a locked line that needs it is replaced.
-- **Several people at once.** Paste up to 100 first names and get a message for each. Everyone gets a different mix until the mixes run out, and then it tells you.
+- **Next person.** After you copy, it clears the name and picks other lines. Your saved details and locked parts stay. What you talked about in a call or worked on together is cleared, because it was about that person, and a locked line that needs it is replaced. A P.S. marked "Only when I choose it" is taken out too.
+- **Several people at once.** Paste up to 100 first names and get a message for each. Everyone gets a different mix until the mixes run out, and then it tells you. A P.S. marked "Only when I choose it" is left out.
 - **Fewer repeats.** New messages stay away from the last 10 you copied for the same purpose, and a note says when that wasn't possible.
 - **Copied messages.** Mark the ones that got a reply, and see how often you copied each line and how many replies it got.
 

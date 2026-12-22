@@ -95,6 +95,7 @@ A placeholder is filled from `profile.fields`, and a line is skipped while its f
   - `dmOnly`: only when `true`.
   - `requestFrom`: only for `connected`, and only when the line depends on it: `"them"` or `"me"`.
 - `psLines` and `signoffLines`: each has an `id` and a `text`. A sign-off is a closing such as `"Warmly,"`. The app already has `Best regards,`, `Best,`, `Kind regards,`, `Thanks,`, `Thank you,` and `Cheers,`.
+  - `onlyWhenChosen`: for `psLines` only, and only when `true`. The app never picks that P.S. at random: the person chooses it for one message. Use it for a P.S. that only some people would get, such as a joke about their trade, and keep it on the lines that have it.
 - `hiddenLines`: lines of the app's own that the person never wants used, word for word, such as `["long time no talk."]`. Keep the list, or those lines come back. Don't write a line that sounds like one of them, and only add to the list if the person asks you to.
 - `selection`: what is picked and locked right now. Leave it as it is, or leave it out.
 
