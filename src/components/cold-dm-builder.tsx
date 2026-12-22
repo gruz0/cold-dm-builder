@@ -3,7 +3,6 @@ import { trackEvent } from '../analytics'
 import {
   EMPTY_MESSAGE_FIELDS,
   type FieldId,
-  type Format,
   isMessageField,
   type MessageFields,
   PS_EXAMPLES,
@@ -24,18 +23,18 @@ import {
 } from '../lib/batch'
 import {
   buildPools,
-  CONNECTION_REQUEST_LIMIT,
   copyBuiltIn,
   copyProblem,
   countCharacters,
   EMPTY_SELECTION,
   effectiveFormat,
-  FIT_ADVICE,
   isBreakable,
+  limitFor,
   messageFor,
   messageLength,
   newLineProblem,
   newSignoffProblem,
+  nothingFits,
   type OwnLine,
   type OwnLinePart,
   PART_LABELS,
@@ -78,20 +77,18 @@ import {
   saveSignoffLines,
 } from '../lib/storage'
 import type { PurposePage } from '../pages'
-import { AiSetup } from './ai-setup'
 import { BatchCard, type BatchNotice } from './batch-card'
-import { DangerZone } from './danger-zone'
 import { focusQuestion, GuidedStep } from './guided-step'
 import { HOME_COLUMNS, HomeExample } from './home-example'
-import { focusGear, MessageCard } from './message-card'
-import type { OwnLinesHandlers } from './own-lines-editor'
+import { focusChoose, MessageCard } from './message-card'
+import type { DraftProps, LineDraft, OwnLinesHandlers } from './own-lines-editor'
 import { PageExamples } from './page-examples'
 import { PageLines } from './page-lines'
 import { type Hiding, PartPanel } from './part-panel'
+import { SavedSetup } from './saved-setup'
 import { SetupCard } from './setup-card'
 import { focusRecipient } from './setup-fields'
 import type { LoadResult } from './setup-loader'
-import { SetupSnapshot } from './setup-snapshot'
 import { SharePrompt, useShare } from './share-prompt'
 import { SimpleLinesPanel } from './simple-lines-panel'
 
@@ -161,7 +158,7 @@ function derive(state: State): Derived {
   const context: ShuffleContext = {
     selection: state.selection,
     pools,
-    format,
+    limit: limitFor(format, profile.premium),
     name: state.recipient,
     signature: profile.fields.signature,
     openerOn: profile.openerOn,
@@ -197,13 +194,24 @@ function initialState(link: LinkValues): State {
     asked: false,
     example: null,
   }
-  return openLink({ ...state, selection: reconcile(EMPTY_SELECTION, derive(state).pools) }, link)
+  return openLink(withAllowedLines(state, EMPTY_SELECTION), link)
 }
 
-// Keeps every pick that is still allowed, in the message and in the list for several people
+// Keeps every pick that is still allowed, in the message and in the list for several people. When that puts another line
+// in the message, a connection request has to fit again: with other lines for the same parts if there are any, or else
+// with other lines for the rest too.
 function withAllowedLines(state: State, selection: Selection): State {
-  const next = { ...state, selection: reconcile(selection, derive(state).pools) }
-  return { ...next, batch: refreshBatch(state.batch, derive(next).context) }
+  const allowed = { ...state, selection: reconcile(selection, derive(state).pools) }
+  const parts = Object.keys(selection.picks) as Part[]
+  const replaced = parts.filter((part) => allowed.selection.picks[part] !== selection.picks[part])
+  const next = replaced.length > 0 ? fitRequest(fitRequest(allowed, replaced)) : allowed
+  // A line that could have stayed made room for another one. Back returns it.
+  const gaveWay = parts.some((part) => !replaced.includes(part) && next.selection.picks[part] !== selection.picks[part])
+  return {
+    ...next,
+    history: gaveWay ? remember(state.history, selection.picks) : state.history,
+    batch: refreshBatch(state.batch, derive(next).context),
+  }
 }
 
 // Applies a change to the details or the lines
@@ -226,9 +234,8 @@ function change(
 
 // A connection request that is over the limit: try other lines once, for every unlocked part unless told otherwise
 function fitRequest(state: State, targets = unlockedParts(state.selection, state.profile)): State {
-  const { settings, context } = derive(state)
-  if (settings.format !== 'request') return state
-  if (messageLength(context, state.selection.picks) <= CONNECTION_REQUEST_LIMIT) return state
+  const { context } = derive(state)
+  if (context.limit === null || messageLength(context, state.selection.picks) <= context.limit) return state
   const result = shuffle(targets, context)
   return { ...state, selection: result.selection, notice: result.notice }
 }
@@ -264,19 +271,21 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const [state, setState] = useState(() => initialState(link))
   const [copied, setCopied] = useState(false)
   const [activePart, setActivePart] = useState<Part | null>(null)
-  // The part whose lines are open, under its gear
+  // The part whose lines are open, under its row
   const [openPart, setOpenPart] = useState<Part | null>(null)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const generated = useRef(false)
   // Where the keyboard goes once the questions close, because the button that closed them is gone
   const focusNext = useRef<'your-message' | 'change-purpose' | null>(null)
-  // Goes up when the saved lines are replaced or deleted, so an open panel forgets its drafts and its undo
+  // Goes up when the saved lines are replaced or deleted, so an open panel forgets its undo
   const [linesVersion, setLinesVersion] = useState(0)
+  // Lines that are typed but not added yet, by where they are typed, so closing a panel does not lose them
+  const [drafts, setDrafts] = useState<Record<string, LineDraft | undefined>>({})
   const share = useShare()
 
   const { profile, psLines, signoffLines, ownLines, hiddenLines, selection } = state
   const { purpose, settings, pools, context } = derive(state)
-  const isRequest = settings.format === 'request'
+  const { limit } = context
   const compose = (picks: Selection['picks']) => messageFor(context, picks)
   const message = compose(selection.picks)
   const earlier = stepBack(state.history, context)
@@ -284,6 +293,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   const canMoveOn = state.copiedFor === state.recipient
 
   useEffect(() => saveProfile(profile), [profile])
+  // Hides the introduction. Before the effect that scrolls to the message, because it changes where that is.
+  useEffect(() => {
+    document.documentElement.classList.toggle('set-up', profile.setupDone)
+  }, [profile.setupDone])
   useEffect(() => savePsLines(psLines), [psLines])
   useEffect(() => saveSignoffLines(signoffLines), [signoffLines])
   useEffect(() => saveOwnLines(ownLines), [ownLines])
@@ -332,8 +345,8 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     setState(change(state, { profile: { ...profile, ...patch } }))
   }
 
-  function changeFormat(format: Format) {
-    const next = change(state, { profile: { ...profile, format } })
+  function changeLimit(patch: Pick<Profile, 'format'> | Pick<Profile, 'premium'>) {
+    const next = change(state, { profile: { ...profile, ...patch } })
     // The limit, and the lines for direct messages only, can both replace what was shown
     const history = remember(state.history, selection.picks)
     setState(fitRequest({ ...next, history }))
@@ -420,8 +433,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     return key
   }
 
-  // Hides or shows a built-in line. When that puts another line in the message, a connection request has to fit again:
-  // with another line for this part if there is one, or else with other lines for the rest.
+  // Hides or shows a built-in line
   function setHidden(part: Part, hiddenLines: string[], said: string) {
     const next = change(state, { hiddenLines })
     const picked = next.selection.picks[part]
@@ -429,11 +441,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       setState({ ...next, status: said })
       return
     }
-    const fitted = fitRequest(fitRequest(next, [part]))
-    const line = textFor(part, derive(fitted).pools, fitted.selection.picks)
+    const line = textFor(part, derive(next).pools, next.selection.picks)
     // Showing the line again does not put it back in the message. Back does.
     const history = remember(state.history, selection.picks)
-    setState({ ...fitted, history, status: line ? `${said} ${PART_LABELS[part]} is now: ${line}` : said })
+    setState({ ...next, history, status: line ? `${said} ${PART_LABELS[part]} is now: ${line}` : said })
   }
 
   function hidingFor(part: Part): Hiding {
@@ -450,7 +461,28 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
 
   function showPanel(part: Part) {
     setOpenPart(part)
-    focusGear(part)
+    focusChoose(part)
+  }
+
+  // From a row that is off. The button that was clicked goes, so the keyboard moves to the one beside it.
+  function turnOn(part: Part) {
+    const patch: Partial<Profile> =
+      part === 'opener' ? { openerOn: true } : part === 'signoff' ? { signoffOn: true } : { psOn: true }
+    setState({
+      ...change(state, { profile: { ...profile, ...patch } }),
+      status: `${PART_LABELS[part]} is on.`,
+    })
+    // The app has no P.S. lines of its own, so the next thing to do is to write one
+    if (part === 'ps' && psLines.length === 0) setOpenPart(part)
+    focusChoose(part)
+  }
+
+  function setDraft(key: string, draft: LineDraft | undefined) {
+    setDrafts((current) => ({ ...current, [key]: draft }))
+  }
+
+  function draftAt(key: string): DraftProps {
+    return { draft: drafts[key] ?? { text: '' }, onDraftChange: (draft) => setDraft(key, draft) }
   }
 
   // A screen reader hears the new text: a fixed sentence would only be read out the first time
@@ -517,7 +549,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   // The same purpose, details and locks, for someone else. What you talked about goes, and a line that needs it goes too,
   // even when it was locked.
   function startNextPerson() {
-    if (!canMoveOn) return
+    if (!canMoveOn) {
+      setState({ ...state, notice: 'Copy this message first.', status: '' })
+      return
+    }
     const cleared = withAllowedLines({ ...state, messageFields: detailsForNextPerson(state.messageFields) }, selection)
     const { selection: next, notice } = nextPerson(derive(cleared).context)
     clearTimeout(copiedTimer.current)
@@ -550,9 +585,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   function shuffleFor(row: BatchRow) {
     const batch = shuffleRow(state.batch, row.id, context)
     if (!batch) {
-      const text = isRequest
-        ? `No other line fits in ${CONNECTION_REQUEST_LIMIT} characters. ${FIT_ADVICE}`
-        : 'There is no other line to pick here.'
+      const text = limit === null ? 'There is no other line to pick here.' : nothingFits(limit)
       setState({ ...state, batchNotice: { rowId: row.id, text }, status: '' })
       return
     }
@@ -617,6 +650,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
       status: '',
     }
     setLinesVersion(linesVersion + 1)
+    setDrafts({})
     setState(withAllowedLines(next, loaded.selection))
     return { issues }
   }
@@ -645,6 +679,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
     }
     const after = change(base, next)
     setLinesVersion(linesVersion + 1)
+    setDrafts({})
     setState({ ...after, step: next.profile.setupDone ? after.step : 'purpose', asked: true, status: '' })
   }
 
@@ -755,12 +790,6 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           fields={settings.fields}
           purpose={purpose}
           recipient={state.recipient}
-          link={linkTo(
-            window.location.origin + import.meta.env.BASE_URL,
-            purpose,
-            profile.relationship,
-            settings.format,
-          )}
           onChangePurpose={() => go('purpose')}
           onRelationshipChange={(relationship: Relationship) => updateProfile({ relationship })}
           onFieldChange={changeField}
@@ -781,8 +810,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           ownCounts={ownCounts}
           format={settings.format}
           fixedFormat={purpose.format !== undefined}
-          onFormatChange={changeFormat}
+          onFormatChange={(format) => changeLimit({ format })}
+          premium={profile.premium}
+          onPremiumChange={(premium) => changeLimit({ premium })}
           characters={countCharacters(message.text)}
+          limit={limit}
           notice={state.notice}
           status={state.status}
           copied={copied}
@@ -796,6 +828,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           }
           onToggleLock={toggleLock}
           onToggleBreak={toggleBreak}
+          onTurnOn={turnOn}
           onOpenerOnChange={(openerOn) => updateProfile({ openerOn })}
           onSignoffOnChange={(signoffOn) => updateProfile({ signoffOn })}
           onPsOnChange={(psOn) => updateProfile({ psOn })}
@@ -848,10 +881,12 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                   pool={pools[part]}
                   lines={lines}
                   pickedKey={selection.picks[part]}
-                  isRequest={isRequest}
+                  limit={limit}
                   lengthIf={lengthIf}
                   onPick={(key) => pickLine(part, key)}
                   hiding={isPs ? undefined : hidingFor(part)}
+                  // The same lines for every purpose
+                  {...draftAt(part)}
                   onAdd={(text) => {
                     const problem = isPs ? null : newSignoffProblem(text, lines, hiddenLines)
                     if (!problem) setLines([...lines, { id: newId(isPs ? 'ps' : 'so'), text: text.trim() }])
@@ -864,6 +899,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 />
               )
             }
+            const copyKey = (key: string) => `${purpose.id}/${part}/${key}`
             return (
               <PartPanel
                 key={`${part}-${linesVersion}`}
@@ -871,7 +907,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 on={part !== 'opener' || profile.openerOn}
                 pool={pools[part]}
                 pickedKey={selection.picks[part]}
-                isRequest={isRequest}
+                limit={limit}
                 lengthIf={lengthIf}
                 purpose={purpose}
                 relationship={profile.relationship}
@@ -880,7 +916,10 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
                 copying={{
                   problemWith: (text) => copyProblem(part, text, settings),
                   save: (key, text) => saveCopy(part, key, text),
+                  draftOf: (key) => drafts[copyKey(key)]?.text,
+                  onDraft: (key, text) => setDraft(copyKey(key), text === null ? undefined : { text }),
                 }}
+                {...draftAt(`${purpose.id}/${part}`)}
                 hiding={hidingFor(part)}
                 {...ownHandlers}
               />
@@ -893,7 +932,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
           rows={state.batch}
           messageOf={(row) => rowMessage(row, context)}
           different={countDifferent(state.batch, pools)}
-          isRequest={isRequest}
+          limit={limit}
           missing={
             missingPart
               ? {
@@ -911,11 +950,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
         />
       </div>
 
-      <AiSetup getPrompt={prompt} onLoad={loadSnapshot} />
-
-      <SetupSnapshot getSnapshot={snapshot} onLoad={loadSnapshot} />
-
-      <DangerZone
+      <SavedSetup
+        getSnapshot={snapshot}
+        getPrompt={prompt}
+        onLoad={loadSnapshot}
+        link={linkTo(window.location.origin + import.meta.env.BASE_URL, purpose, profile.relationship, settings.format)}
         counts={resetCounts({ profile, psLines, signoffLines, ownLines, hiddenLines })}
         onDelete={deleteSaved}
       />

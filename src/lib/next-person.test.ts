@@ -21,7 +21,7 @@ function shuffleContext({
       signoff: pool(),
       ps: pool(),
     },
-    format: 'dm',
+    limit: null,
     name: 'Sarah',
     signature: '',
     openerOn: true,
@@ -63,7 +63,7 @@ describe('nextPerson', () => {
     // "Hi Sarah, " and " a1" leave 287 characters for the context, and "Hi, " alone would leave 293
     const tooLong = 'x'.repeat(290)
     const fits = 'y'.repeat(287)
-    const context = shuffleContext({ format: 'request', openerOn: false, locks: { ask: true } })
+    const context = shuffleContext({ limit: 300, openerOn: false, locks: { ask: true } })
     context.pools.context = pool('c1', tooLong, fits)
     // Without the name, the longer one would do
     expect(messageLength({ ...context, name: '' }, { ...PICKS, context: tooLong })).toBeLessThanOrEqual(300)
@@ -74,7 +74,7 @@ describe('nextPerson', () => {
   })
 
   it('says so when nothing else fits, and keeps the lines', () => {
-    const context = shuffleContext({ format: 'request', locks: { opener: true, ask: true } })
+    const context = shuffleContext({ limit: 300, locks: { opener: true, ask: true } })
     context.pools.context = pool('c1', 'x'.repeat(300))
     const next = nextPerson(context)
     expect(next.selection).toEqual(context.selection)

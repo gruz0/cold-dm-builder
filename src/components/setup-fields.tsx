@@ -13,9 +13,13 @@ function domId(field: FieldId) {
   return field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
 }
 
-// Takes the keyboard to a field of the setup card, scrolling it into view
+// Takes the keyboard to a field of the setup card, scrolling it into view. The saved details can be folded away, and
+// what is in there takes no focus until they are open.
 export function focusField(field: FieldId) {
-  document.getElementById(domId(field))?.focus()
+  const input = document.getElementById(domId(field))
+  const folded = input?.closest('details')
+  if (folded) folded.open = true
+  input?.focus()
 }
 
 const RECIPIENT_ID = 'recipient'
@@ -40,7 +44,7 @@ export function RecipientField({ value, onChange }: { value: string; onChange: (
         onChange={(event) => onChange(event.target.value)}
       />
       <p id="recipient-hint" className="text-muted-foreground text-sm">
-        Without a name the message starts with “Hi,”. For this message only. Never saved.
+        Never saved.
       </p>
     </div>
   )
@@ -49,27 +53,36 @@ export function RecipientField({ value, onChange }: { value: string; onChange: (
 interface DetailsFieldsProps {
   profile: Profile
   fields: Fields
-  purpose: Purpose
+  // Which ones to ask for
+  specs: Purpose['fields']
   onFieldChange: (field: FieldId, value: string) => void
   onToggleArticle: () => void
+  className?: string
 }
 
-// The details this purpose needs. Most are saved; the ones that can name someone else are not.
-export function DetailsFields({ profile, fields, purpose, onFieldChange, onToggleArticle }: DetailsFieldsProps) {
+// Details a purpose needs. Most are saved; the ones that can name someone else are not.
+export function DetailsFields({
+  profile,
+  fields,
+  specs,
+  onFieldChange,
+  onToggleArticle,
+  className = 'space-y-4',
+}: DetailsFieldsProps) {
   const role = profile.fields.role.trim()
   const article: Article = resolveArticle(profile.fields.role, profile.articleOverride)
   const otherArticle: Article = article === 'a' ? 'an' : 'a'
 
   return (
-    <div className="space-y-4">
-      {purpose.fields.map((field) => {
+    <div className={className}>
+      {specs.map((field) => {
         const id = domId(field.id)
         const hintId = `${id}-hint`
         const isRole = field.id === 'role'
         const hint: ReactNode = isRole ? (
           role ? (
             <>
-              Reads as “{article} {role}”. Wrong article? Use the button.
+              Reads as “{article} {role}”.
             </>
           ) : undefined
         ) : (

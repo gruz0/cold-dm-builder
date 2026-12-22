@@ -36,7 +36,7 @@ bun run dev
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/scroll.ts` | How far to scroll to the message after the last first-visit question |
 | `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
-| `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `ai-setup.tsx` is the prompt for the user's AI, `setup-loader.tsx` is the paste box it shares with the bug report panel. `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's gear; `batch-card.tsx` is the list for several people; `danger-zone.tsx` deletes what you tick (logic in `src/lib/reset.ts`) |
+| `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `saved-setup.tsx` is everything about what is saved: `setup-snapshot.tsx` (the copy to keep or to report a bug with), `ai-setup.tsx` (the prompt for the user's AI), `setup-loader.tsx` (the paste box for both), `copy-link.tsx` and `danger-zone.tsx`, which deletes what you tick (logic in `src/lib/reset.ts`). `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's "Choose"; `batch-card.tsx` is the list for several people |
 | `src/components/ui` | Buttons, fields, cards and toggles (started from shadcn/ui and restyled), plus the segmented control |
 | `src/styles.css` | Colours, fonts and the few shared styles (see [Design](#design)) |
 | `src/analytics.ts` | Umami loader and the fixed event list |
@@ -77,7 +77,7 @@ The value of this app is in the lines. They are all in [`src/content.ts`](src/co
 - No "I hope this message finds you well", no "I'm reaching out because", no exclamation marks, emoji or arrows.
 - Openers that mention time ("it's been a while") go in "talked before" only. Openers that say you've never spoken go in "never talked" only.
 - An opener that assumes you're already connected ("we're connected here but…") must be marked `dmOnly`, because a connection request goes to someone you aren't connected to yet.
-- Keep lines short, around 110 characters at most. A connection request has 300 characters for the whole message.
+- Keep lines short, around 110 characters at most. A connection request has 200 characters for the whole message (300 with LinkedIn Premium), so every purpose that allows one needs some short lines. `src/content.test.ts` checks that at least one whole message fits in 200.
 
 Hidden lines are saved by their text, so a line you reword comes back for anyone who hid it.
 
@@ -115,7 +115,7 @@ Add or update tests when placeholder filling, counting or shuffling changes. Kee
 
 ## Reproducing a bug
 
-Ask for the setup from "Reporting a problem?" at the bottom of the page. Paste it into the same panel (**Load setup**) to get the same details, lines, picks and locks. Its `diagnostics` section says why each own line is or isn't picked. It never includes the recipient's name, and it is only copied when the person presses the button.
+Ask for the setup from "Your saved setup" at the bottom of the page (**Copy setup**). Paste it under "Load a setup" there to get the same details, lines, picks and locks. Its `diagnostics` section says why each own line is or isn't picked. It never includes the recipient's name, and it is only copied when the person presses the button.
 
 ## Product and privacy conventions
 

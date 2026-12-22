@@ -22,6 +22,10 @@ async function capture(browser: Browser, purposePage: PurposePage | null, output
   await page.goto(address + (purposePage ? `${purposePage.slug}/` : ''), { waitUntil: 'networkidle' })
   // The details that the form shows as placeholders
   const purpose = PURPOSES.find(({ id }) => id === (purposePage?.purposeId ?? 'role')) ?? PURPOSES[0]
+  // They fold away once they are filled in, or when only the name is asked for
+  await page.locator('[data-slot=card] details').evaluateAll((all) => {
+    for (const details of all) (details as HTMLDetailsElement).open = true
+  })
   for (const field of purpose.fields) await page.getByLabel(field.label, { exact: true }).fill(field.placeholder)
   await page.fill('#recipient', 'Sarah')
   await page.locator('#recipient').blur()

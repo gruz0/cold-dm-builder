@@ -3,7 +3,6 @@ import { type FormEvent, Fragment, type RefObject, useEffect, useId, useRef, use
 import type { Purpose, Relationship } from '../content'
 import {
   type Candidate,
-  CONNECTION_REQUEST_LIMIT,
   isOwnKey,
   isSameLine,
   type OwnLine,
@@ -14,7 +13,7 @@ import {
 } from '../lib/builder'
 import { cn } from '../lib/utils'
 import { goToField, LineField } from './line-field'
-import { OwnLinesEditor, type OwnLinesHandlers, placeholderHint } from './own-lines-editor'
+import { type DraftProps, OwnLinesEditor, type OwnLinesHandlers } from './own-lines-editor'
 import { Button } from './ui/button'
 
 // Saving an edited copy of a built-in line as one of the user's own
@@ -23,6 +22,10 @@ interface Copying {
   problemWith: (text: string) => string | null
   // Gives back the key of the new line
   save: (key: string, text: string) => string | null
+  // An edit that was not saved yet, which outlives a closed panel. Undefined when there is none.
+  draftOf: (key: string) => string | undefined
+  // Null when it is done with
+  onDraft: (key: string, text: string | null) => void
 }
 
 // Taking built-in lines out of play, and putting them back
@@ -60,27 +63,33 @@ function CopyEditor({
   original,
   label,
   copying,
+  takeFocus,
+  onHide,
   onSaved,
   onCancel,
 }: {
   original: string
   label: string
   copying: Copying
+  // They have just opened it, so the keyboard comes here
+  takeFocus: boolean
+  onHide?: () => void
   onSaved: (key: string | null) => void
   onCancel: () => void
 }) {
   const id = useId()
   const field = useRef<HTMLTextAreaElement>(null)
-  const [draft, setDraft] = useState(original)
+  const [draft, setDraft] = useState(() => copying.draftOf(original) ?? original)
   const [error, setError] = useState<string | null>(null)
   const placeholders = [...new Set(placeholdersIn(original))].map((name) => `{${name}}`)
   const unchanged = !draft.trim() || isSameLine(draft, original)
 
   // The button that opened this is gone, so the keyboard comes here, at the end of the line
   useEffect(() => {
+    if (!takeFocus) return
     field.current?.focus()
     field.current?.setSelectionRange(original.length, original.length)
-  }, [original])
+  }, [original, takeFocus])
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -101,6 +110,7 @@ function CopyEditor({
         aria-describedby={error ? `${id}-error` : placeholders.length > 0 ? `${id}-hint` : undefined}
         onChange={(text) => {
           setDraft(text)
+          copying.onDraft(original, text)
           setError(null)
         }}
       />
@@ -121,6 +131,19 @@ function CopyEditor({
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
+        {onHide && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            title="Never use this line, for any purpose"
+            onClick={onHide}
+          >
+            <EyeOff />
+            Hide this line
+          </Button>
+        )}
       </div>
     </form>
   )
@@ -133,27 +156,44 @@ interface LineRowProps {
   pickedKey: string | null
   // Of the whole message with this line, in a connection request
   length: number | null
+  limit: number | null
   onPick: (key: string) => void
   // For a built-in line that can be copied
   copying?: Copying
   // For a built-in line that can be hidden
   onHide?: () => void
-  hideRef: (node: HTMLButtonElement | null) => void
+  // The button that leads to "Hide": the pencil, or the crossed-out eye where there is no pencil
+  buttonRef: (node: HTMLButtonElement | null) => void
 }
 
-function LineRow({ label, candidate, pool, pickedKey, length, onPick, copying, onHide, hideRef }: LineRowProps) {
-  const [editing, setEditing] = useState(false)
+function LineRow({
+  label,
+  candidate,
+  pool,
+  pickedKey,
+  length,
+  limit,
+  onPick,
+  copying,
+  onHide,
+  buttonRef,
+}: LineRowProps) {
+  // An edit left behind when the panel closed is still there when it opens again, without taking the keyboard
+  const [editing, setEditing] = useState<'opened' | 'restored' | null>(() =>
+    copying?.draftOf(candidate.key) === undefined ? null : 'restored',
+  )
   // The key of the line made from this one
   const [savedKey, setSavedKey] = useState<string | null>(null)
   const pencil = useRef<HTMLButtonElement>(null)
   const picked = candidate.key === pickedKey
   const own = isOwnKey(candidate.key)
-  const over = length !== null && length > CONNECTION_REQUEST_LIMIT
+  const over = length !== null && limit !== null && length > limit
   // Not said any more once that line is deleted
   const saved = savedKey !== null && [...pool.candidates, ...pool.unavailable].some((line) => line.key === savedKey)
 
   function close() {
-    setEditing(false)
+    copying?.onDraft(candidate.key, null)
+    setEditing(null)
     // The button is not there until the editor has gone
     setTimeout(() => pencil.current?.focus())
   }
@@ -165,6 +205,14 @@ function LineRow({ label, candidate, pool, pickedKey, length, onPick, copying, o
           original={candidate.key}
           label={label}
           copying={copying}
+          takeFocus={editing === 'opened'}
+          onHide={
+            onHide &&
+            (() => {
+              copying.onDraft(candidate.key, null)
+              onHide()
+            })
+          }
           onSaved={(key) => {
             setSavedKey(key)
             close()
@@ -188,7 +236,7 @@ function LineRow({ label, candidate, pool, pickedKey, length, onPick, copying, o
                   {own && <span>Yours</span>}
                   {length !== null && (
                     <span className={cn(over && 'text-destructive font-medium')}>
-                      Message would be {length} / {CONNECTION_REQUEST_LIMIT}
+                      Message would be {length} / {limit}
                     </span>
                   )}
                 </span>
@@ -200,18 +248,22 @@ function LineRow({ label, candidate, pool, pickedKey, length, onPick, copying, o
             <div className="flex gap-1 p-1">
               {copying && (
                 <Button
-                  ref={pencil}
+                  ref={(node) => {
+                    pencil.current = node
+                    buttonRef(node)
+                  }}
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Edit a copy of “${candidate.text}”`}
-                  title="Edit a copy"
-                  onClick={() => setEditing(true)}
+                  aria-label={`${onHide ? 'Edit a copy of, or hide,' : 'Edit a copy of'} “${candidate.text}”`}
+                  title={onHide ? 'Edit a copy, or hide it' : 'Edit a copy'}
+                  onClick={() => setEditing('opened')}
                 >
                   <Pencil />
                 </Button>
               )}
-              {onHide && <HideButton text={candidate.text} onHide={onHide} buttonRef={hideRef} />}
+              {/* The editor has it too, so a line that can be edited has one button */}
+              {onHide && !copying && <HideButton text={candidate.text} onHide={onHide} buttonRef={buttonRef} />}
             </div>
           )}
         </div>
@@ -237,8 +289,9 @@ interface LinePickerProps {
   label: string
   pool: Pool
   pickedKey: string | null
-  isRequest: boolean
-  // How long the whole message would be with this line, to flag one that breaks the 300 limit
+  // Of a connection request, or null when the length does not matter
+  limit: number | null
+  // How long the whole message would be with this line, to flag one that is over the limit
   lengthIf: (key: string) => number
   onPick: (key: string) => void
   // Left out for a part whose built-in lines are not worth editing
@@ -282,7 +335,7 @@ export function LinePicker({
   label,
   pool,
   pickedKey,
-  isRequest,
+  limit,
   lengthIf,
   onPick,
   copying,
@@ -292,7 +345,7 @@ export function LinePicker({
   const id = useId()
   // With nothing left to choose, the hidden lines are what the person came for
   const [hiddenOpen, setHiddenOpen] = useState(pool.candidates.length === 0)
-  // By line. A line has one of the two: "Hide" in the list, or "Show again" among the hidden ones.
+  // By line. A line has one of the two: the button that leads to "Hide" in the list, or "Show again" among the hidden ones.
   const buttons = useRef(new Map<string, HTMLButtonElement>())
   // The last line hidden here, and the line after it, so it can be brought back from where it was
   const [justHidden, setJustHidden] = useState<{ key: string; beforeKey: string | undefined } | null>(null)
@@ -341,9 +394,9 @@ export function LinePicker({
           Choose the {label}
         </h3>
         <p className="text-muted-foreground text-sm">
-          Select a line to use it. Picking one locks this part, so shuffling leaves it alone until you unlock it.
-          {copying && ' The pencil edits a copy and saves it to your own lines.'}
-          {hiding && ' The crossed-out eye hides a line you would never send, for every purpose that has it.'}
+          Picking a line locks it.
+          {copying && ' Use the pencil to change or hide one.'}
+          {hiding && !copying && ' Use the crossed-out eye to hide one.'}
         </p>
         <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onWrite}>
           <Plus />
@@ -360,11 +413,12 @@ export function LinePicker({
               candidate={candidate}
               pool={pool}
               pickedKey={pickedKey}
-              length={isRequest ? lengthIf(candidate.key) : null}
+              length={limit === null ? null : lengthIf(candidate.key)}
+              limit={limit}
               onPick={onPick}
               copying={isOwnKey(candidate.key) ? undefined : copying}
               onHide={hiding && !isOwnKey(candidate.key) ? () => hide(candidate.key) : undefined}
-              hideRef={buttonRef(candidate.key)}
+              buttonRef={buttonRef(candidate.key)}
             />
           </Fragment>
         ))}
@@ -430,14 +484,15 @@ export function LinePicker({
   )
 }
 
-interface PartPanelProps extends OwnLinesHandlers {
+interface PartPanelProps extends OwnLinesHandlers, DraftProps {
   part: OwnLinePart
   // Off for an opener that was switched off: its lines cannot be picked, but your own can still be written
   on: boolean
   pool: Pool
   pickedKey: string | null
-  isRequest: boolean
-  // How long the whole message would be with this line, to flag one that breaks the 300 limit
+  // Of a connection request, or null when the length does not matter
+  limit: number | null
+  // How long the whole message would be with this line, to flag one that is over the limit
   lengthIf: (key: string) => number
   purpose: Purpose
   relationship: Relationship
@@ -453,7 +508,7 @@ export function PartPanel({
   on,
   pool,
   pickedKey,
-  isRequest,
+  limit,
   lengthIf,
   purpose,
   relationship,
@@ -461,6 +516,8 @@ export function PartPanel({
   onPick,
   copying,
   hiding,
+  draft,
+  onDraftChange,
   onAdd,
   repeatOf,
   onEdit,
@@ -478,7 +535,7 @@ export function PartPanel({
           label={label}
           pool={pool}
           pickedKey={pickedKey}
-          isRequest={isRequest}
+          limit={limit}
           lengthIf={lengthIf}
           onPick={onPick}
           copying={copying}
@@ -491,22 +548,21 @@ export function PartPanel({
         </p>
       )}
 
-      <div className="space-y-2">
-        <p className="text-muted-foreground text-sm">{placeholderHint(purpose)}</p>
-        <OwnLinesEditor
-          draftField={draftField}
-          part={part}
-          purpose={purpose}
-          relationship={relationship}
-          lines={ownLines.filter((line) => line.purposeId === purpose.id && line.part === part)}
-          onAdd={onAdd}
-          repeatOf={repeatOf}
-          onEdit={onEdit}
-          onToggleDmOnly={onToggleDmOnly}
-          onRemove={onRemove}
-          onRestore={onRestore}
-        />
-      </div>
+      <OwnLinesEditor
+        draftField={draftField}
+        part={part}
+        purpose={purpose}
+        relationship={relationship}
+        lines={ownLines.filter((line) => line.purposeId === purpose.id && line.part === part)}
+        draft={draft}
+        onDraftChange={onDraftChange}
+        onAdd={onAdd}
+        repeatOf={repeatOf}
+        onEdit={onEdit}
+        onToggleDmOnly={onToggleDmOnly}
+        onRemove={onRemove}
+        onRestore={onRestore}
+      />
     </div>
   )
 }

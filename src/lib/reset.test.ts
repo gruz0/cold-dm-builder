@@ -13,6 +13,7 @@ const saved: Saved = {
     purposeId: 'hiring',
     relationship: 'known',
     format: 'request',
+    premium: true,
     openerOn: false,
     signoffOn: false,
     psOn: true,

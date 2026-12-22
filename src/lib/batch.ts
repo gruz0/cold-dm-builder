@@ -1,5 +1,4 @@
 import {
-  CONNECTION_REQUEST_LIMIT,
   countCharacters,
   EMPTY_SELECTION,
   type Message,
@@ -106,7 +105,7 @@ function pickLines(
 ): Picks | null {
   const { pools, selection } = context
   const named = { ...context, name }
-  const limit = context.format === 'request' ? CONNECTION_REQUEST_LIMIT : Number.POSITIVE_INFINITY
+  const limit = context.limit ?? Number.POSITIVE_INFINITY
 
   const allowed = (part: Part) =>
     pools[part].candidates.filter((line) => !selection.locks[part] || line.key === selection.picks[part])
@@ -220,16 +219,14 @@ function shortestLines(name: string, context: ShuffleContext): Picks {
 }
 
 function stillWorks(row: BatchRow, context: ShuffleContext): boolean {
-  const { pools, format } = context
+  const { pools, limit } = context
   const available = [...MIX, ...CLOSING].every((part) => {
     const { candidates } = pools[part]
     return candidates.length === 0
       ? row.picks[part] === null
       : candidates.some((candidate) => candidate.key === row.picks[part])
   })
-  return (
-    available && (format !== 'request' || countCharacters(rowMessage(row, context).text) <= CONNECTION_REQUEST_LIMIT)
-  )
+  return available && (limit === null || countCharacters(rowMessage(row, context).text) <= limit)
 }
 
 // Keeps every message that is still allowed and picks new lines for the others, after the details, the lines or

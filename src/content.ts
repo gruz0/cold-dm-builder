@@ -385,6 +385,8 @@ export const PURPOSES: Purpose[] = [
       t('Could you put us in touch, or would you rather not?'),
       t('If you know them well enough, would you mind introducing us?'),
       t('Would you be comfortable introducing us, or is there a better way to go about it?'),
+      // Short, so that a connection request still fits with the rest of the message
+      t('Would you be up for introducing us?'),
     ],
   },
   {

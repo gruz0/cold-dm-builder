@@ -1,4 +1,4 @@
-import { CONNECTION_REQUEST_LIMIT, countCharacters, messageFor, type Picks, type ShuffleContext } from './builder'
+import { countCharacters, messageFor, type Picks, type ShuffleContext } from './builder'
 
 const MAX_STEPS = 20
 
@@ -22,7 +22,7 @@ export interface Step {
 // so does a part whose old line is not allowed any more. Steps that would change nothing on screen, or go over the
 // limit of a connection request, are skipped.
 export function stepBack(history: History, context: ShuffleContext): Step | null {
-  const { selection, pools, format } = context
+  const { selection, pools, limit } = context
   const current = messageFor(context, selection.picks).text
 
   for (let index = history.length - 1; index >= 0; index -= 1) {
@@ -33,7 +33,7 @@ export function stepBack(history: History, context: ShuffleContext): Step | null
     }
     const { text } = messageFor(context, picks)
     if (text === current) continue
-    if (format === 'request' && countCharacters(text) > CONNECTION_REQUEST_LIMIT) continue
+    if (limit !== null && countCharacters(text) > limit) continue
     return { picks, history: history.slice(0, index) }
   }
   return null

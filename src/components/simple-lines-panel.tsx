@@ -3,10 +3,11 @@ import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react'
 import { type Pool, type PsLine, REPEAT_NOTES, type Repeat } from '../lib/builder'
 import { goToField, LineField } from './line-field'
 import { useLineUndo } from './line-undo'
+import type { DraftProps } from './own-lines-editor'
 import { type Hiding, LinePicker } from './part-panel'
 import { Button } from './ui/button'
 
-interface SimpleLinesPanelProps {
+interface SimpleLinesPanelProps extends DraftProps {
   // "P.S." or "sign-off", as it reads in a sentence
   noun: string
   // Heading for the user's own lines
@@ -21,7 +22,8 @@ interface SimpleLinesPanelProps {
   pool: Pool
   lines: PsLine[]
   pickedKey: string | null
-  isRequest: boolean
+  // Of a connection request, or null when the length does not matter
+  limit: number | null
   lengthIf: (key: string) => number
   onPick: (key: string) => void
   // For a part with built-in lines
@@ -35,7 +37,7 @@ interface SimpleLinesPanelProps {
   onRestore: (line: PsLine, beforeId: string | null) => void
 }
 
-// Opens under the P.S. and sign-off rows' gear: pick a line, and write, edit or delete your own. These parts are
+// Opens under "Choose" on the P.S. and sign-off rows: pick a line, and write, edit or delete your own. These parts are
 // the same for every purpose, so there is no purpose or relationship to choose here.
 export function SimpleLinesPanel({
   noun,
@@ -48,10 +50,12 @@ export function SimpleLinesPanel({
   pool,
   lines,
   pickedKey,
-  isRequest,
+  limit,
   lengthIf,
   onPick,
   hiding,
+  draft,
+  onDraftChange,
   onAdd,
   repeatOf,
   onEdit,
@@ -59,7 +63,6 @@ export function SimpleLinesPanel({
   onRestore,
 }: SimpleLinesPanelProps) {
   const id = useId()
-  const [draft, setDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [added, setAdded] = useState(false)
   const draftField = useRef<HTMLTextAreaElement>(null)
@@ -67,13 +70,13 @@ export function SimpleLinesPanel({
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!draft.trim()) return
-    const problem = onAdd(draft)
+    if (!draft.text.trim()) return
+    const problem = onAdd(draft.text)
     if (problem) {
       setError(problem)
       return
     }
-    setDraft('')
+    onDraftChange({ text: '' })
     setAdded(true)
     // An empty field disables "Add", which would drop the keyboard if it was there
     draftField.current?.focus()
@@ -86,7 +89,7 @@ export function SimpleLinesPanel({
           label={noun}
           pool={pool}
           pickedKey={pickedKey}
-          isRequest={isRequest}
+          limit={limit}
           lengthIf={lengthIf}
           onPick={onPick}
           hiding={hiding}
@@ -149,21 +152,23 @@ export function SimpleLinesPanel({
 
         {bar}
 
-        <form onSubmit={submit} className="flex gap-2">
+        <form onSubmit={submit} className="flex flex-wrap gap-2">
           <LineField
             ref={draftField}
-            value={draft}
+            value={draft.text}
             aria-label={`New ${noun} line`}
             placeholder={placeholder}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
+            // With large text it takes a line of its own, instead of a few letters' width beside the button
+            className="min-w-[min(100%,14rem)] flex-1"
             onChange={(text) => {
-              setDraft(text)
+              onDraftChange({ text })
               setError(null)
               setAdded(false)
             }}
           />
-          <Button type="submit" variant="outline" disabled={!draft.trim()}>
+          <Button type="submit" variant="outline" disabled={!draft.text.trim()}>
             <Plus />
             Add
           </Button>

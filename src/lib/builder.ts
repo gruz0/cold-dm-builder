@@ -11,7 +11,9 @@ import {
   SIGNOFFS,
 } from '../content'
 
-export const CONNECTION_REQUEST_LIMIT = 300
+// How long a connection request can be. LinkedIn's help page says 200, and its own form allows 300 with Premium.
+export const REQUEST_LIMIT = 200
+export const PREMIUM_REQUEST_LIMIT = 300
 // What to do when a connection request will not fit, said wherever that is reported
 export const FIT_ADVICE = 'Shorten your details, or switch off or unlock a part.'
 
@@ -223,6 +225,17 @@ export function effectiveRelationship(purpose: Purpose, relationship: Relationsh
 // Callers put the result in Settings, so a saved "connection request" does not apply to a purpose without it
 export function effectiveFormat(purpose: Purpose, format: Format): Format {
   return purpose.format ?? format
+}
+
+// The most characters a message can have, or null when it does not matter
+export function limitFor(format: Format, premium: boolean): number | null {
+  if (format !== 'request') return null
+  return premium ? PREMIUM_REQUEST_LIMIT : REQUEST_LIMIT
+}
+
+// Why a shuffle in a connection request did nothing
+export function nothingFits(limit: number): string {
+  return `No other line fits in ${limit} characters. ${FIT_ADVICE}`
 }
 
 function join(items: string[]): string {
@@ -724,7 +737,8 @@ export function composeMessage({
 export interface ShuffleContext {
   selection: Selection
   pools: Pools
-  format: Format
+  // From limitFor
+  limit: number | null
   name: string
   signature: string
   openerOn: boolean
@@ -789,7 +803,7 @@ export function messageLength(context: ShuffleContext, picks: Picks): number {
 // connection request never a line that pushes the whole message over the limit when a shorter one exists.
 // When nothing like that exists the current lines stay.
 export function shuffle(targets: Part[], context: ShuffleContext, random: Random = Math.random): ShuffleResult {
-  const { selection, pools, format } = context
+  const { selection, pools, limit } = context
   const parts = targets.filter((part) => pools[part].candidates.length > 0)
   const unchanged = (notice: string | null): ShuffleResult => ({ selection, changed: false, notice })
   if (parts.length === 0) return unchanged(null)
@@ -801,8 +815,7 @@ export function shuffle(targets: Part[], context: ShuffleContext, random: Random
     })
     return picks
   }
-  const fits = (combination: Candidate[]) =>
-    format !== 'request' || messageLength(context, withPicks(combination)) <= CONNECTION_REQUEST_LIMIT
+  const fits = (combination: Candidate[]) => limit === null || messageLength(context, withPicks(combination)) <= limit
 
   // First choice: something different in every part
   const different = parts.map((part) => {
@@ -812,18 +825,14 @@ export function shuffle(targets: Part[], context: ShuffleContext, random: Random
   let combination = pickCombination(different, fits, random)
 
   // Second choice, only when the limit rules that out: change as many parts as the limit allows
-  if (!combination && format === 'request') {
+  if (!combination && limit !== null) {
     const all = parts.map((part) => pools[part].candidates)
     const sameAsNow = (candidate: Candidate[]) => candidate.every((c, index) => c.key === selection.picks[parts[index]])
     combination = pickCombination(all, (candidate) => !sameAsNow(candidate) && fits(candidate), random)
   }
 
   if (!combination) {
-    return unchanged(
-      format === 'request'
-        ? `No other line fits in ${CONNECTION_REQUEST_LIMIT} characters. ${FIT_ADVICE}`
-        : 'There is no other line to pick here.',
-    )
+    return unchanged(limit === null ? 'There is no other line to pick here.' : nothingFits(limit))
   }
 
   const picks = withPicks(combination)

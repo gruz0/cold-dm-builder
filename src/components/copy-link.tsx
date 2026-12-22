@@ -22,24 +22,23 @@ export function CopyLink({ link }: { link: string }) {
   }
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        title="Copy a link that opens the builder with these choices"
-        onClick={copy}
-      >
+    <section className="space-y-2" aria-labelledby="share-choices">
+      <h3 id="share-choices" className="text-base font-semibold">
+        Share your choices
+      </h3>
+      <p className="text-muted-foreground max-w-md text-sm">
+        The link opens the builder with the purpose, talked before and message type you chose. Names and your details
+        are not in it.
+      </p>
+      <Button type="button" variant="outline" size="sm" onClick={copy}>
         {justCopied ? <Check /> : <Link />}
-        Copy link
+        Copy a link with these choices
       </Button>
-      {/* Last in the heading's row, on a line of its own, so the buttons stay where they are */}
       {/* Hidden from view while empty, not removed: a region that was not there is not read out */}
-      <p role="status" className={result ? 'text-muted-foreground order-last w-full text-sm break-words' : 'sr-only'}>
-        {result === 'copied' &&
-          'Link copied. It opens the builder with the choices you made here. Names and your details are not in it.'}
+      <p role="status" className={result ? 'text-muted-foreground text-sm break-words' : 'sr-only'}>
+        {result === 'copied' && 'Link copied.'}
         {result === 'failed' && `Could not copy. Select the link and copy it yourself: ${link}`}
       </p>
-    </>
+    </section>
   )
 }

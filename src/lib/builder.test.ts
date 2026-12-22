@@ -3,7 +3,6 @@ import { type Fields, PURPOSES, type Purpose, type PurposeId, SIGNOFFS } from '.
 import {
   buildPools,
   type Candidate,
-  CONNECTION_REQUEST_LIMIT,
   composeMessage,
   copyBuiltIn,
   copyProblem,
@@ -16,6 +15,7 @@ import {
   guessArticle,
   isBreakable,
   isSameLine,
+  limitFor,
   messageLength,
   newLineProblem,
   newSignoffProblem,
@@ -23,7 +23,9 @@ import {
   ownLineProblem,
   type Picks,
   type Pools,
+  PREMIUM_REQUEST_LIMIT,
   type Random,
+  REQUEST_LIMIT,
   reconcile,
   repeatOf,
   resolveArticle,
@@ -95,7 +97,8 @@ function shuffleContext(pools: Pools, picks: Partial<Picks>, format: 'dm' | 'req
     picks: { opener: 'o', context: 'c', ask: 'a', signoff: null, ps: null, ...picks },
     locks: EMPTY_SELECTION.locks,
   }
-  return { selection, pools, format, name: '', signature: '', openerOn: true, signoffOn: false, psOn: false }
+  const limit = limitFor(format, true)
+  return { selection, pools, limit, name: '', signature: '', openerOn: true, signoffOn: false, psOn: false }
 }
 
 describe('countCharacters', () => {
@@ -391,7 +394,7 @@ describe('own lines that repeat another line', () => {
     const context: ShuffleContext = {
       selection: { ...EMPTY_SELECTION, picks: { ...EMPTY_SELECTION.picks, opener: WHILE } },
       pools,
-      format: 'dm',
+      limit: null,
       name: '',
       signature: '',
       openerOn: true,
@@ -1070,6 +1073,15 @@ describe('composeMessage', () => {
   })
 })
 
+describe('limitFor', () => {
+  it('limits a connection request only, and by more with Premium', () => {
+    expect(limitFor('dm', false)).toBeNull()
+    expect(limitFor('dm', true)).toBeNull()
+    expect(limitFor('request', false)).toBe(200)
+    expect(limitFor('request', true)).toBe(300)
+  })
+})
+
 describe('shuffle', () => {
   const trio = manualPools({
     opener: {
@@ -1134,7 +1146,7 @@ describe('shuffle', () => {
       manualPools({ opener: { candidates: opener, note: '', unavailable: [], hidden: [] } })
 
     it('never picks a line that pushes the message over the limit while a shorter one exists', () => {
-      const pools = roomy([candidate('o', 20), candidate('p', 25), candidate('q', CONNECTION_REQUEST_LIMIT)])
+      const pools = roomy([candidate('o', 20), candidate('p', 25), candidate('q', PREMIUM_REQUEST_LIMIT)])
       for (const value of [0, 0.5, 0.99]) {
         const result = shuffle(['opener'], shuffleContext(pools, { opener: 'o' }, 'request'), cycle(value))
         expect(result.selection.picks.opener).toBe('p')
@@ -1147,18 +1159,31 @@ describe('shuffle', () => {
           pools,
           picks: result.selection.picks,
         }).text
-        expect(countCharacters(text)).toBeLessThanOrEqual(CONNECTION_REQUEST_LIMIT)
+        expect(countCharacters(text)).toBeLessThanOrEqual(PREMIUM_REQUEST_LIMIT)
       }
     })
 
     it('keeps the current line and says so when nothing else fits', () => {
-      const pools = roomy([candidate('o', 20), candidate('q', CONNECTION_REQUEST_LIMIT)])
+      const pools = roomy([candidate('o', 20), candidate('q', PREMIUM_REQUEST_LIMIT)])
       const result = shuffle(['opener'], shuffleContext(pools, { opener: 'o' }, 'request'), cycle(0))
       expect(result.changed).toBe(false)
       expect(result.selection.picks.opener).toBe('o')
       expect(result.notice).toBe(
         'No other line fits in 300 characters. Shorten your details, or switch off or unlock a part.',
       )
+    })
+
+    it('holds it to 200 characters without Premium', () => {
+      const pools = roomy([candidate('o', 20), candidate('p', 25), candidate('q', REQUEST_LIMIT)])
+      const context = { ...shuffleContext(pools, { opener: 'o' }, 'request'), limit: limitFor('request', false) }
+      for (const value of [0, 0.5, 0.99]) {
+        expect(shuffle(['opener'], context, cycle(value)).selection.picks.opener).toBe('p')
+      }
+      const locked = { ...context, pools: roomy([candidate('o', 20), candidate('q', REQUEST_LIMIT)]) }
+      expect(shuffle(['opener'], locked, cycle(0)).notice).toMatch(/^No other line fits in 200 characters\./)
+      // The same line is fine with Premium
+      const premium = { ...locked, limit: limitFor('request', true) }
+      expect(shuffle(['opener'], premium, cycle(0)).selection.picks.opener).toBe('q')
     })
 
     it('keeps an over-limit line when everything is over', () => {
@@ -1280,13 +1305,13 @@ describe('asking for an intro', () => {
     }
   })
 
-  it('uses every line in some connection request that fits', () => {
+  it('uses every line in some connection request that fits with Premium', () => {
     for (const relationship of ['new', 'known'] as const) {
       const pools = intro({ relationship, format: 'request', signoffOn: true })
       const context: ShuffleContext = {
         selection: EMPTY_SELECTION,
         pools,
-        format: 'request',
+        limit: PREMIUM_REQUEST_LIMIT,
         name: 'Sarah',
         signature: 'Alex',
         openerOn: true,
@@ -1304,7 +1329,7 @@ describe('asking for an intro', () => {
       }
       for (const part of ['opener', 'context', 'ask'] as const) {
         for (const { key } of pools[part].candidates) {
-          expect(messageLength(context, { ...base, [part]: key }), key).toBeLessThanOrEqual(CONNECTION_REQUEST_LIMIT)
+          expect(messageLength(context, { ...base, [part]: key }), key).toBeLessThanOrEqual(PREMIUM_REQUEST_LIMIT)
         }
       }
     }

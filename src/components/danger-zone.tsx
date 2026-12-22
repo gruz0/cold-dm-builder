@@ -2,7 +2,6 @@ import { Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { describeReset, NO_RESET, RESET_ITEMS, type ResetChoice, type ResetItem } from '../lib/reset'
 import { ConfirmPanel } from './confirm-panel'
-import { SetupLink } from './setup-snapshot'
 import { Button } from './ui/button'
 
 interface DangerZoneProps {
@@ -30,7 +29,7 @@ const ITEMS: Record<ResetItem, { label: string; hint: (count: number) => string 
   choices: {
     label: 'My choices',
     hint: () =>
-      'Purpose, talked before, message type, which parts are on, line breaks and locks. The first questions come back.',
+      'Purpose, talked before, message type, LinkedIn Premium, which parts are on, line breaks and locks. The first questions come back.',
   },
 }
 
@@ -73,81 +72,83 @@ export function DangerZone({ counts, onDelete }: DangerZoneProps) {
   }
 
   return (
-    <details className="border-destructive border-t-[3px] border-double py-4">
-      <summary className="text-destructive label-caps cursor-pointer">Danger zone: delete what is saved here</summary>
-      <div className="mt-4 space-y-4">
+    <section className="space-y-4" aria-labelledby="danger-zone">
+      <div className="space-y-2">
+        <h3 id="danger-zone" className="text-destructive text-base font-semibold">
+          Danger zone: delete what is saved here
+        </h3>
         <p className="text-muted-foreground max-w-md text-sm">
-          Choose what to delete from this browser. It can’t be undone. To keep a copy first, use <SetupLink />.
-        </p>
-
-        <fieldset className="space-y-3">
-          <legend className="sr-only">What to delete</legend>
-          {RESET_ITEMS.map((item) => {
-            const disabled = counts[item] === 0
-            return (
-              <label
-                key={item}
-                className={`flex items-start gap-3 text-sm ${disabled ? 'opacity-50' : 'cursor-pointer'}`}
-              >
-                <input
-                  type="checkbox"
-                  className="accent-destructive mt-0.5 size-4 shrink-0"
-                  checked={choice[item] && !disabled}
-                  disabled={disabled}
-                  onChange={(event) => toggle(item, event.target.checked)}
-                />
-                <span>
-                  <span className="block font-medium">{ITEMS[item].label}</span>
-                  <span className="text-muted-foreground block max-w-md">{ITEMS[item].hint(counts[item])}</span>
-                </span>
-              </label>
-            )
-          })}
-
-          <label
-            className={`flex items-center gap-3 border-t pt-3 text-sm font-medium ${available.length === 0 ? 'opacity-50' : 'cursor-pointer'}`}
-          >
-            <input
-              type="checkbox"
-              className="accent-destructive size-4 shrink-0"
-              checked={everything}
-              disabled={available.length === 0}
-              onChange={(event) => toggleAll(event.target.checked)}
-            />
-            Everything: a full reset
-          </label>
-        </fieldset>
-
-        {!confirming && (
-          <Button
-            ref={deleteButton}
-            type="button"
-            variant="outline"
-            disabled={chosen.length === 0}
-            onClick={() => setConfirming(true)}
-          >
-            <Trash2 />
-            Delete selected
-          </Button>
-        )}
-
-        {confirming && (
-          <ConfirmPanel
-            question={`Delete ${describeReset(effective, counts)}? This can’t be undone.`}
-            confirmLabel="Delete selected"
-            cancelLabel="Keep everything"
-            onConfirm={remove}
-            onCancel={() => {
-              setConfirming(false)
-              queueMicrotask(() => deleteButton.current?.focus())
-            }}
-          />
-        )}
-
-        <p ref={result} tabIndex={-1} role="status" className="text-muted-foreground text-sm outline-none">
-          {deleted ? `Deleted ${deleted}.` : null}
+          Choose what to delete from this browser. It can’t be undone. To keep a copy first, use “Copy setup”.
         </p>
       </div>
-    </details>
+
+      <fieldset className="space-y-3">
+        <legend className="sr-only">What to delete</legend>
+        {RESET_ITEMS.map((item) => {
+          const disabled = counts[item] === 0
+          return (
+            <label
+              key={item}
+              className={`flex items-start gap-3 text-sm ${disabled ? 'opacity-50' : 'cursor-pointer'}`}
+            >
+              <input
+                type="checkbox"
+                className="accent-destructive mt-0.5 size-4 shrink-0"
+                checked={choice[item] && !disabled}
+                disabled={disabled}
+                onChange={(event) => toggle(item, event.target.checked)}
+              />
+              <span>
+                <span className="block font-medium">{ITEMS[item].label}</span>
+                <span className="text-muted-foreground block max-w-md">{ITEMS[item].hint(counts[item])}</span>
+              </span>
+            </label>
+          )
+        })}
+
+        <label
+          className={`flex items-center gap-3 border-t pt-3 text-sm font-medium ${available.length === 0 ? 'opacity-50' : 'cursor-pointer'}`}
+        >
+          <input
+            type="checkbox"
+            className="accent-destructive size-4 shrink-0"
+            checked={everything}
+            disabled={available.length === 0}
+            onChange={(event) => toggleAll(event.target.checked)}
+          />
+          Everything: a full reset
+        </label>
+      </fieldset>
+
+      {!confirming && (
+        <Button
+          ref={deleteButton}
+          type="button"
+          variant="outline"
+          disabled={chosen.length === 0}
+          onClick={() => setConfirming(true)}
+        >
+          <Trash2 />
+          Delete selected
+        </Button>
+      )}
+
+      {confirming && (
+        <ConfirmPanel
+          question={`Delete ${describeReset(effective, counts)}? This can’t be undone.`}
+          confirmLabel="Delete selected"
+          cancelLabel="Keep everything"
+          onConfirm={remove}
+          onCancel={() => {
+            setConfirming(false)
+            queueMicrotask(() => deleteButton.current?.focus())
+          }}
+        />
+      )}
+
+      <p ref={result} tabIndex={-1} role="status" className="text-muted-foreground text-sm outline-none">
+        {deleted ? `Deleted ${deleted}.` : null}
+      </p>
+    </section>
   )
 }

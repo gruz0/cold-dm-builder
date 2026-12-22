@@ -179,7 +179,7 @@ export function GuidedStep(props: GuidedStepProps) {
       <DetailsFields
         profile={profile}
         fields={props.fields}
-        purpose={purpose}
+        specs={purpose.fields}
         onFieldChange={props.onFieldChange}
         onToggleArticle={props.onToggleArticle}
       />
