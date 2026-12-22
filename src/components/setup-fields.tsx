@@ -101,8 +101,21 @@ export function DetailsFields({
           return (
             <div key={field.id} className="space-y-2">
               <Label htmlFor={id}>{field.label}</Label>
-              {/* The article reads before the role, so it sits first; it stays after the field for the keyboard */}
+              {/* The article reads before the role, so it comes first */}
               <div className="flex gap-2">
+                {isRole && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-14 shrink-0"
+                    disabled={!role}
+                    aria-label={`Article before the role: “${article}”. Switch to “${otherArticle}”`}
+                    title={`Reads “${article} ${role || 'role'}”. Select to use “${otherArticle}”.`}
+                    onClick={onToggleArticle}
+                  >
+                    {article}
+                  </Button>
+                )}
                 <Input
                   id={id}
                   value={fields[field.id]}
@@ -111,19 +124,6 @@ export function DetailsFields({
                   aria-describedby={hint ? hintId : undefined}
                   onChange={(event) => onFieldChange(field.id, event.target.value)}
                 />
-                {isRole && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="order-first w-14 shrink-0"
-                    disabled={!role}
-                    aria-label={`Article before the role: “${article}”. Switch to “${otherArticle}”`}
-                    title={`Reads “${article} ${role || 'role'}”. Click to use “${otherArticle}”.`}
-                    onClick={onToggleArticle}
-                  >
-                    {article}
-                  </Button>
-                )}
               </div>
               {hint && (
                 <p id={hintId} className="text-muted-foreground text-sm break-words">

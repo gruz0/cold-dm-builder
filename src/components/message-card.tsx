@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from 'react'
 import { FORMATS, type Format } from '../content'
 import {
   CONNECTION_REQUEST_LIMIT,
+  FIT_ADVICE,
   isBreakable,
   type LineBreaks,
   type Locks,
@@ -171,8 +172,10 @@ export function MessageCard({
                   <span className="text-destructive font-medium"> · {over} over the limit</span>
                 )}
               </p>
+              {/* The count changes with every letter, so only this is read out, once, on going over */}
               <p role="status" className="text-muted-foreground">
-                {notice}
+                {isRequest && over > 0 && <span className="sr-only">Over the limit. </span>}
+                {notice ?? (isRequest && over > 0 ? `Shuffle all to try other lines. ${FIT_ADVICE}` : null)}
               </p>
             </div>
             {fixedFormat ? (
@@ -258,6 +261,7 @@ export function MessageCard({
           <ul>
             {ROWS.map((part) => {
               const label = PART_LABELS[part]
+              const inSentence = part === 'ps' ? label : label.toLowerCase()
               const expanded = openPart === part
               const ownCount = ownCounts[part]
               const switchable = part !== 'context' && part !== 'ask'
@@ -292,7 +296,7 @@ export function MessageCard({
                         variant={breaks[part] ? 'on' : 'outline'}
                         size="icon-sm"
                         aria-pressed={breaks[part]}
-                        aria-label={`New line before ${label}`}
+                        aria-label={`Empty line before ${label}`}
                         title={`Leave an empty line before ${label}`}
                         onClick={() => onToggleBreak(part)}
                       >
@@ -307,7 +311,7 @@ export function MessageCard({
                           size="icon-sm"
                           disabled={!filled[part] || locks[part]}
                           aria-label={`Shuffle ${label}`}
-                          title={`Pick another ${label.toLowerCase()}`}
+                          title={`Pick another ${inSentence}`}
                           onClick={() => onShuffle(part)}
                         >
                           <Shuffle />
@@ -332,7 +336,7 @@ export function MessageCard({
                       size="icon-sm"
                       aria-expanded={expanded}
                       aria-controls={`${panelId}-${part}`}
-                      aria-label={`Choose or write ${label.toLowerCase()} lines${ownCount > 0 ? ` (you have ${ownCount})` : ''}`}
+                      aria-label={`Choose or write ${inSentence} lines${ownCount > 0 ? ` (you have ${ownCount})` : ''}`}
                       title="Choose a line, or write your own"
                       onClick={() => setOpenPart(expanded ? null : part)}
                     >

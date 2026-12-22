@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 import type { Pool, PsLine } from '../lib/builder'
 import { LineField } from './line-field'
 import { useLineUndo } from './line-undo'
@@ -52,6 +52,8 @@ export function SimpleLinesPanel({
   onRestore,
 }: SimpleLinesPanelProps) {
   const [draft, setDraft] = useState('')
+  const [added, setAdded] = useState(false)
+  const draftField = useRef<HTMLTextAreaElement>(null)
   const { fieldProps, remove, bar } = useLineUndo({ lines, onRemove, onRestore })
 
   function submit(event: FormEvent) {
@@ -59,6 +61,9 @@ export function SimpleLinesPanel({
     if (!draft.trim()) return
     onAdd(draft)
     setDraft('')
+    setAdded(true)
+    // An empty field disables "Add", which would drop the keyboard if it was there
+    draftField.current?.focus()
   }
 
   return (
@@ -118,12 +123,24 @@ export function SimpleLinesPanel({
         {bar}
 
         <form onSubmit={submit} className="flex gap-2">
-          <LineField value={draft} aria-label={`New ${noun} line`} placeholder={placeholder} onChange={setDraft} />
+          <LineField
+            ref={draftField}
+            value={draft}
+            aria-label={`New ${noun} line`}
+            placeholder={placeholder}
+            onChange={(text) => {
+              setDraft(text)
+              setAdded(false)
+            }}
+          />
           <Button type="submit" variant="outline" disabled={!draft.trim()}>
             <Plus />
             Add
           </Button>
         </form>
+        <p role="status" className="sr-only">
+          {added ? 'Line added.' : ''}
+        </p>
       </section>
     </div>
   )

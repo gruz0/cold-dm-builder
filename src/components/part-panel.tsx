@@ -33,11 +33,11 @@ export function LinePicker({ label, pool, pickedKey, isRequest, lengthIf, onPick
           Choose the {label}
         </h3>
         <p className="text-muted-foreground text-sm">
-          Click a line to use it. Picking one locks this part, so shuffling leaves it alone until you unlock it.
+          Select a line to use it. Picking one locks this part, so shuffling leaves it alone until you unlock it.
         </p>
       </div>
-      {/* The padding leaves room for the rings, which the scrolling edge would cut off */}
-      <ul className="-mx-1 max-h-72 space-y-2 overflow-y-auto p-1">
+      {/* No scrolling box of its own: where scrollbars are hidden, a cut-off list looks like the whole list */}
+      <ul className="space-y-2">
         {pool.candidates.map((candidate) => {
           const picked = candidate.key === pickedKey
           const length = isRequest ? lengthIf(candidate.key) : 0

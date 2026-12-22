@@ -2,7 +2,7 @@ import { Check, Copy, Shuffle, Users } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import type { FieldId } from '../content'
 import { type BatchRow, MAX_RECIPIENTS } from '../lib/batch'
-import { CONNECTION_REQUEST_LIMIT, countCharacters, type Message } from '../lib/builder'
+import { CONNECTION_REQUEST_LIMIT, countCharacters, FIT_ADVICE, type Message } from '../lib/builder'
 import { focusField } from './setup-fields'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
@@ -170,7 +170,7 @@ export function BatchCard({
                         {notice?.rowId === row.id
                           ? notice.text
                           : over > 0
-                            ? 'No mix of lines fits with this name. Shorten your details, or switch off or unlock a part.'
+                            ? `No mix of lines fits with this name. ${FIT_ADVICE}`
                             : null}
                       </p>
                     </li>
