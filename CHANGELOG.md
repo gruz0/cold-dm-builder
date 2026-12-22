@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/gruz0/cold-dm-builder/compare/v1.9.0...v1.10.0) (2026-12-22)
+
+
+### Features
+
+* add a way to suggest a line ([#40](https://github.com/gruz0/cold-dm-builder/issues/40)) ([b00a7d6](https://github.com/gruz0/cold-dm-builder/commit/b00a7d6c40ec4790ac4188b4c26bc8d26b4de698))
+
 ## [1.9.0](https://github.com/gruz0/cold-dm-builder/compare/v1.8.0...v1.9.0) (2026-12-22)
 
 
