@@ -74,7 +74,7 @@ import { scrollToShow } from '../lib/scroll'
 import { linesIn, lineUse, localDate, mergeSent, recentMixes, type SentMessage, writtenLine } from '../lib/sent'
 import { bringBack, putAside, type SetAside } from '../lib/set-aside'
 import { createSetup, createSetupFile, createSnapshot, parseSnapshot, type SetupSource } from '../lib/snapshot'
-import { firstStep, nextStep, previousStep, type Step, stepAfterExample } from '../lib/steps'
+import { firstStep, nextStep, previousStep, type Step, stepAfterExample, stepsFor } from '../lib/steps'
 import {
   clearMessage,
   loadHiddenLines,
@@ -109,6 +109,7 @@ import { focusRecipient } from './setup-fields'
 import type { LoadResult } from './setup-loader'
 import { SharePrompt, useShare } from './share-prompt'
 import { SimpleLinesPanel } from './simple-lines-panel'
+import { useStepHistory } from './use-step-history'
 
 interface State {
   profile: Profile
@@ -396,6 +397,14 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
   useEffect(() => {
     if (page && !pageFits(page, profile.purposeId, settings.format, asking)) onLeavePage()
   }, [page, profile.purposeId, settings.format, asking, onLeavePage])
+
+  // After the effect above, so that the next question gets the new address. Someone changing the purpose later is not
+  // going through the questions.
+  const stepBackInBrowser = useStepHistory(
+    profile.setupDone ? null : state.step,
+    (step) => stepsFor(purpose, state.answered).includes(step),
+    go,
+  )
 
   // The first time a whole message is on screen in this visit
   useEffect(() => {
@@ -967,7 +976,7 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
             onFieldChange={changeField}
             onToggleArticle={() => updateProfile(withOtherArticle(profile))}
             onNext={() => go(nextStep(step, purpose, state.answered))}
-            onBack={previous ? () => go(previous) : null}
+            onBack={previous ? () => !stepBackInBrowser(previous) && go(previous) : null}
             onCancel={() => {
               focusNext.current = 'change-purpose'
               go(null)

@@ -40,6 +40,7 @@ bun run dev
 | `src/lib/lines.ts` | Putting a deleted line back where it was |
 | `src/lib/scroll.ts` | How far to scroll to the message after the last first-visit question, and keeping a button in place when the message above it gets longer or shorter |
 | `src/lib/steps.ts` | The first-visit questions, in order, and which a purpose skips |
+| `src/lib/step-history.ts` | The browser's Back and Forward buttons during the first-visit questions. The address never changes, and an entry holds only which question it is for |
 | `src/components` | The page's cards and the stateful `cold-dm-builder.tsx`. `guided-step.tsx` is the first-visit questions, `saved-setup.tsx` is everything about what is saved: `setup-snapshot.tsx` (the file to keep and the copy to report a bug with), `ai-setup.tsx` (the prompt for the user's AI), `setup-loader.tsx` (the paste box and the file button), `copy-link.tsx` and `danger-zone.tsx`, which deletes what you tick (logic in `src/lib/reset.ts`). `part-panel.tsx`, `simple-lines-panel.tsx` (P.S. and sign-off) and `own-lines-editor.tsx` open under each part's "Choose"; `batch-card.tsx` is the list for several people, and `sent-card.tsx` the list of copied messages |
 | `src/components/ui` | Buttons, fields, cards and toggles (started from shadcn/ui and restyled), plus the segmented control |
 | `src/styles.css` | Colours, fonts and the few shared styles (see [Design](#design)) |
