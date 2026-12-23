@@ -3,6 +3,7 @@ import {
   type Fields,
   type Format,
   fieldNoteName,
+  isMessageField,
   type Line,
   PLACEHOLDER_FIELDS,
   type Purpose,
@@ -145,16 +146,20 @@ function fieldValue(field: FieldId, fields: Fields): string {
 const JOB_WORD = /\b(role|job|position)\b/i
 const TRAILING_JOB_WORD = /\s+(role|job|position)$/i
 
+// A detail as it reads inside this line, without the article
+function valueIn(text: string, field: FieldId, fields: Fields): string {
+  const value = fieldValue(field, fields)
+  const saysJob = JOB_WORD.test(text.replace(/\{[^}]*\}/g, ''))
+  return field === 'role' && saysJob ? value.replace(TRAILING_JOB_WORD, '') : value
+}
+
 // Fills in a line, or returns null when a field it needs is empty
 export function fillLine(text: string, fields: Fields, article: Article): string | null {
   if (hasUnknownPlaceholder(text) || missingFields(text, fields).length > 0) return null
-  const saysJob = JOB_WORD.test(text.replace(/\{[^}]*\}/g, ''))
 
   return text
     .replace(/\{([^}]*)\}/g, (_, name: string) => {
-      const field = fieldFor(name) as FieldId
-      const typed = fieldValue(field, fields)
-      const value = field === 'role' && saysJob ? typed.replace(TRAILING_JOB_WORD, '') : typed
+      const value = valueIn(text, fieldFor(name) as FieldId, fields)
       return name === 'a:role' ? `${article} ${value}` : value
     })
     .replace(/\s+/g, ' ')
@@ -407,6 +412,13 @@ export function newLineProblem(line: Draft<OwnLine>, settings: RepeatSettings): 
   return repeat && REPEAT_PROBLEMS[repeat]
 }
 
+// Why one of their own lines cannot be changed to this, or null when it can
+export function editProblem(line: OwnLine, text: string, settings: RepeatSettings): string | null {
+  // Without the line itself, which a change of capitals would repeat
+  const ownLines = settings.ownLines.filter(({ id }) => id !== line.id)
+  return newLineProblem({ ...line, id: undefined, text }, { ...settings, ownLines })
+}
+
 export function newSignoffProblem(text: string, lines: PsLine[], hiddenLines: string[]): string | null {
   const repeat = signoffRepeatOf({ text }, lines, hiddenLines)
   return repeat && REPEAT_PROBLEMS[repeat]
@@ -494,6 +506,77 @@ function lineSources(part: OwnLinePart, settings: Settings): Source[] {
     }
   }
   return sources
+}
+
+type CopySettings = Pick<Settings, 'purpose' | 'fields' | 'articleOverride'>
+
+function fieldsIn(text: string): FieldId[] {
+  return [...new Set(placeholdersIn(text).flatMap((name) => fieldFor(name) ?? []))]
+}
+
+// What someone starts from when they edit a line, built in or their own: the sentence as it reads in the message. A line with a detail
+// that is never saved keeps its placeholders, because their version is saved, and is used for other people too.
+export function editableText(original: string, { fields, articleOverride }: CopySettings): string {
+  if (fieldsIn(original).some(isMessageField)) return original
+  return fillLine(original, fields, resolveArticle(fields.role, articleOverride)) ?? original
+}
+
+// Puts the placeholder of one detail back wherever that detail is still in the text
+function putBack(field: FieldId, value: string, article: Article, text: string): string {
+  const name = Object.keys(PLACEHOLDER_FIELDS).find((key) => PLACEHOLDER_FIELDS[key] === field)
+  const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const withArticle = field === 'role' ? `(${article} )?` : '()'
+  // Whole words only, and not inside a placeholder
+  const found = new RegExp(`(?<![\\p{L}\\p{N}_{])${withArticle}${escaped}(?![\\p{L}\\p{N}_}])`, 'gu')
+  return text.replace(found, (match, typedArticle: string | undefined, offset: number) => {
+    // "…at Acme Inc." has one full stop for two, and another company needs the one of the line
+    const stop = /[.!?]$/.test(value) && offset + match.length === text.length ? '.' : ''
+    return `{${typedArticle ? 'a:' : ''}${name}}${stop}`
+  })
+}
+
+export interface EditedCopy {
+  // What to save: the details they left alone are placeholders again, so the line still changes with them
+  text: string
+  // What becomes of the details in the line, or null when it has none
+  hint: string | null
+}
+
+const ANY_OF = new Intl.ListFormat('en-GB', { type: 'disjunction' })
+
+// Reads what someone made of a line, starting from `editableText`
+export function readCopy(original: string, typed: string, settings: CopySettings): EditedCopy {
+  const { purpose, fields, articleOverride } = settings
+  const inOriginal = fieldsIn(original)
+  if (inOriginal.length === 0) return { text: typed.trim(), hint: null }
+  if (editableText(original, settings) === original) {
+    const names = [...new Set(placeholdersIn(original))].map((name) => `{${name}}`)
+    return { text: typed.trim(), hint: `Your details go where it says ${names.join(' and ')}.` }
+  }
+
+  const article = resolveArticle(fields.role, articleOverride)
+  const values = inOriginal
+    .map((field) => ({ field, value: valueIn(original, field, fields).replace(/\s+/g, ' ') }))
+    // One detail can have another inside it
+    .sort((a, b) => b.value.length - a.value.length)
+  let text = typed.trim()
+  const wanted = fillLine(text, fields, article)
+  for (const { field, value } of values) {
+    const next = putBack(field, value, article, text)
+    // The message has to say exactly what they typed
+    if (fillLine(next, fields, article) === wanted) text = next
+  }
+
+  const kept = fieldsIn(text)
+  const fixed = inOriginal.filter((field) => !kept.includes(field))
+  const named = (list: FieldId[]) => ANY_OF.format(list.map((field) => fieldNoteName(field, purpose)))
+  return {
+    text,
+    hint:
+      fixed.length > 0
+        ? `If you change ${named(fixed)} later, your version stays as it is.`
+        : `If you change ${named(inOriginal)} later, your version changes too.`,
+  }
 }
 
 // Why an edited copy of a built-in line cannot be saved, or null when it can

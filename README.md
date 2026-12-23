@@ -90,7 +90,7 @@ That's before the sign-offs, your own lines and your P.S. A connection request h
 
 ### Make the lines yours
 
-- **Edit a line.** The pencil next to a built-in line saves your version as a copy.
+- **Edit a line.** The pencil next to a built-in line opens it for editing and saves your version as a copy. If you leave a detail such as your role as it is, your version still changes with it. Your own lines have the pencil too.
 - **Write your own.** Add openers, context lines and asks for any purpose. They can use your details, with placeholders like `{a:role}`.
 - **Hide a line.** If you'd never say it, hide it and it won't be picked again. You can bring it back any time.
 - **Use your own AI.** "Write your own lines with your AI" copies a prompt for the AI you use, and you paste its answer back. The app itself calls no AI. Agents that open links can start from [`AGENTS.md`](https://gruz0.github.io/cold-dm-builder/AGENTS.md).

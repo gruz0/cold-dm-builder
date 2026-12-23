@@ -31,6 +31,8 @@ import {
   countCharacters,
   droppedLocksNotice,
   EMPTY_SELECTION,
+  editableText,
+  editProblem,
   effectiveFormat,
   effectiveRelationship,
   isBreakable,
@@ -50,6 +52,7 @@ import {
   type Part,
   type Pools,
   type PsLine,
+  readCopy,
   reconcile,
   repeatOf,
   type Selection,
@@ -552,6 +555,14 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
       status: `${PART_LABELS[part]} saved to your lines, chosen and locked.`,
     })
     return key
+  }
+
+  // Changes one of their own lines where it is, so the message only changes when the line is in it
+  function saveOwn(part: OwnLinePart, line: OwnLine, text: string) {
+    const next = change(state, {
+      ownLines: ownLines.map((other) => (other.id === line.id ? { ...line, text } : other)),
+    })
+    setState({ ...next, status: `${PART_LABELS[part]} line saved.` })
   }
 
   // Hides or shows a built-in line
@@ -1125,7 +1136,10 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
                 />
               )
             }
-            const copyKey = (key: string) => `${purpose.id}/${part}/${key}`
+            const editKey = (key: string) => `${purpose.id}/${part}/${key}`
+            const ownLine = (key: string) => ownLines.find((line) => `own:${line.id}` === key)
+            // The key of a built-in line is the line as it is written
+            const written = (key: string) => ownLine(key)?.text ?? key
             return (
               <PartPanel
                 key={`${part}-${linesVersion}`}
@@ -1141,11 +1155,21 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
                 requestFrom={profile.requestFrom}
                 ownLines={ownLines}
                 onPick={(key) => pickLine(part, key)}
-                copying={{
-                  problemWith: (text) => copyProblem(part, text, settings),
-                  save: (key, text) => saveCopy(part, key, text),
-                  draftOf: (key) => drafts[copyKey(key)]?.text,
-                  onDraft: (key, text) => setDraft(copyKey(key), text === null ? undefined : { text }),
+                editing={{
+                  startOf: (key) => editableText(written(key), settings),
+                  read: (key, text) => readCopy(written(key), text, settings),
+                  problemWith: (key, text) => {
+                    const line = ownLine(key)
+                    return line ? editProblem(line, text, settings) : copyProblem(part, text, settings)
+                  },
+                  save: (key, text) => {
+                    const line = ownLine(key)
+                    if (!line) return saveCopy(part, key, text)
+                    saveOwn(part, line, text)
+                    return null
+                  },
+                  draftOf: (key) => drafts[editKey(key)]?.text,
+                  onDraft: (key, text) => setDraft(editKey(key), text === null ? undefined : { text }),
                 }}
                 {...draftAt(`${purpose.id}/${part}`)}
                 hiding={hidingFor(part)}
