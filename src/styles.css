@@ -157,6 +157,21 @@
     7px 7px 0 0 var(--border);
 }
 
+/* At the bottom of the screen, unless the screen is so short that nothing would be left between this and the row at the
+   top. Gone while a line is being typed, because a phone's keyboard needs the room. It waits a moment before it comes
+   back, so that it does not land under a finger that is on "Add". */
+@utility message-bar {
+  @media (min-height: 20rem) {
+    position: sticky;
+    bottom: 0;
+  }
+  transition: visibility 0s 0.3s;
+  :has(> &):has(textarea:focus) > & {
+    visibility: hidden;
+    transition-delay: 0s;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;
@@ -164,6 +179,13 @@
   /* The row above an open list of lines sticks to the top, so what has the keyboard stops below it */
   html:has([data-lines]) {
     scroll-padding-top: 4rem;
+  }
+  /* And above the bar at the bottom, on a screen narrow enough to have it. Not padding on the page, because the bar's own
+     buttons are in that room, and going to one with the keyboard would scroll. */
+  @media (width < 64rem) and (min-height: 20rem) {
+    :has(> [data-message-bar]) > ul :is(a, button, input, select, summary, textarea) {
+      scroll-margin-bottom: 7rem;
+    }
   }
   body {
     @apply bg-background text-foreground;
