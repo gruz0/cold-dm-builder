@@ -2,18 +2,22 @@ import type { Format, PurposeId, Relationship, RequestFrom, SavedFields } from '
 import { PURPOSES, REQUEST_FROM, SIGNOFFS } from '../content'
 import {
   type ArticleOverride,
+  EMPTY_SELECTION,
   isSameLine,
   type LineBreaks,
   type OwnLine,
   type OwnLinePart,
   ownLineProblem,
+  type Part,
   type PsLine,
   REPEAT_REASONS,
   type Repeat,
   repeatOf,
+  type Selection,
   signoffRepeatOf,
 } from './builder'
 import type { SentMessage } from './sent'
+import type { SetAside } from './set-aside'
 
 // Everything here lives in the visitor's own browser. The recipient's name is never stored, and neither is
 // who they are asked to introduce, why, or what you talked about (see MessageFields).
@@ -26,6 +30,8 @@ const HIDDEN_KEY = 'cold-dm-builder:hidden'
 const SENT_KEY = 'cold-dm-builder:copied'
 // Not part of the profile, which goes into the setup that people copy
 const SHARE_KEY = 'cold-dm-builder:share-asked'
+// The only one in sessionStorage: another tab is for another message
+const MESSAGE_KEY = 'cold-dm-builder:message'
 
 export interface Profile {
   fields: SavedFields
@@ -532,6 +538,76 @@ export function saveShareAsked() {
 export function clearShareAsked() {
   try {
     localStorage.removeItem(SHARE_KEY)
+  } catch {
+    // Nothing to do: nothing was saved
+  }
+}
+
+const PARTS = Object.keys(EMPTY_SELECTION.picks) as Part[]
+
+export function parseSelection(value: unknown): Selection {
+  if (!isRecord(value)) return EMPTY_SELECTION
+  const picks = isRecord(value.picks) ? value.picks : {}
+  const locks = isRecord(value.locks) ? value.locks : {}
+  return {
+    picks: Object.fromEntries(
+      PARTS.map((part) => [part, typeof picks[part] === 'string' ? picks[part] : null]),
+    ) as Selection['picks'],
+    locks: Object.fromEntries(PARTS.map((part) => [part, locks[part] === true])) as Selection['locks'],
+  }
+}
+
+// The message in this tab, so that it is still there after a reload. Phones do that on their own when someone goes to
+// LinkedIn and comes back. Only which lines they are, as they are written: never the finished text, which has names in it.
+export interface OpenMessage {
+  selection: Selection
+  setAside: SetAside
+  // It was copied for the person it was for. Not who that was.
+  copied: boolean
+}
+
+function parseSetAside(value: unknown): SetAside {
+  if (!isRecord(value)) return {}
+  const setAside: SetAside = {}
+  for (const part of PARTS) {
+    const waiting = value[part]
+    if (!isRecord(waiting) || typeof waiting.key !== 'string') continue
+    const standIn = typeof waiting.standIn === 'string' ? waiting.standIn : null
+    setAside[part] = { key: waiting.key, locked: waiting.locked === true, standIn }
+  }
+  return setAside
+}
+
+// Null when there is no message to go back to. Whether its lines can still be used is for the builder to check.
+export function parseMessage(raw: string | null): OpenMessage | null {
+  const saved = parseJson(raw)
+  if (!isRecord(saved) || !isRecord(saved.selection)) return null
+  return {
+    selection: parseSelection(saved.selection),
+    setAside: parseSetAside(saved.setAside),
+    copied: saved.copied === true,
+  }
+}
+
+export function loadMessage(): OpenMessage | null {
+  try {
+    return parseMessage(sessionStorage.getItem(MESSAGE_KEY))
+  } catch {
+    return null
+  }
+}
+
+export function saveMessage({ selection, setAside, copied }: OpenMessage) {
+  try {
+    sessionStorage.setItem(MESSAGE_KEY, JSON.stringify({ selection, setAside, copied }))
+  } catch {
+    // Nothing to do: there will be another message after a reload
+  }
+}
+
+export function clearMessage() {
+  try {
+    sessionStorage.removeItem(MESSAGE_KEY)
   } catch {
     // Nothing to do: nothing was saved
   }

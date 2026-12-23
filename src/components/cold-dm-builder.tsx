@@ -76,7 +76,9 @@ import { bringBack, putAside, type SetAside } from '../lib/set-aside'
 import { createSetup, createSetupFile, createSnapshot, parseSnapshot, type SetupSource } from '../lib/snapshot'
 import { firstStep, nextStep, previousStep, type Step, stepAfterExample } from '../lib/steps'
 import {
+  clearMessage,
   loadHiddenLines,
+  loadMessage,
   loadOwnLines,
   loadProfile,
   loadPsLines,
@@ -84,6 +86,7 @@ import {
   loadSignoffLines,
   type Profile,
   saveHiddenLines,
+  saveMessage,
   saveOwnLines,
   saveProfile,
   savePsLines,
@@ -194,8 +197,10 @@ function derive(state: State): Derived {
   return { purpose, settings, pools, context }
 }
 
-function initialState(link: LinkValues, page: Page | null): State {
+function initialState(link: LinkValues, page: Page | null, fromHash: boolean): State {
   const profile = loadProfile()
+  // The message from before a reload. A link is for someone else, who should not get the last person's message.
+  const open = profile.setupDone && !fromHash ? loadMessage() : null
   const psLines = loadPsLines()
   const state: State = {
     profile,
@@ -205,13 +210,14 @@ function initialState(link: LinkValues, page: Page | null): State {
     hiddenLines: loadHiddenLines(),
     sentMessages: loadSent() ?? [],
     recipient: '',
-    copiedFor: null,
+    // The name is not saved, so after a reload it was copied for the empty one that is there now
+    copiedFor: open?.copied ? '' : null,
     messageFields: EMPTY_MESSAGE_FIELDS,
     names: '',
     batch: [],
     batchNotice: null,
     selection: EMPTY_SELECTION,
-    setAside: {},
+    setAside: open?.setAside ?? {},
     history: [],
     notice: null,
     keptNotice: null,
@@ -223,7 +229,8 @@ function initialState(link: LinkValues, page: Page | null): State {
     asked: false,
     example: null,
   }
-  return openLink(withAllowedLines(state, EMPTY_SELECTION), link, page)
+  // The details for one person are not saved either. A line that needs one waits until it is typed again.
+  return openLink(withAllowedLines(state, open?.selection ?? EMPTY_SELECTION, true), link, page)
 }
 
 // Under the button that made the list. It stays until the list is used or made again, and not only until the next letter.
@@ -317,12 +324,14 @@ interface ColdDmBuilderProps {
   link: LinkValues
   // The purpose's own page it is on, or the one for connection requests, or null on the home page
   page: Page | null
+  // The address had something to fill in, which `link` also has when it only comes from the page
+  fromHash: boolean
   // Something the page is not about was chosen
   onLeavePage: () => void
 }
 
-export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
-  const [state, setState] = useState(() => initialState(link, page))
+export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuilderProps) {
+  const [state, setState] = useState(() => initialState(link, page, fromHash))
   const [copied, setCopied] = useState(false)
   const [activePart, setActivePart] = useState<Part | null>(null)
   // The part whose lines are open, under its row
@@ -340,7 +349,7 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   // Who the last copied message was for. The number tells two people with the same name, or without one, apart.
   const person = useRef({ number: 0, name: '' })
 
-  const { profile, psLines, signoffLines, ownLines, hiddenLines, selection } = state
+  const { profile, psLines, signoffLines, ownLines, hiddenLines, selection, setAside } = state
   const { purpose, settings, pools, context } = derive(state)
   const { limit } = context
   const compose = (picks: Selection['picks']) => messageFor(context, picks)
@@ -361,6 +370,11 @@ export function ColdDmBuilder({ link, page, onLeavePage }: ColdDmBuilderProps) {
   useEffect(() => saveSignoffLines(signoffLines), [signoffLines])
   useEffect(() => saveOwnLines(ownLines), [ownLines])
   useEffect(() => saveHiddenLines(hiddenLines), [hiddenLines])
+  // During the first questions there is no message yet, or none any more
+  useEffect(() => {
+    if (profile.setupDone) saveMessage({ selection, setAside, copied: canMoveOn })
+    else clearMessage()
+  }, [profile.setupDone, selection, setAside, canMoveOn])
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
   // Copied here or in another tab, marked or removed
   useEffect(() => setState((current) => ({ ...current, sentMessages: sent.messages })), [sent.messages])

@@ -11,7 +11,13 @@ import { useTheme } from './theme'
 
 const BASE = import.meta.env.BASE_URL
 
-export default function App({ link, initialPage }: { link: LinkValues; initialPage: Page | null }) {
+interface AppProps {
+  link: LinkValues
+  initialPage: Page | null
+  fromHash: boolean
+}
+
+export default function App({ link, initialPage, fromHash }: AppProps) {
   const { theme, setTheme } = useTheme()
   const [page, setPage] = useState(initialPage)
 
@@ -29,7 +35,7 @@ export default function App({ link, initialPage }: { link: LinkValues; initialPa
         <div className="space-y-8">
           <PageHeader page={page} base={BASE} action={<ThemeToggle theme={theme} onChange={setTheme} />} />
 
-          <ColdDmBuilder link={link} page={page} onLeavePage={leavePage} />
+          <ColdDmBuilder link={link} page={page} fromHash={fromHash} onLeavePage={leavePage} />
         </div>
       </main>
 

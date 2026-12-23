@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest'
+import { EMPTY_SELECTION } from './builder'
 import {
+  clearMessage,
   DEFAULT_PROFILE,
   loadHiddenLines,
+  loadMessage,
   loadOwnLines,
   loadProfile,
   loadPsLines,
   loadSent,
   parseHiddenLines,
+  parseMessage,
   parseOwnLines,
   parseProfile,
   parsePsLines,
   parseSent,
   saveHiddenLines,
+  saveMessage,
   saveOwnLines,
   saveProfile,
   savePsLines,
@@ -228,6 +233,43 @@ describe('with storage blocked', () => {
     expect(() => savePsLines([{ id: 'a', text: 'One' }])).not.toThrow()
     expect(() => saveOwnLines([])).not.toThrow()
     expect(() => saveHiddenLines([])).not.toThrow()
+    expect(typeof sessionStorage).toBe('undefined')
+    expect(loadMessage()).toBeNull()
+    expect(() => saveMessage({ selection: EMPTY_SELECTION, setAside: {}, copied: false })).not.toThrow()
+    expect(() => clearMessage()).not.toThrow()
+  })
+})
+
+describe('parseMessage', () => {
+  it('reads a saved message', () => {
+    const saved = {
+      selection: {
+        picks: { opener: 'long time no talk.', context: 'own:1', ask: 'Any news?', signoff: 'Best,', ps: null },
+        locks: { opener: true, context: false, ask: false, signoff: false, ps: false },
+      },
+      setAside: { context: { key: 'I enjoyed talking about {topic}.', locked: true, standIn: 'own:1' } },
+      copied: true,
+    }
+    expect(parseMessage(JSON.stringify(saved))).toEqual(saved)
+  })
+
+  it('has nothing to go back to for nothing, junk or the wrong shape', () => {
+    for (const raw of [null, '', 'not json', '[]', '"text"', '{}', '{"selection":[]}']) {
+      expect(parseMessage(raw)).toBeNull()
+    }
+  })
+
+  it('leaves out what it cannot read', () => {
+    const saved = {
+      selection: { picks: { opener: 5, ask: 'Any news?', other: 'x' }, locks: { ask: 'yes' } },
+      setAside: { opener: 'text', context: { locked: true }, ask: { key: 'a', locked: 1, standIn: 7 }, other: {} },
+      copied: 'yes',
+    }
+    expect(parseMessage(JSON.stringify(saved))).toEqual({
+      selection: { ...EMPTY_SELECTION, picks: { ...EMPTY_SELECTION.picks, ask: 'Any news?' } },
+      setAside: { ask: { key: 'a', locked: false, standIn: null } },
+      copied: false,
+    })
   })
 })
 
