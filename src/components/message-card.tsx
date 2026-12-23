@@ -1,5 +1,5 @@
 import { ArrowRight, Check, ChevronDown, ChevronUp, Copy, Lock, LockOpen, Shuffle, Undo2 } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
+import { type ReactNode, useId, useRef } from 'react'
 import { FORMATS, type Format } from '../content'
 import {
   FIT_ADVICE,
@@ -14,6 +14,7 @@ import {
 } from '../lib/builder'
 import { keepInPlace } from '../lib/scroll'
 import { cn } from '../lib/utils'
+import { MessageBar } from './message-bar'
 import { focusField } from './setup-fields'
 import { Button } from './ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
@@ -74,7 +75,8 @@ interface MessageCardProps {
   canUndo: boolean
   onUndo: () => void
   onShuffleAll: () => void
-  onCopy: () => void
+  // With an element to keep in place, for a button that is below the message
+  onCopy: (anchor?: Element | null) => void
   // The message for this recipient has been copied
   canMoveOn: boolean
   // Moving on also clears details they typed for this person
@@ -130,6 +132,12 @@ function dropSecondClick() {
   }
   window.addEventListener('click', drop, { capture: true })
   setTimeout(() => window.removeEventListener('click', drop, { capture: true }), DOUBLE_CLICK)
+}
+
+// From an open list, which has taken the message off the screen. The list stays open.
+function showMessage() {
+  document.getElementById('your-message')?.focus({ preventScroll: true })
+  document.getElementById('message-preview')?.scrollIntoView({ block: 'center' })
 }
 
 // After opening or closing a row's lines. A list above that closed can take the start of this one off the screen, and
@@ -194,6 +202,7 @@ export function MessageCard({
     ps: { label: 'Add a P.S. to the message', onChange: onPsOnChange },
   }
   const panelId = useId()
+  const rows = useRef<HTMLDivElement>(null)
 
   function showLines(part: Part) {
     onShowPanel(part)
@@ -238,7 +247,7 @@ export function MessageCard({
               className="aria-disabled:hover:bg-primary min-w-24 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               aria-disabled={!message.complete}
               aria-describedby={message.complete ? undefined : noticeId}
-              onClick={onCopy}
+              onClick={() => onCopy()}
             >
               {copied ? <Check /> : <Copy />}
               {copied ? 'Copied' : 'Copy'}
@@ -393,7 +402,7 @@ export function MessageCard({
           {sharePrompt}
         </div>
 
-        <div className="space-y-4">
+        <div ref={rows} className="space-y-4">
           <ul aria-hidden className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
             {ICON_KEY.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-1.5">
@@ -527,6 +536,19 @@ export function MessageCard({
               )
             })}
           </ul>
+
+          {openPart && (
+            <MessageBar
+              characters={characters}
+              limit={limit}
+              notice={notice}
+              noticeId={noticeId}
+              complete={message.complete}
+              copied={copied}
+              onShowMessage={showMessage}
+              onCopy={() => onCopy(rows.current)}
+            />
+          )}
         </div>
 
         <p role="status" className="sr-only">

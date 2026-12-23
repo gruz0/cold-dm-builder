@@ -70,7 +70,7 @@ import { clearsDetails, detailsForNextPerson, droppedPsNotice, nextPerson } from
 import { setupPrompt } from '../lib/prompt'
 import { applyReset, type ResetChoice, resetCounts } from '../lib/reset'
 import { articleOverrideFor, fieldsFor, withDetail, withOtherArticle } from '../lib/role'
-import { scrollToShow } from '../lib/scroll'
+import { keepInPlace, scrollToShow } from '../lib/scroll'
 import { linesIn, lineUse, localDate, mergeSent, recentMixes, type SentMessage, writtenLine } from '../lib/sent'
 import { bringBack, putAside, type SetAside } from '../lib/set-aside'
 import { createSetup, createSetupFile, createSnapshot, parseSnapshot, type SetupSource } from '../lib/snapshot'
@@ -675,16 +675,19 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
     })
   }
 
-  async function copy() {
+  // The notice above the rows can come or go with this, and `anchor` is what should not move then
+  async function copy(anchor?: Element | null) {
     // Not `disabled`, so the button can say why
     if (!message.complete) return
+    const update = (next: (current: State) => State) =>
+      anchor ? keepInPlace(anchor, () => setState(next)) : setState(next)
     const { recipient } = state
     // Emptied first, so that copying again is said again
     setState((current) => ({ ...current, status: '' }))
     const copiedOk = await copyText(message.text)
     if (!copiedOk) {
       const notice = 'Could not copy. Select the message and copy it yourself.'
-      setState((current) => ({ ...current, notice, status: '' }))
+      update((current) => ({ ...current, notice, status: '' }))
       return
     }
     trackEvent('message-copied')
@@ -693,7 +696,7 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
     if (name !== person.current.name) person.current = { number: person.current.number + 1, name }
     recordCopy(`message-${person.current.number}`, name !== '', message, selection.picks)
     setCopied(true)
-    setState((current) => ({ ...current, notice: null, status: 'Message copied.', copiedFor: recipient }))
+    update((current) => ({ ...current, notice: null, status: 'Message copied.', copiedFor: recipient }))
     clearTimeout(copiedTimer.current)
     copiedTimer.current = setTimeout(() => setCopied(false), 2000)
   }
