@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ColdDmBuilder } from './components/cold-dm-builder'
 import { PageHeader } from './components/page-header'
 import { PurposeLinks } from './components/purpose-links'
@@ -20,13 +20,26 @@ interface AppProps {
 export default function App({ link, initialPage, fromHash }: AppProps) {
   const { theme, setTheme } = useTheme()
   const [page, setPage] = useState(initialPage)
+  const left = useRef(false)
 
   // The page is about one purpose, or about connection requests, so it becomes the home page when something else is
   // chosen. What was chosen is not put in the address, because analytics reports it.
   const leavePage = useCallback(() => {
     window.history.replaceState(window.history.state, '', BASE + window.location.search)
     document.title = HOME.title
+    left.current = true
     setPage(null)
+  }, [])
+
+  // Going back can bring the address of the page they left. Added once, on arrival, so that it comes before the listener
+  // of analytics, which would count that address as a visit.
+  useEffect(() => {
+    const onPopState = () => {
+      const { pathname, search } = window.location
+      if (left.current && pathname !== BASE) window.history.replaceState(window.history.state, '', BASE + search)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
   return (
