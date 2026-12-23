@@ -8,6 +8,7 @@ import { useLineUndo } from './line-undo'
 import type { DraftProps } from './own-lines-editor'
 import { type Hiding, LinePicker } from './part-panel'
 import { Button } from './ui/button'
+import { Label } from './ui/label'
 
 interface SimpleLinesPanelProps extends DraftProps {
   // "P.S." or "sign-off", as it reads in a sentence
@@ -177,11 +178,15 @@ export function SimpleLinesPanel({
 
         {bar}
 
-        <form onSubmit={submit} className="flex flex-wrap gap-2">
+        {/* Further from the saved lines than they are from each other, so it does not look like part of the last one */}
+        <form onSubmit={submit} className="flex flex-wrap gap-x-2 gap-y-1 pt-2">
+          <Label htmlFor={`${id}-new`} className="basis-full">
+            New {noun} line
+          </Label>
           <LineField
             ref={draftField}
             value={draft.text}
-            aria-label={`New ${noun} line`}
+            id={`${id}-new`}
             placeholder={placeholder}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}

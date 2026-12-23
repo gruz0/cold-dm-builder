@@ -5,7 +5,8 @@ interface MessageBarProps {
   characters: number
   // Of a connection request, or null when the length does not matter
   limit: number | null
-  // What the card says under the count, which is off the screen too
+  // What the card says under the count, which is off the screen too. Not its advice for a message over the limit, which
+  // is about "Shuffle all".
   notice: string | null
   // The id of that text in the card, which says why "Copy" does not work
   noticeId: string
@@ -28,6 +29,7 @@ export function MessageBar({
   onCopy,
 }: MessageBarProps) {
   const over = limit === null ? 0 : characters - limit
+  const said = notice ?? (over > 0 ? 'Choose a shorter line here or in another part.' : null)
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the bar
     <div
@@ -37,13 +39,14 @@ export function MessageBar({
       className="message-bar bg-background border-foreground z-10 space-y-1 border-t py-2 lg:hidden"
     >
       {/* Read out where the card shows it */}
-      {notice && (
+      {said && (
         <p aria-hidden className="text-muted-foreground text-sm">
-          {notice}
+          {said}
         </p>
       )}
-      <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 text-sm leading-tight tabular-nums">
+      {/* Wraps for someone with large text, and the count is never narrower than its longest word */}
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-1 text-sm leading-tight tabular-nums">
           {limit === null ? `${characters} characters` : `${characters} / ${limit}`}
           {over > 0 && <span className="text-destructive block font-medium">{over} over</span>}
         </p>

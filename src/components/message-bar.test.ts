@@ -34,6 +34,15 @@ describe('the bar under an open list of lines', () => {
     expect(bar({ characters: 212, limit: 200 })).toContain('>12 over<')
   })
 
+  it('says what to do about a message over the limit, unless there is something else to say', () => {
+    const advice = 'Choose a shorter line'
+    expect(bar({ characters: 212, limit: 200 })).toContain(advice)
+    expect(bar({ characters: 200, limit: 200 })).not.toContain(advice)
+    const html = bar({ characters: 212, limit: 200, notice: 'Could not copy.' })
+    expect(html).toContain('Could not copy.')
+    expect(html).not.toContain(advice)
+  })
+
   it('says why the message cannot be copied', () => {
     const html = bar({ complete: false, notice: 'Add your role first.' })
     expect(html).toContain('Add your role first.')

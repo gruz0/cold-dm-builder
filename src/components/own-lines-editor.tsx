@@ -15,6 +15,7 @@ import { LineField } from './line-field'
 import { useLineUndo } from './line-undo'
 import { SuggestNote } from './suggest-line'
 import { Button } from './ui/button'
+import { Label } from './ui/label'
 
 type Scope = OwnLine['relationship']
 
@@ -138,19 +139,25 @@ function ScopeSelect({
   onChange: (scope: Scope) => void
 }) {
   return (
-    <select
-      id={id}
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value as Scope)}
-      className={cn(SELECT, 'basis-full sm:basis-auto')}
-    >
-      {scopes.map((scope) => (
-        <option key={scope} value={scope}>
-          {SCOPE_LABELS[scope]}
-        </option>
-      ))}
-    </select>
+    // "For", as under a saved line
+    <div className="flex min-w-0 basis-full items-center gap-2 self-start sm:basis-auto">
+      <label htmlFor={id} className="text-muted-foreground text-sm">
+        For
+      </label>
+      <select
+        id={id}
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value as Scope)}
+        className={cn(SELECT, 'min-w-0 flex-1')}
+      >
+        {scopes.map((scope) => (
+          <option key={scope} value={scope}>
+            {SCOPE_LABELS[scope]}
+          </option>
+        ))}
+      </select>
+    </div>
   )
 }
 
@@ -299,7 +306,9 @@ export function OwnLinesEditor({
 
       {bar}
 
-      <form onSubmit={submit} className="space-y-1">
+      {/* Further from the saved lines than they are from each other, so it does not look like part of the last one */}
+      <form onSubmit={submit} className="space-y-1 pt-2">
+        <Label htmlFor={`${id}-new`}>New {config.singular} line</Label>
         <div className="flex flex-wrap gap-2">
           {!fixed && config.scopes.length > 1 && (
             <ScopeSelect
@@ -317,7 +326,7 @@ export function OwnLinesEditor({
           <LineField
             ref={draftField}
             value={draftText}
-            aria-label={`New ${config.singular} line`}
+            id={`${id}-new`}
             placeholder={config.placeholder}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error ${id}-details` : `${id}-details`}
