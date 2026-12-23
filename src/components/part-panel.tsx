@@ -18,15 +18,16 @@ import { goToField, LineField } from './line-field'
 import { type DraftProps, OwnLinesEditor, type OwnLinesHandlers } from './own-lines-editor'
 import { Button } from './ui/button'
 
-// Saving an edited copy of a built-in line as one of the user's own
-interface Copying {
-  // What to start from: the line as it reads in the message
+// Changing a line as it reads in the message. A built-in line is saved as a new one of the user's own, and one of their
+// own is changed itself.
+interface Editing {
+  // What to start from
   startOf: (key: string) => string
   // What would be saved for this text, and what to say about the details in it
   read: (key: string, text: string) => EditedCopy
   // Why this text cannot be saved, or null when it can
-  problemWith: (text: string) => string | null
-  // Gives back the key of the new line
+  problemWith: (key: string, text: string) => string | null
+  // Gives back the key of the new line, or null when there is none
   save: (key: string, text: string) => string | null
   // An edit that was not saved yet, which outlives a closed panel. Undefined when there is none.
   draftOf: (key: string) => string | undefined
@@ -47,7 +48,7 @@ function HideButton({
 }: {
   text: string
   onHide: () => void
-  buttonRef: (node: HTMLButtonElement | null) => void
+  buttonRef: (node: HTMLElement | null) => void
 }) {
   return (
     <Button
@@ -64,21 +65,23 @@ function HideButton({
   )
 }
 
-// The built-in line as it reads in the message, to change into one of the user's own
-function CopyEditor({
-  original,
+// The line as it reads in the message, to change it
+function LineEditor({
+  lineKey,
   label,
-  copying,
+  editing,
   takeFocus,
+  fieldRef,
   onHide,
   onSaved,
   onCancel,
 }: {
-  original: string
+  lineKey: string
   label: string
-  copying: Copying
+  editing: Editing
   // They have just opened it, so the keyboard comes here
   takeFocus: boolean
+  fieldRef: (node: HTMLElement | null) => void
   onHide?: () => void
   onSaved: (key: string | null) => void
   onCancel: () => void
@@ -86,11 +89,14 @@ function CopyEditor({
   const id = useId()
   const field = useRef<HTMLTextAreaElement>(null)
   const [error, setError] = useState<string | null>(null)
-  const start = copying.startOf(original)
+  const own = isOwnKey(lineKey)
+  const start = editing.startOf(lineKey)
   // Until they type, it changes with the details in the setup card
-  const draft = copying.draftOf(original) ?? start
-  const { text, hint } = copying.read(original, draft)
-  const unchanged = !draft.trim() || isSameLine(draft, start) || isSameLine(text, original)
+  const draft = editing.draftOf(lineKey) ?? start
+  const { text, hint } = editing.read(lineKey, draft)
+  // A copy has to be another line, but they can fix a capital in their own
+  const unchanged =
+    !draft.trim() || (own ? draft.trim() === start : isSameLine(draft, start) || isSameLine(text, lineKey))
 
   // The button that opened this is gone, so the keyboard comes here, at the end of the line
   useEffect(() => {
@@ -104,28 +110,32 @@ function CopyEditor({
     event.preventDefault()
     // Enter submits too
     if (unchanged) return
-    const problem = copying.problemWith(text)
+    const problem = editing.problemWith(lineKey, text)
     if (problem) {
       setError(problem)
       field.current?.focus()
-    } else onSaved(copying.save(original, text))
+    } else onSaved(editing.save(lineKey, text))
   }
 
   return (
     <form onSubmit={submit} className="space-y-2 p-2">
       <LineField
-        ref={field}
+        ref={(node) => {
+          field.current = node
+          fieldRef(node)
+        }}
         value={draft}
-        aria-label={`Your version of this ${label}`}
+        aria-label={own ? `Your ${label}` : `Your version of this ${label}`}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         onChange={(text) => {
-          copying.onDraft(original, text)
+          editing.onDraft(lineKey, text)
           setError(null)
         }}
       />
+      {/* It changes when they rewrite a detail, and is read out then */}
       {hint && (
-        <p id={`${id}-hint`} className="text-muted-foreground text-xs break-words">
+        <p id={`${id}-hint`} role="status" className="text-muted-foreground text-xs break-words">
           {hint}
         </p>
       )}
@@ -136,7 +146,7 @@ function CopyEditor({
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" variant="outline" disabled={unchanged}>
-          Save to my lines
+          {own ? 'Save' : 'Save to my lines'}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancel
@@ -169,12 +179,13 @@ interface LineRowProps {
   limit: number | null
   use: LineUse
   onPick: (key: string) => void
-  // For a built-in line that can be copied
-  copying?: Copying
+  // For a line that can be edited here
+  editing?: Editing
   // For a built-in line that can be hidden
   onHide?: () => void
-  // The button that leads to "Hide": the pencil, or the crossed-out eye where there is no pencil
-  buttonRef: (node: HTMLButtonElement | null) => void
+  // Where the keyboard goes for this line: the pencil, or the crossed-out eye where there is no pencil, or the field while
+  // it is being edited
+  focusRef: (node: HTMLElement | null) => void
 }
 
 function LineRow({
@@ -186,13 +197,13 @@ function LineRow({
   limit,
   use,
   onPick,
-  copying,
+  editing,
   onHide,
-  buttonRef,
+  focusRef,
 }: LineRowProps) {
   // An edit left behind when the panel closed is still there when it opens again, without taking the keyboard
-  const [editing, setEditing] = useState<'opened' | 'restored' | null>(() =>
-    copying?.draftOf(candidate.key) === undefined ? null : 'restored',
+  const [editor, setEditor] = useState<'opened' | 'restored' | null>(() =>
+    editing?.draftOf(candidate.key) === undefined ? null : 'restored',
   )
   // The key of the line made from this one
   const [savedKey, setSavedKey] = useState<string | null>(null)
@@ -204,27 +215,23 @@ function LineRow({
   const saved = savedKey !== null && [...pool.candidates, ...pool.unavailable].some((line) => line.key === savedKey)
 
   function close() {
-    copying?.onDraft(candidate.key, null)
-    setEditing(null)
+    editing?.onDraft(candidate.key, null)
+    setEditor(null)
     // The button is not there until the editor has gone
     setTimeout(() => pencil.current?.focus())
   }
 
   return (
     <li className={cn('bg-card border', picked && 'border-primary ring-primary ring-1')}>
-      {editing && copying ? (
-        <CopyEditor
-          original={candidate.key}
+      {editor && editing ? (
+        <LineEditor
+          lineKey={candidate.key}
           label={label}
-          copying={copying}
-          takeFocus={editing === 'opened'}
-          onHide={
-            onHide &&
-            (() => {
-              copying.onDraft(candidate.key, null)
-              onHide()
-            })
-          }
+          editing={editing}
+          takeFocus={editor === 'opened'}
+          fieldRef={focusRef}
+          // What they typed is kept, so that "Undo" brings it back too
+          onHide={onHide}
           onSaved={(key) => {
             setSavedKey(key)
             close()
@@ -262,31 +269,31 @@ function LineRow({
             </span>
             {picked && <Check className="mt-0.5 size-4 shrink-0" aria-label="Currently used" />}
           </button>
-          {(copying || onHide) && (
+          {(editing || onHide) && (
             <div className="flex gap-1 p-1">
-              {copying && (
+              {editing && (
                 <Button
                   ref={(node) => {
                     pencil.current = node
-                    buttonRef(node)
+                    focusRef(node)
                   }}
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`${onHide ? 'Edit a copy of, or hide,' : 'Edit a copy of'} “${candidate.text}”`}
-                  title={onHide ? 'Edit a copy, or hide it' : 'Edit a copy'}
-                  onClick={() => setEditing('opened')}
+                  aria-label={`${own ? 'Edit your line' : onHide ? 'Edit a copy of, or hide,' : 'Edit a copy of'} “${candidate.text}”`}
+                  title={own ? 'Edit' : onHide ? 'Edit a copy, or hide it' : 'Edit a copy'}
+                  onClick={() => setEditor('opened')}
                 >
                   <Pencil />
                 </Button>
               )}
               {/* The editor has it too, so a line that can be edited has one button */}
-              {onHide && !copying && <HideButton text={candidate.text} onHide={onHide} buttonRef={buttonRef} />}
+              {onHide && !editing && <HideButton text={candidate.text} onHide={onHide} buttonRef={focusRef} />}
             </div>
           )}
         </div>
       )}
-      {saved && !editing && (
+      {saved && !editor && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-2">
           <p className="text-muted-foreground text-xs">
             Your version is in the list below{savedKey === pickedKey ? ' and in the message' : ''}.
@@ -314,8 +321,8 @@ interface LinePickerProps {
   // How often this line was copied and answered
   usageOf: (key: string) => LineUse
   onPick: (key: string) => void
-  // Left out for a part whose built-in lines are not worth editing
-  copying?: Copying
+  // Left out for a part whose lines are too short to be worth editing here
+  editing?: Editing
   // Left out for a part that has no built-in lines
   hiding?: Hiding
   // Takes the keyboard to the field for a line of your own, which is below a list that can be long
@@ -350,6 +357,16 @@ function HiddenNotice({
   )
 }
 
+// Which buttons change or hide a line, naming only the ones that are there
+function buttonHint(pool: Pool, canEdit: boolean, canHide: boolean): string {
+  const builtIn = (line: { key: string }) => !isOwnKey(line.key)
+  if (canEdit && pool.candidates.length > 0) {
+    return ` Use the pencil to ${canHide && pool.candidates.some(builtIn) ? 'change or hide' : 'change'} one.`
+  }
+  const hideable = [...pool.candidates, ...pool.unavailable].some(builtIn)
+  return canHide && hideable ? ' Use the crossed-out eye to hide one.' : ''
+}
+
 // Every line a part can use, to click one
 export function LinePicker({
   label,
@@ -359,22 +376,23 @@ export function LinePicker({
   lengthIf,
   usageOf,
   onPick,
-  copying,
+  editing,
   hiding,
   onWrite,
 }: LinePickerProps) {
   const id = useId()
   // With nothing left to choose, the hidden lines are what the person came for
   const [hiddenOpen, setHiddenOpen] = useState(pool.candidates.length === 0)
-  // By line. A line has one of the two: the button that leads to "Hide" in the list, or "Show again" among the hidden ones.
-  const buttons = useRef(new Map<string, HTMLButtonElement>())
+  // Where the keyboard goes for each line: in the list, its button or the field it is edited in, and among the hidden ones,
+  // "Show again"
+  const targets = useRef(new Map<string, HTMLElement>())
   // The last line hidden here, and the line after it, so it can be brought back from where it was
   const [justHidden, setJustHidden] = useState<{ key: string; beforeKey: string | undefined } | null>(null)
   const undoButton = useRef<HTMLButtonElement>(null)
 
-  const buttonRef = (key: string) => (node: HTMLButtonElement | null) => {
-    if (node) buttons.current.set(key, node)
-    else buttons.current.delete(key)
+  const focusRef = (key: string) => (node: HTMLElement | null) => {
+    if (node) targets.current.set(key, node)
+    else targets.current.delete(key)
   }
 
   function hide(key: string) {
@@ -391,13 +409,13 @@ export function LinePicker({
     hiding?.show(key)
     // To the next hidden line, or the one before it. After the last one, to the line itself.
     const next = keys[index + 1] ?? keys[index - 1] ?? key
-    setTimeout(() => buttons.current.get(next)?.focus())
+    setTimeout(() => targets.current.get(next)?.focus())
   }
 
   function undo(key: string) {
     setJustHidden(null)
     hiding?.show(key)
-    setTimeout(() => buttons.current.get(key)?.focus())
+    setTimeout(() => targets.current.get(key)?.focus())
   }
 
   // Not said any more once that line is back
@@ -416,8 +434,7 @@ export function LinePicker({
         </h3>
         <p className="text-muted-foreground text-sm">
           Picking a line locks it.
-          {copying && ' Use the pencil to change or hide one.'}
-          {hiding && !copying && ' Use the crossed-out eye to hide one.'}
+          {buttonHint(pool, !!editing, !!hiding)}
         </p>
         {/* Wraps for someone with large text on a narrow screen */}
         <Button
@@ -445,9 +462,9 @@ export function LinePicker({
               limit={limit}
               use={usageOf(candidate.key)}
               onPick={onPick}
-              copying={isOwnKey(candidate.key) ? undefined : copying}
+              editing={editing}
               onHide={hiding && !isOwnKey(candidate.key) ? () => hide(candidate.key) : undefined}
-              buttonRef={buttonRef(candidate.key)}
+              focusRef={focusRef(candidate.key)}
             />
           </Fragment>
         ))}
@@ -464,7 +481,7 @@ export function LinePicker({
               </div>
               {hiding && !isOwnKey(line.key) && (
                 <div className="p-1">
-                  <HideButton text={line.text} onHide={() => hide(line.key)} buttonRef={buttonRef(line.key)} />
+                  <HideButton text={line.text} onHide={() => hide(line.key)} buttonRef={focusRef(line.key)} />
                 </div>
               )}
             </li>
@@ -494,7 +511,7 @@ export function LinePicker({
                 >
                   <span className="font-typed min-w-0 text-base break-words">{line.text}</span>
                   <Button
-                    ref={buttonRef(line.key)}
+                    ref={focusRef(line.key)}
                     type="button"
                     variant="outline"
                     size="sm"
@@ -530,7 +547,7 @@ interface PartPanelProps extends OwnLinesHandlers, DraftProps {
   requestFrom: RequestFrom
   ownLines: OwnLine[]
   onPick: (key: string) => void
-  copying: Copying
+  editing: Editing
   hiding: Hiding
 }
 
@@ -548,7 +565,7 @@ export function PartPanel({
   requestFrom,
   ownLines,
   onPick,
-  copying,
+  editing,
   hiding,
   draft,
   onDraftChange,
@@ -574,7 +591,7 @@ export function PartPanel({
           lengthIf={lengthIf}
           usageOf={usageOf}
           onPick={onPick}
-          copying={copying}
+          editing={editing}
           hiding={hiding}
           onWrite={() => goToField(draftField.current)}
         />

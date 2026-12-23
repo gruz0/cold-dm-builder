@@ -18,6 +18,7 @@ import {
   droppedLocksNotice,
   EMPTY_SELECTION,
   editableText,
+  editProblem,
   effectiveFormat,
   explainOwnLines,
   fillLine,
@@ -710,6 +711,25 @@ describe('editing a built-in line as it reads in the message', () => {
     expect(readCopy(intro, intro, config({}, 'intro')).hint).toBe(
       'Your details go where it says {target} and {reason}.',
     )
+  })
+
+  it('works the same for a line of their own, which can be changed to anything but another line', () => {
+    const mine: OwnLine = {
+      id: 'a',
+      purposeId: 'role',
+      part: 'context',
+      relationship: 'both',
+      text: 'I want {a:role} job.',
+    }
+    const other: OwnLine = { ...mine, id: 'b', text: 'Any {role} work?' }
+    const current = { ...config(), ownLines: [mine, other] }
+    expect(editableText(mine.text, current)).toBe('I want a founding engineer job.')
+    expect(readCopy(mine.text, 'I need a founding engineer job.', current).text).toBe('I need {a:role} job.')
+    expect(editProblem(mine, 'I need {a:role} job.', current)).toBeNull()
+    expect(editProblem(mine, 'i want {a:role} job.', current)).toBeNull()
+    expect(editProblem(mine, 'any {role} work?', current)).toContain('already have')
+    expect(editProblem(mine, LOOKING, current)).toContain('already have')
+    expect(editProblem(mine, 'I want {place}.', current)).toContain('{place}')
   })
 
   it('has nothing to say about a line without details', () => {

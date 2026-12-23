@@ -412,6 +412,13 @@ export function newLineProblem(line: Draft<OwnLine>, settings: RepeatSettings): 
   return repeat && REPEAT_PROBLEMS[repeat]
 }
 
+// Why one of their own lines cannot be changed to this, or null when it can
+export function editProblem(line: OwnLine, text: string, settings: RepeatSettings): string | null {
+  // Without the line itself, which a change of capitals would repeat
+  const ownLines = settings.ownLines.filter(({ id }) => id !== line.id)
+  return newLineProblem({ ...line, id: undefined, text }, { ...settings, ownLines })
+}
+
 export function newSignoffProblem(text: string, lines: PsLine[], hiddenLines: string[]): string | null {
   const repeat = signoffRepeatOf({ text }, lines, hiddenLines)
   return repeat && REPEAT_PROBLEMS[repeat]
@@ -507,7 +514,7 @@ function fieldsIn(text: string): FieldId[] {
   return [...new Set(placeholdersIn(text).flatMap((name) => fieldFor(name) ?? []))]
 }
 
-// What someone starts from when they edit a built-in line: the sentence as it reads in the message. A line with a detail
+// What someone starts from when they edit a line, built in or their own: the sentence as it reads in the message. A line with a detail
 // that is never saved keeps its placeholders, because their version is saved, and is used for other people too.
 export function editableText(original: string, { fields, articleOverride }: CopySettings): string {
   if (fieldsIn(original).some(isMessageField)) return original
@@ -537,7 +544,7 @@ export interface EditedCopy {
 
 const ANY_OF = new Intl.ListFormat('en-GB', { type: 'disjunction' })
 
-// Reads what someone made of a built-in line, starting from `editableText`
+// Reads what someone made of a line, starting from `editableText`
 export function readCopy(original: string, typed: string, settings: CopySettings): EditedCopy {
   const { purpose, fields, articleOverride } = settings
   const inOriginal = fieldsIn(original)
