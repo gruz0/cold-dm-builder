@@ -3,7 +3,6 @@ import {
   buildPools,
   composeMessage,
   countCharacters,
-  EMPTY_SELECTION,
   effectiveRelationship,
   explainOwnLines,
   explainSignoffLines,
@@ -17,6 +16,7 @@ import {
   type LoadIssue,
   type Profile,
   parseProfile,
+  parseSelection,
   readHiddenLines,
   readOwnLines,
   readProfileIssues,
@@ -103,18 +103,6 @@ export function createSnapshot({ settings, ...state }: SnapshotInput): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function parseSelection(value: unknown): Selection {
-  if (!isRecord(value)) return EMPTY_SELECTION
-  const picks = isRecord(value.picks) ? value.picks : {}
-  const locks = isRecord(value.locks) ? value.locks : {}
-  return {
-    picks: Object.fromEntries(
-      PARTS.map((part) => [part, typeof picks[part] === 'string' ? picks[part] : null]),
-    ) as Selection['picks'],
-    locks: Object.fromEntries(PARTS.map((part) => [part, locks[part] === true])) as Selection['locks'],
-  }
 }
 
 // What a load left out or kept with a problem, so it can be shown and sent back to whoever wrote the setup
