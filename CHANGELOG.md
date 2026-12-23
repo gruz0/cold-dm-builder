@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.12.1](https://github.com/gruz0/cold-dm-builder/compare/v1.12.0...v1.12.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* edit lines as they read in the message ([#59](https://github.com/gruz0/cold-dm-builder/issues/59)) ([379b039](https://github.com/gruz0/cold-dm-builder/commit/379b0395acb99e3463d80b37035b98da1f5d6c07))
+* go back to the previous question with the browser's Back button ([#57](https://github.com/gruz0/cold-dm-builder/issues/57)) ([72d5284](https://github.com/gruz0/cold-dm-builder/commit/72d5284c4966e57ae5b00b492d85d12deb2a58fc))
+* keep the message after a reload ([#55](https://github.com/gruz0/cold-dm-builder/issues/55)) ([8c70175](https://github.com/gruz0/cold-dm-builder/commit/8c70175621a55ef032a1b952d8f2c68b52d3bd95))
+* keep the message in reach while choosing lines on a phone ([#58](https://github.com/gruz0/cold-dm-builder/issues/58)) ([9f2adc9](https://github.com/gruz0/cold-dm-builder/commit/9f2adc91119914b1d040e89918c19281f764f1e1))
+
 ## [1.12.0](https://github.com/gruz0/cold-dm-builder/compare/v1.11.0...v1.12.0) (2026-12-22)
 
 
