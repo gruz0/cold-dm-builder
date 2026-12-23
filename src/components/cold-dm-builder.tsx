@@ -31,6 +31,7 @@ import {
   countCharacters,
   droppedLocksNotice,
   EMPTY_SELECTION,
+  editableText,
   effectiveFormat,
   effectiveRelationship,
   isBreakable,
@@ -50,6 +51,7 @@ import {
   type Part,
   type Pools,
   type PsLine,
+  readCopy,
   reconcile,
   repeatOf,
   type Selection,
@@ -1142,6 +1144,8 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
                 ownLines={ownLines}
                 onPick={(key) => pickLine(part, key)}
                 copying={{
+                  startOf: (key) => editableText(key, settings),
+                  read: (key, text) => readCopy(key, text, settings),
                   problemWith: (text) => copyProblem(part, text, settings),
                   save: (key, text) => saveCopy(part, key, text),
                   draftOf: (key) => drafts[copyKey(key)]?.text,

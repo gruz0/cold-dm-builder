@@ -3,13 +3,13 @@ import { type FormEvent, Fragment, type RefObject, useEffect, useId, useRef, use
 import type { Purpose, Relationship, RequestFrom } from '../content'
 import {
   type Candidate,
+  type EditedCopy,
   isOwnKey,
   isSameLine,
   type OwnLine,
   type OwnLinePart,
   PART_LABELS,
   type Pool,
-  placeholdersIn,
 } from '../lib/builder'
 import { keepInPlace } from '../lib/scroll'
 import type { LineUse } from '../lib/sent'
@@ -20,6 +20,10 @@ import { Button } from './ui/button'
 
 // Saving an edited copy of a built-in line as one of the user's own
 interface Copying {
+  // What to start from: the line as it reads in the message
+  startOf: (key: string) => string
+  // What would be saved for this text, and what to say about the details in it
+  read: (key: string, text: string) => EditedCopy
   // Why this text cannot be saved, or null when it can
   problemWith: (text: string) => string | null
   // Gives back the key of the new line
@@ -60,7 +64,7 @@ function HideButton({
   )
 }
 
-// The built-in line as it is written, placeholders and all, to change into one of the user's own
+// The built-in line as it reads in the message, to change into one of the user's own
 function CopyEditor({
   original,
   label,
@@ -81,27 +85,30 @@ function CopyEditor({
 }) {
   const id = useId()
   const field = useRef<HTMLTextAreaElement>(null)
-  const [draft, setDraft] = useState(() => copying.draftOf(original) ?? original)
   const [error, setError] = useState<string | null>(null)
-  const placeholders = [...new Set(placeholdersIn(original))].map((name) => `{${name}}`)
-  const unchanged = !draft.trim() || isSameLine(draft, original)
+  const start = copying.startOf(original)
+  // Until they type, it changes with the details in the setup card
+  const draft = copying.draftOf(original) ?? start
+  const { text, hint } = copying.read(original, draft)
+  const unchanged = !draft.trim() || isSameLine(draft, start) || isSameLine(text, original)
 
   // The button that opened this is gone, so the keyboard comes here, at the end of the line
   useEffect(() => {
     if (!takeFocus) return
+    const end = field.current?.value.length ?? 0
     field.current?.focus()
-    field.current?.setSelectionRange(original.length, original.length)
-  }, [original, takeFocus])
+    field.current?.setSelectionRange(end, end)
+  }, [takeFocus])
 
   function submit(event: FormEvent) {
     event.preventDefault()
     // Enter submits too
     if (unchanged) return
-    const problem = copying.problemWith(draft)
+    const problem = copying.problemWith(text)
     if (problem) {
       setError(problem)
       field.current?.focus()
-    } else onSaved(copying.save(original, draft))
+    } else onSaved(copying.save(original, text))
   }
 
   return (
@@ -111,16 +118,15 @@ function CopyEditor({
         value={draft}
         aria-label={`Your version of this ${label}`}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : placeholders.length > 0 ? `${id}-hint` : undefined}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         onChange={(text) => {
-          setDraft(text)
           copying.onDraft(original, text)
           setError(null)
         }}
       />
-      {placeholders.length > 0 && (
-        <p id={`${id}-hint`} className="text-muted-foreground text-xs">
-          Your details go where it says {placeholders.join(' and ')}.
+      {hint && (
+        <p id={`${id}-hint`} className="text-muted-foreground text-xs break-words">
+          {hint}
         </p>
       )}
       {error && (

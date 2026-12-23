@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { type Fields, PURPOSES, type Purpose, type PurposeId, SIGNOFFS } from '../content'
+import {
+  type Fields,
+  isMessageField,
+  PLACEHOLDER_FIELDS,
+  PURPOSES,
+  type Purpose,
+  type PurposeId,
+  SIGNOFFS,
+} from '../content'
 import {
   buildPools,
   type Candidate,
@@ -9,6 +17,7 @@ import {
   countCharacters,
   droppedLocksNotice,
   EMPTY_SELECTION,
+  editableText,
   effectiveFormat,
   explainOwnLines,
   fillLine,
@@ -29,8 +38,10 @@ import {
   type Picks,
   type Pools,
   PREMIUM_REQUEST_LIMIT,
+  placeholdersIn,
   type Random,
   REQUEST_LIMIT,
+  readCopy,
   reconcile,
   repeatOf,
   resolveArticle,
@@ -613,6 +624,96 @@ describe('editing a copy of a built-in line', () => {
   it('does not take spaces, capitals or a curly apostrophe for a change', () => {
     expect(isSameLine("it's been a while.", ' It’s been  a while. ')).toBe(true)
     expect(isSameLine("it's been a while.", "it's been a while")).toBe(false)
+  })
+})
+
+describe('editing a built-in line as it reads in the message', () => {
+  const LOOKING = "I'm looking for {a:role} role at {company_type}."
+  const HIRING = "We're hiring {a:role} at {company}."
+  const config = (fields: Partial<Fields> = {}, purposeId: PurposeId = 'role') =>
+    settings({ purposeId, fields: { ...FILLED, ...fields } })
+
+  it('starts from the finished sentence', () => {
+    expect(editableText(LOOKING, config())).toBe("I'm looking for a founding engineer role at an early-stage startup.")
+    expect(editableText('Any leads?', config())).toBe('Any leads?')
+  })
+
+  it('gives back every built-in line as it was, and shows no detail that is never saved', () => {
+    for (const role of ['founding engineer', 'AI engineer', 'sales role']) {
+      for (const purpose of PURPOSES) {
+        const current = config({ role, company: 'Acme Inc.' }, purpose.id)
+        for (const { text } of [...purpose.openers.new, ...purpose.openers.known, ...purpose.context, ...purpose.ask]) {
+          const start = editableText(text, current)
+          const read = readCopy(text, start, current).text
+          // The full stop of "Acme Inc." can stand for the one of the line
+          expect(read.replace(/\.$/, ''), text).toBe(text.replace(/\.$/, ''))
+          if (placeholdersIn(text).some((name) => isMessageField(PLACEHOLDER_FIELDS[name]))) expect(start).toBe(text)
+          else expect(start).not.toContain('{')
+        }
+      }
+    }
+  })
+
+  it('puts the placeholders back around the words that changed', () => {
+    const typed = "I'm after a founding engineer job, ideally at an early-stage startup."
+    const copy = readCopy(LOOKING, typed, config())
+    expect(copy.text).toBe("I'm after {a:role} job, ideally at {company_type}.")
+    expect(copy.hint).toBe('If you change your role or the kind of company later, your version changes too.')
+  })
+
+  it('leaves the article to them when they put a word before the role', () => {
+    expect(readCopy(LOOKING, 'I want to be an early founding engineer.', config()).text).toBe(
+      'I want to be an early {role}.',
+    )
+  })
+
+  it('keeps a detail they rewrote as they typed it, and says which', () => {
+    const copy = readCopy(LOOKING, "I'm looking for a founding engineer role at a bank.", config())
+    expect(copy.text).toBe("I'm looking for {a:role} role at a bank.")
+    expect(copy.hint).toBe('If you change the kind of company later, your version stays as it is.')
+  })
+
+  it('never saves a line that would read differently from what they typed', () => {
+    // With "role" gone from the line, "{role}" would say "sales role"
+    const current = config({ role: 'sales role' })
+    expect(readCopy(LOOKING, "I'm looking for a sales role at an early-stage startup.", current).text).toBe(LOOKING)
+    expect(readCopy(LOOKING, 'I work in sales at an early-stage startup.', current).text).toBe(
+      'I work in sales at {company_type}.',
+    )
+  })
+
+  it('only takes whole words for a detail, and not the name of a placeholder', () => {
+    expect(
+      readCopy(HIRING, 'Artists: join Art, as a founding engineer.', config({ company: 'Art' }, 'hiring')).text,
+    ).toBe('Artists: join {company}, as {a:role}.')
+    expect(readCopy(HIRING, 'Be {a:role} at role.', config({ company: 'role' }, 'hiring')).text).toBe(
+      'Be {a:role} at {company}.',
+    )
+  })
+
+  it('takes a detail as it is, whatever characters it has', () => {
+    const current = config({ role: 'C++ (senior) dev', company: '$& Söhne' }, 'hiring')
+    expect(readCopy(HIRING, "We're hiring a C++ (senior) dev at $& Söhne, today.", current).text).toBe(
+      "We're hiring {a:role} at {company}, today.",
+    )
+  })
+
+  it('keeps the full stop of the line apart from the one of the company', () => {
+    const current = config({ company: 'Acme Inc.' }, 'hiring')
+    const { text } = readCopy(HIRING, 'We need a founding engineer at Acme Inc.', current)
+    expect(text).toBe('We need {a:role} at {company}.')
+    expect(fillLine(text, FILLED, 'a')).toBe('We need a founding engineer at Acme.')
+  })
+
+  it('shows where a detail goes when it is never saved', () => {
+    const intro = "I'd love to talk to {target} about {reason}."
+    expect(readCopy(intro, intro, config({}, 'intro')).hint).toBe(
+      'Your details go where it says {target} and {reason}.',
+    )
+  })
+
+  it('has nothing to say about a line without details', () => {
+    expect(readCopy('Any leads?', ' Any leads for me? ', config())).toEqual({ text: 'Any leads for me?', hint: null })
   })
 })
 
