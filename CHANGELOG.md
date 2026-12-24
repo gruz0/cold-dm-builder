@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/gruz0/cold-dm-builder/compare/v1.12.1...v1.13.0) (2026-12-24)
+
+
+### Features
+
+* choose how to greet each person in a list ([#60](https://github.com/gruz0/cold-dm-builder/issues/60)) ([e1b052d](https://github.com/gruz0/cold-dm-builder/commit/e1b052dce8e70e6b891042967ba348bfe81056a6))
+
 ## [1.12.1](https://github.com/gruz0/cold-dm-builder/compare/v1.12.0...v1.12.1) (2026-12-23)
 
 
