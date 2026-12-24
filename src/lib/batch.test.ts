@@ -3,10 +3,13 @@ import { type Fields, PURPOSES, type PurposeId } from '../content'
 import {
   type BatchRow,
   countDifferent,
+  greetingChoices,
+  greetRow,
   hasOtherLines,
   makeBatch,
   parseNames,
   refreshBatch,
+  repeatedNames,
   repeatsRecent,
   rowMessage,
   shuffleRow,
@@ -116,6 +119,31 @@ describe('parseNames', () => {
   })
 })
 
+describe('greetingChoices', () => {
+  it('offers every way to greet someone, and leaves the choice open', () => {
+    expect(greetingChoices('Sarah')).toEqual(['Sarah'])
+    expect(greetingChoices('Abdul Rahman')).toEqual(['Abdul', 'Abdul Rahman'])
+    expect(greetingChoices('Mohammed Said XYZ')).toEqual(['Mohammed', 'Mohammed Said', 'Mohammed Said XYZ'])
+    expect(greetingChoices('محمد سعيد')).toEqual(['محمد', 'محمد سعيد'])
+  })
+
+  it('goes from three words to the whole name when it is long', () => {
+    expect(greetingChoices('Mohammed bin Rashid Al Maktoum')).toEqual([
+      'Mohammed',
+      'Mohammed bin',
+      'Mohammed bin Rashid',
+      'Mohammed bin Rashid Al Maktoum',
+    ])
+  })
+})
+
+describe('repeatedNames', () => {
+  it('names each one once, and only when the whole name is the same', () => {
+    const rows = make(['Mohammed Said', 'Mohammed Ali', 'sarah', 'Sarah', 'Sarah', 'Omar'], contextFor('role'))
+    expect(repeatedNames(rows)).toEqual(['sarah'])
+  })
+})
+
 describe('makeBatch', () => {
   it('writes to each person by name, in the order given', () => {
     const context = contextFor('role')
@@ -188,6 +216,20 @@ describe('makeBatch', () => {
     expect(countDifferent(after, context.pools)).toBe(4)
   })
 
+  it('greets people as was chosen when the list is made again', () => {
+    const context = contextFor('role')
+    let before = make(['Mohammed Said', 'Abdul Rahman Ali'], context)
+    // Nobody is shortened without a choice
+    expect(before.map((row) => row.greeting)).toEqual(['Mohammed Said', 'Abdul Rahman Ali'])
+    before = greetRow(before, before[0].id, 'Mohammed', context)
+    before = greetRow(before, before[1].id, 'Abdul Rahman', context)
+    before[1] = { ...before[1], copiedText: rowMessage(before[1], context).text }
+    const after = make(['Lena', 'Abdul Rahman Ali', 'Mohammed Said', 'Mohammed Said'], context, before)
+    expect(after[1]).toEqual(before[1])
+    // The second one is somebody else
+    expect(after.map((row) => row.greeting)).toEqual(['Lena', 'Abdul Rahman', 'Mohammed', 'Mohammed Said'])
+  })
+
   describe('in a connection request', () => {
     const REQUEST = { format: 'request' as const }
 
@@ -211,7 +253,7 @@ describe('makeBatch', () => {
       const lengths = context.pools.ask.candidates
         .map((ask) => {
           const picks = { ...context.selection.picks, ask: ask.key }
-          return countCharacters(rowMessage({ id: '', name: '', picks, copiedText: null }, context).text)
+          return countCharacters(rowMessage({ id: '', name: '', greeting: '', picks, copiedText: null }, context).text)
         })
         .sort((a, b) => a - b)
       const long = 'x'.repeat(REQUEST_LIMIT - lengths[0] - 1)
@@ -258,6 +300,54 @@ describe('refreshBatch', () => {
     for (const row of refreshBatch(rows, context, seeded())) {
       expect(countCharacters(rowMessage(row, context).text)).toBeLessThanOrEqual(REQUEST_LIMIT)
     }
+  })
+})
+
+describe('greetRow', () => {
+  it('changes the greeting and nothing else', () => {
+    const context = contextFor('role')
+    const rows = make(['Mohammed Said XYZ', 'Omar'], context)
+    const after = greetRow(rows, rows[0].id, 'Mohammed Said', context)
+    expect(after).toEqual([{ ...rows[0], greeting: 'Mohammed Said' }, rows[1]])
+    expect(rowMessage(after[0], context).text.startsWith('Hi Mohammed Said,')).toBe(true)
+  })
+
+  it('picks lines that fit when a longer greeting puts a connection request over the limit', () => {
+    const context = contextFor('role', { format: 'request' })
+    const name = `Mohammed ${'x'.repeat(20)}`
+    let rows = make([name, 'Omar'], context)
+    rows = greetRow(rows, rows[0].id, 'Mohammed', context)
+    // The longest lines that fit the short greeting
+    const { opener, context: middle, ask } = context.pools
+    const mixes = opener.candidates.flatMap((a) =>
+      middle.candidates.flatMap((b) =>
+        ask.candidates.map((c) => ({
+          ...rows[0],
+          picks: { ...rows[0].picks, opener: a.key, context: b.key, ask: c.key },
+        })),
+      ),
+    )
+    const lengthOf = (row: BatchRow) => countCharacters(rowMessage(row, context).text)
+    const longest = mixes.filter((row) => lengthOf(row) <= REQUEST_LIMIT).sort((a, b) => lengthOf(b) - lengthOf(a))[0]
+    const before = [longest, rows[1]]
+    expect(lengthOf({ ...longest, greeting: name })).toBeGreaterThan(REQUEST_LIMIT)
+    const after = greetRow(before, longest.id, name, context, seeded())
+    expect(after[0].greeting).toBe(name)
+    expect(lengthOf(after[0])).toBeLessThanOrEqual(REQUEST_LIMIT)
+    expect(hasOtherLines(before, after)).toBe(true)
+    expect(after[1]).toEqual(before[1])
+  })
+
+  it('uses the shortest lines when nothing fits the longer greeting, and fits again after going back', () => {
+    const context = contextFor('role', { format: 'request' })
+    const name = `Mohammed ${'x'.repeat(100)}`
+    const lengthOf = (row: BatchRow) => countCharacters(rowMessage(row, context).text)
+    const [full] = make([name], context)
+    expect(lengthOf(full)).toBeGreaterThan(REQUEST_LIMIT)
+    const [short] = greetRow([full], full.id, 'Mohammed', context)
+    expect(lengthOf(short)).toBeLessThanOrEqual(REQUEST_LIMIT)
+    const [again] = greetRow([short], full.id, name, context)
+    expect(lengthOf(again)).toBe(lengthOf(full))
   })
 })
 
@@ -364,7 +454,13 @@ describe('staying away from recent messages', () => {
     )
     const { picks } = context.selection
     const recent = [{ ...picks, context: context.pools.context.candidates[0].key }]
-    const row: BatchRow = { id: 'r', name: 'Sarah', picks: { ...picks, context: 'own:copy' }, copiedText: null }
+    const row: BatchRow = {
+      id: 'r',
+      name: 'Sarah',
+      greeting: 'Sarah',
+      picks: { ...picks, context: 'own:copy' },
+      copiedText: null,
+    }
     expect(repeatsRecent(row, { ...context, recent })).toBe(true)
     const others = context.pools.context.candidates.length - 2
     for (const made of make(people(others), { ...context, recent })) {

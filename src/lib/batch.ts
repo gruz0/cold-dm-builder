@@ -24,7 +24,10 @@ export const MAX_RECIPIENTS = 100
 
 export interface BatchRow {
   id: string
+  // As it was typed, so two people greeted the same way can be told apart
   name: string
+  // What comes after "Hi": the whole name, until they choose less of it
+  greeting: string
   picks: Picks
   // The message as it was last copied, or null. It can differ from the message now, after a shuffle or an edit.
   copiedText: string | null
@@ -39,8 +42,31 @@ export function parseNames(text: string): string[] {
     .filter((name) => name !== '')
 }
 
+// Any more, and it is hardly a name
+const MAX_FIRST_NAME_WORDS = 3
+
+// How someone can be greeted, shortest first and the whole name last. Nothing can tell where a first name ends:
+// "Abdul Rahman" is one and "John Smith" is not. So the app never shortens a name on its own.
+export function greetingChoices(name: string): string[] {
+  const words = name.split(' ')
+  const shorter = words.slice(0, -1).slice(0, MAX_FIRST_NAME_WORDS)
+  return [...shorter.map((_, index) => words.slice(0, index + 1).join(' ')), name]
+}
+
+// Names that are on the list more than once, each as it was first typed. They can be two people, so they all stay.
+export function repeatedNames(rows: BatchRow[]): string[] {
+  const seen = new Map<string, { name: string; times: number }>()
+  for (const { name } of rows) {
+    const key = name.normalize('NFC').toLowerCase()
+    const entry = seen.get(key)
+    if (entry) entry.times += 1
+    else seen.set(key, { name, times: 1 })
+  }
+  return [...seen.values()].filter(({ times }) => times > 1).map(({ name }) => name)
+}
+
 export function rowMessage(row: BatchRow, context: ShuffleContext): Message {
-  return messageFor({ ...context, name: row.name }, row.picks)
+  return messageFor({ ...context, name: row.greeting }, row.picks)
 }
 
 const CLOSING: Part[] = ['signoff', 'ps']
@@ -296,12 +322,12 @@ export function refreshBatch(rows: BatchRow[], builder: ShuffleContext, random: 
   const picked = new Map<string, Picks>()
   for (const row of rows) if (stillWorks(row, context)) picked.set(row.id, row.picks)
 
-  // The longest name first: whatever fits with it fits the shorter ones too, so nobody takes its last free mix
+  // The longest greeting first: whatever fits with it fits the shorter ones too, so nobody takes its last free mix
   const waiting = rows
     .filter((row) => !picked.has(row.id))
-    .sort((a, b) => countCharacters(b.name) - countCharacters(a.name))
+    .sort((a, b) => countCharacters(b.greeting) - countCharacters(a.greeting))
   for (const row of waiting) {
-    const picks = pickLines(row.name, [...picked.values()], context, random) ?? shortestLines(row.name, context)
+    const picks = pickLines(row.greeting, [...picked.values()], context, random) ?? shortestLines(row.greeting, context)
     picked.set(row.id, picks)
   }
   return rows.map((row) => ({ ...row, picks: picked.get(row.id) ?? row.picks }))
@@ -317,7 +343,7 @@ export function hasOtherLines(before: BatchRow[], after: BatchRow[]): boolean {
 }
 
 // A message for each name, in the same order. Someone whose message was already copied keeps it, so adding a name
-// to the list does not lose track of who is done.
+// to the list does not lose track of who is done. The others get new lines, but are greeted as was chosen before.
 export function makeBatch(
   names: string[],
   previous: BatchRow[],
@@ -326,12 +352,33 @@ export function makeBatch(
   random: Random = Math.random,
 ): BatchRow[] {
   const copied = previous.filter((row) => row.copiedText !== null)
+  const others = previous.filter((row) => row.copiedText === null)
+  const take = (from: BatchRow[], name: string): BatchRow | undefined => {
+    const index = from.findIndex((row) => row.name === name)
+    return index >= 0 ? from.splice(index, 1)[0] : undefined
+  }
   const rows = names.map((name): BatchRow => {
-    const index = copied.findIndex((row) => row.name === name)
-    if (index >= 0) return copied.splice(index, 1)[0]
-    return { id: newId(), name, picks: EMPTY_SELECTION.picks, copiedText: null }
+    const done = take(copied, name)
+    if (done) return done
+    const greeting = take(others, name)?.greeting ?? name
+    return { id: newId(), name, greeting, picks: EMPTY_SELECTION.picks, copiedText: null }
   })
   return refreshBatch(rows, context, random)
+}
+
+// Greets one person another way. Their lines stay, unless a longer greeting leaves no room for them.
+export function greetRow(
+  rows: BatchRow[],
+  id: string,
+  greeting: string,
+  context: ShuffleContext,
+  random: Random = Math.random,
+): BatchRow[] {
+  return refreshBatch(
+    rows.map((row) => (row.id === id ? { ...row, greeting } : row)),
+    context,
+    random,
+  )
 }
 
 // Other lines for one person, or null when there are none to change to
@@ -344,7 +391,7 @@ export function shuffleRow(
   const row = rows.find((candidate) => candidate.id === id)
   if (!row) return null
   const picks = pickLines(
-    row.name,
+    row.greeting,
     rows.map((candidate) => candidate.picks),
     forEveryone(context),
     random,

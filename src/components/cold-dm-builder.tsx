@@ -15,6 +15,7 @@ import {
 import {
   type BatchRow,
   countDifferent,
+  greetRow,
   hasOtherLines,
   MAX_RECIPIENTS,
   makeBatch,
@@ -791,6 +792,18 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
     })
   }
 
+  function greetFor(row: BatchRow, greeting: string) {
+    const batch = greetRow(state.batch, row.id, greeting, context)
+    const greeted = batch.find(({ id }) => id === row.id) ?? row
+    // When nothing fits, the row says that instead
+    const fits = limit === null || countCharacters(rowMessage(greeted, context).text) <= limit
+    const batchNotice =
+      fits && hasOtherLines(state.batch, batch)
+        ? { rowId: row.id, text: 'The lines changed too, to fit this greeting.' }
+        : null
+    setState({ ...state, batch, batchNotice, status: '' })
+  }
+
   async function copyFor(row: BatchRow) {
     const copiedMessage = rowMessage(row, context)
     const { text } = copiedMessage
@@ -1199,6 +1212,7 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
           notice={state.batchNotice}
           onNamesChange={(names) => setState({ ...state, names, batchNotice: null, status: '' })}
           onMake={makeMessages}
+          onGreetingChange={greetFor}
           onShuffle={shuffleFor}
           onCopy={copyFor}
         />

@@ -23,7 +23,7 @@ bun run dev
 | `src/static-page.tsx`, `src/build-pages.tsx`, `src/lib/page-html.ts` | The HTML of those pages and the sitemap. They run in Node, from the Vite plugin in `scripts/purpose-pages.ts` |
 | `src/lib/builder.ts` | Placeholders, the lines allowed right now, composing the message, character counting, and shuffling away from the messages copied lately |
 | `src/lib/example.ts` | The example messages on the home page and the purpose pages, made from the built-in lines, and what "Use this one" does with them |
-| `src/lib/batch.ts` | A message for each of several people: reading the list of names, and giving everyone a different mix of lines that fits and is not like the messages copied lately |
+| `src/lib/batch.ts` | A message for each of several people: reading the list of names, choosing how each person is greeted, and giving everyone a different mix of lines that fits and is not like the messages copied lately |
 | `src/lib/storage.ts` | Saving the details, P.S. lines, sign-off lines, own lines, hidden lines and copied messages in `localStorage`, and the lines and locks of the message in this tab in `sessionStorage`, guarded for blocked storage |
 | `src/lib/snapshot.ts` | The setup, as text for bug reports and for the user's AI, and as a file to keep: create it, parse it back, and explain why own lines are or aren't used |
 | `src/lib/prompt.ts` | The prompt the user pastes into their AI: `public/SETUP.md`, the built-in lines from `content.ts` and their setup |
