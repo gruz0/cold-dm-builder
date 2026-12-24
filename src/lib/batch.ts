@@ -29,6 +29,8 @@ export interface BatchRow {
   // What comes after "Hi": the whole name, until they choose less of it
   greeting: string
   picks: Picks
+  // The lines that a longer greeting left no room for, to put back when they fit again
+  replaced?: Picks
   // The message as it was last copied, or null. It can differ from the message now, after a shuffle or an edit.
   copiedText: string | null
 }
@@ -45,24 +47,33 @@ export function parseNames(text: string): string[] {
 // Any more, and it is hardly a name
 const MAX_FIRST_NAME_WORDS = 3
 
-// How someone can be greeted, shortest first and the whole name last. Nothing can tell where a first name ends:
-// "Abdul Rahman" is one and "John Smith" is not. So the app never shortens a name on its own.
+// How someone can be greeted: from the first word up, then the last word, for a name with the family name first, and the
+// whole name at the end. Nothing can tell where a first name ends: "Abdul Rahman" is one and "John Smith" is not. So the
+// app never shortens a name on its own.
 export function greetingChoices(name: string): string[] {
   const words = name.split(' ')
   const shorter = words.slice(0, -1).slice(0, MAX_FIRST_NAME_WORDS)
-  return [...shorter.map((_, index) => words.slice(0, index + 1).join(' ')), name]
+  // A set, because the first word and the last one can be the same
+  return [...new Set([...shorter.map((_, index) => words.slice(0, index + 1).join(' ')), ...words.slice(-1), name])]
 }
 
-// Names that are on the list more than once, each as it was first typed. They can be two people, so they all stay.
-export function repeatedNames(rows: BatchRow[]): string[] {
-  const seen = new Map<string, { name: string; times: number }>()
-  for (const { name } of rows) {
+export interface RepeatedName {
+  // As it was first typed
+  name: string
+  // Where on the list, counted from 1, as the messages are
+  numbers: number[]
+}
+
+// Names that are on the list more than once. They can be two people, so they all stay.
+export function repeatedNames(rows: BatchRow[]): RepeatedName[] {
+  const seen = new Map<string, RepeatedName>()
+  for (const [index, { name }] of rows.entries()) {
     const key = name.normalize('NFC').toLowerCase()
     const entry = seen.get(key)
-    if (entry) entry.times += 1
-    else seen.set(key, { name, times: 1 })
+    if (entry) entry.numbers.push(index + 1)
+    else seen.set(key, { name, numbers: [index + 1] })
   }
-  return [...seen.values()].filter(({ times }) => times > 1).map(({ name }) => name)
+  return [...seen.values()].filter(({ numbers }) => numbers.length > 1)
 }
 
 export function rowMessage(row: BatchRow, context: ShuffleContext): Message {
@@ -330,7 +341,11 @@ export function refreshBatch(rows: BatchRow[], builder: ShuffleContext, random: 
     const picks = pickLines(row.greeting, [...picked.values()], context, random) ?? shortestLines(row.greeting, context)
     picked.set(row.id, picks)
   }
-  return rows.map((row) => ({ ...row, picks: picked.get(row.id) ?? row.picks }))
+  return rows.map((row) => {
+    const picks = picked.get(row.id) ?? row.picks
+    // With other lines, the ones from before a longer greeting are not what they are coming back to
+    return picks === row.picks ? row : { ...row, picks, replaced: undefined }
+  })
 }
 
 // Whether someone on the list has other lines than before. Their details can change without that.
@@ -366,7 +381,8 @@ export function makeBatch(
   return refreshBatch(rows, context, random)
 }
 
-// Greets one person another way. Their lines stay, unless a longer greeting leaves no room for them.
+// Greets one person another way. Their lines stay, unless a longer greeting leaves no room for them, and then they come
+// back with a greeting that does. Not when somebody else has got the same lines since.
 export function greetRow(
   rows: BatchRow[],
   id: string,
@@ -374,10 +390,20 @@ export function greetRow(
   context: ShuffleContext,
   random: Random = Math.random,
 ): BatchRow[] {
-  return refreshBatch(
-    rows.map((row) => (row.id === id ? { ...row, greeting } : row)),
-    context,
-    random,
+  const { pools } = context
+  const greeted = rows.map((row): BatchRow => {
+    if (row.id !== id) return row
+    const next = { ...row, greeting }
+    if (!row.replaced) return next
+    const back = { ...next, picks: row.replaced, replaced: undefined }
+    const mix = mixOf(back.picks, pools)
+    const taken = rows.some((other) => other.id !== id && mixOf(other.picks, pools) === mix)
+    return !taken && stillWorks(back, forEveryone(context)) ? back : next
+  })
+  const before = greeted.find((row) => row.id === id)
+  return refreshBatch(greeted, context, random).map((row) =>
+    // The first ones are what they chose, however many greetings they try after that
+    row.id === id && before && row.picks !== before.picks ? { ...row, replaced: before.replaced ?? before.picks } : row,
   )
 }
 
@@ -397,5 +423,7 @@ export function shuffleRow(
     random,
     row.picks,
   )
-  return picks && rows.map((candidate) => (candidate.id === id ? { ...candidate, picks } : candidate))
+  return (
+    picks && rows.map((candidate) => (candidate.id === id ? { ...candidate, picks, replaced: undefined } : candidate))
+  )
 }

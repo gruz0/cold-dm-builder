@@ -122,9 +122,15 @@ describe('parseNames', () => {
 describe('greetingChoices', () => {
   it('offers every way to greet someone, and leaves the choice open', () => {
     expect(greetingChoices('Sarah')).toEqual(['Sarah'])
-    expect(greetingChoices('Abdul Rahman')).toEqual(['Abdul', 'Abdul Rahman'])
-    expect(greetingChoices('Mohammed Said XYZ')).toEqual(['Mohammed', 'Mohammed Said', 'Mohammed Said XYZ'])
-    expect(greetingChoices('محمد سعيد')).toEqual(['محمد', 'محمد سعيد'])
+    expect(greetingChoices('Abdul Rahman')).toEqual(['Abdul', 'Rahman', 'Abdul Rahman'])
+    expect(greetingChoices('Mohammed Said XYZ')).toEqual(['Mohammed', 'Mohammed Said', 'XYZ', 'Mohammed Said XYZ'])
+    expect(greetingChoices('محمد سعيد')).toEqual(['محمد', 'سعيد', 'محمد سعيد'])
+  })
+
+  it('offers the last word, for a name with the family name first', () => {
+    expect(greetingChoices('Nagy Anna')).toContain('Anna')
+    // Never the same choice twice
+    expect(greetingChoices('Ali Ali')).toEqual(['Ali', 'Ali Ali'])
   })
 
   it('goes from three words to the whole name when it is long', () => {
@@ -132,15 +138,16 @@ describe('greetingChoices', () => {
       'Mohammed',
       'Mohammed bin',
       'Mohammed bin Rashid',
+      'Maktoum',
       'Mohammed bin Rashid Al Maktoum',
     ])
   })
 })
 
 describe('repeatedNames', () => {
-  it('names each one once, and only when the whole name is the same', () => {
+  it('names each one once, with where it is, and only when the whole name is the same', () => {
     const rows = make(['Mohammed Said', 'Mohammed Ali', 'sarah', 'Sarah', 'Sarah', 'Omar'], contextFor('role'))
-    expect(repeatedNames(rows)).toEqual(['sarah'])
+    expect(repeatedNames(rows)).toEqual([{ name: 'sarah', numbers: [3, 4, 5] }])
   })
 })
 
@@ -348,6 +355,36 @@ describe('greetRow', () => {
     expect(lengthOf(short)).toBeLessThanOrEqual(REQUEST_LIMIT)
     const [again] = greetRow([short], full.id, name, context)
     expect(lengthOf(again)).toBe(lengthOf(full))
+  })
+
+  describe('after a longer greeting left no room for the lines', () => {
+    const context = contextFor('role', { format: 'request' })
+    const longer = `Mohammed ${'x'.repeat(30)}`
+    const name = `${longer} ${'x'.repeat(100)}`
+    const greeted = greetRow(make([name, 'Omar'], context), 'row-0', 'Mohammed', context, seeded())
+    // Other than the shortest lines, which it got with the whole name
+    const [start, omar] = shuffleRow(greeted, 'row-0', context, seeded(3)) ?? greeted
+    const greet = (rows: BatchRow[], greeting: string) => greetRow(rows, start.id, greeting, context, seeded(5))
+    const long = greet([start, omar], name)
+
+    it('puts them back with a greeting that has room, however many were tried', () => {
+      expect(long[0].picks).not.toEqual(start.picks)
+      expect(greet(long, 'Mohammed')).toEqual([start, omar])
+      expect(greet(greet(long, longer), 'Mohammed')[0].picks).toEqual(start.picks)
+    })
+
+    it('keeps the lines from a shuffle instead', () => {
+      const shorter = greet([start, omar], longer)
+      expect(shorter[0].replaced).toEqual(start.picks)
+      const shuffled = shuffleRow(shorter, start.id, context, seeded(9))
+      if (!shuffled) throw new Error('Nothing to shuffle')
+      expect(greet(shuffled, 'Mohammed')[0].picks).toEqual(shuffled[0].picks)
+    })
+
+    it('does not put back lines that somebody else has by now', () => {
+      const taken = [long[0], { ...omar, picks: start.picks }]
+      expect(countDifferent(greet(taken, 'Mohammed'), context.pools)).toBe(2)
+    })
   })
 })
 

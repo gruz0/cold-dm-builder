@@ -16,7 +16,11 @@ export interface BatchNotice {
   text: string
   // The names have to be changed first
   error?: boolean
+  // The messages have just been made, so what to check in them is read out too
+  made?: boolean
 }
+
+const LIST = new Intl.ListFormat('en-GB')
 
 interface BatchCardProps {
   // As typed, one per line or separated by commas
@@ -65,7 +69,13 @@ export function BatchCard({
   const namesError = notice?.rowId === null && notice.error === true
   const copied = rows.filter((row) => row.copiedText !== null).length
   const longNames = rows.filter((row) => greetingChoices(row.name).length > 1).length
-  const repeated = repeatedNames(rows)
+  const longNamesNote =
+    longNames > 0 &&
+    `${longNames === 1 ? '1 name has' : `${longNames} names have`} more than one word. Check the greeting before you copy.`
+  const repeated = repeatedNames(rows).map(({ name, numbers }) => ({
+    name,
+    where: ` (${LIST.format(numbers.map(String))})`,
+  }))
 
   function make() {
     if (!names.trim()) field.current?.focus()
@@ -127,6 +137,14 @@ export function BatchCard({
               className={cn('text-sm', namesError ? 'text-destructive' : 'text-muted-foreground')}
             >
               {notice?.rowId === null && notice.text}
+              {/* On screen these are above the messages, where nobody would hear them */}
+              {notice?.made && (
+                <span className="sr-only">
+                  {longNamesNote && ` ${longNamesNote}`}
+                  {repeated.length > 0 &&
+                    ` On the list more than once: ${repeated.map(({ name, where }) => name + where).join(', ')}.`}
+                </span>
+              )}
             </p>
           </div>
 
@@ -141,19 +159,19 @@ export function BatchCard({
                   some get the same lines. Unlock a part or write more of your own lines, then make them again.
                 </p>
               )}
-              {longNames > 0 && (
+              {longNamesNote && (
                 <p className="text-muted-foreground max-w-md text-sm">
-                  {longNames === 1 ? '1 name has' : `${longNames} names have`} more than one word. Check the greeting
-                  before you copy.
+                  {longNamesNote} If the one you want isn’t there, change the name in the list and make them again.
                 </p>
               )}
               {repeated.length > 0 && (
                 <p className="text-muted-foreground max-w-md text-sm break-words">
                   On the list more than once:{' '}
-                  {repeated.map((name, index) => (
+                  {repeated.map(({ name, where }, index) => (
                     <Fragment key={name}>
                       {index > 0 && ', '}
                       <bdi>{name}</bdi>
+                      {where}
                     </Fragment>
                   ))}
                   .
@@ -210,7 +228,7 @@ export function BatchCard({
                       {greetings.length > 1 && (
                         <div className="mt-3 text-sm">
                           <p id={`${id}-greeting-${row.id}`} className="text-muted-foreground">
-                            Greet as<span className="sr-only"> in {who}</span>
+                            Greet as<span className="sr-only">, {who}</span>
                           </p>
                           <SegmentedControl
                             labelledBy={`${id}-greeting-${row.id}`}
