@@ -1,12 +1,13 @@
 import { Check, Copy, Shuffle, Users } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { Fragment, useId, useRef, useState } from 'react'
 import type { FieldId } from '../content'
-import { type BatchRow, MAX_RECIPIENTS } from '../lib/batch'
+import { type BatchRow, greetingChoices, MAX_RECIPIENTS, repeatedNames } from '../lib/batch'
 import { countCharacters, FIT_ADVICE, type Message } from '../lib/builder'
 import { cn } from '../lib/utils'
 import { focusField } from './setup-fields'
 import { Button } from './ui/button'
 import { Label } from './ui/label'
+import { SegmentedControl } from './ui/segmented-control'
 import { Textarea } from './ui/textarea'
 
 export interface BatchNotice {
@@ -15,7 +16,11 @@ export interface BatchNotice {
   text: string
   // The names have to be changed first
   error?: boolean
+  // The messages have just been made, so what to check in them is read out too
+  made?: boolean
 }
+
+const LIST = new Intl.ListFormat('en-GB')
 
 interface BatchCardProps {
   // As typed, one per line or separated by commas
@@ -35,6 +40,7 @@ interface BatchCardProps {
   notice: BatchNotice | null
   onNamesChange: (names: string) => void
   onMake: () => void
+  onGreetingChange: (row: BatchRow, greeting: string) => void
   onShuffle: (row: BatchRow) => void
   onCopy: (row: BatchRow) => void
 }
@@ -52,6 +58,7 @@ export function BatchCard({
   notice,
   onNamesChange,
   onMake,
+  onGreetingChange,
   onShuffle,
   onCopy,
 }: BatchCardProps) {
@@ -61,6 +68,14 @@ export function BatchCard({
   const field = useRef<HTMLTextAreaElement>(null)
   const namesError = notice?.rowId === null && notice.error === true
   const copied = rows.filter((row) => row.copiedText !== null).length
+  const longNames = rows.filter((row) => greetingChoices(row.name).length > 1).length
+  const longNamesNote =
+    longNames > 0 &&
+    `${longNames === 1 ? '1 name has' : `${longNames} names have`} more than one word. Check the greeting before you copy.`
+  const repeated = repeatedNames(rows).map(({ name, numbers }) => ({
+    name,
+    where: ` (${LIST.format(numbers.map(String))})`,
+  }))
 
   function make() {
     if (!names.trim()) field.current?.focus()
@@ -75,10 +90,11 @@ export function BatchCard({
       {open && (
         <div className="space-y-6 pb-4">
           <div className="space-y-2">
-            <Label htmlFor={`${id}-names`}>First names</Label>
+            <Label htmlFor={`${id}-names`}>Names</Label>
             <p id={`${id}-hint`} className="text-muted-foreground max-w-md text-sm">
-              One per line, or separated by commas, up to {MAX_RECIPIENTS}. Everyone gets a different mix of lines, with
-              the purpose and details above. Parts you locked are the same for everyone.
+              One per line, or separated by commas, up to {MAX_RECIPIENTS}. First names are enough. With full names, you
+              choose how to greet each person, but “Smith, John” counts as two people. Everyone gets a different mix of
+              lines, with the purpose and details above. Parts you locked are the same for everyone.
               {leavesOutPs && ' A P.S. you only use when you choose it is left out.'} Names are never saved.
             </p>
             <Textarea
@@ -121,6 +137,14 @@ export function BatchCard({
               className={cn('text-sm', namesError ? 'text-destructive' : 'text-muted-foreground')}
             >
               {notice?.rowId === null && notice.text}
+              {/* On screen these are above the messages, where nobody would hear them */}
+              {notice?.made && (
+                <span className="sr-only">
+                  {longNamesNote && ` ${longNamesNote}`}
+                  {repeated.length > 0 &&
+                    ` On the list more than once: ${repeated.map(({ name, where }) => name + where).join(', ')}.`}
+                </span>
+              )}
             </p>
           </div>
 
@@ -135,12 +159,31 @@ export function BatchCard({
                   some get the same lines. Unlock a part or write more of your own lines, then make them again.
                 </p>
               )}
+              {longNamesNote && (
+                <p className="text-muted-foreground max-w-md text-sm">
+                  {longNamesNote} If the one you want isn’t there, change the name in the list and make them again.
+                </p>
+              )}
+              {repeated.length > 0 && (
+                <p className="text-muted-foreground max-w-md text-sm break-words">
+                  On the list more than once:{' '}
+                  {repeated.map(({ name, where }, index) => (
+                    <Fragment key={name}>
+                      {index > 0 && ', '}
+                      <bdi>{name}</bdi>
+                      {where}
+                    </Fragment>
+                  ))}
+                  .
+                </p>
+              )}
               <ol className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {rows.map((row, index) => {
                   const message = messageOf(row)
                   const characters = countCharacters(message.text)
                   const over = limit === null ? 0 : characters - limit
                   const isCopied = row.copiedText === message.text
+                  const greetings = greetingChoices(row.name)
                   // Two people can have the same name, so the number tells their buttons apart
                   const who = `message ${index + 1}, for ${row.name}`
                   return (
@@ -148,7 +191,7 @@ export function BatchCard({
                       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                         <div className="min-w-0 text-sm">
                           <p className="font-medium break-words">
-                            {index + 1}. {row.name}
+                            {index + 1}. <bdi>{row.name}</bdi>
                           </p>
                           <p className="text-muted-foreground tabular-nums">
                             {limit === null ? `${characters} characters` : `${characters} / ${limit}`}
@@ -182,6 +225,21 @@ export function BatchCard({
                           </Button>
                         </div>
                       </div>
+                      {greetings.length > 1 && (
+                        <div className="mt-3 text-sm">
+                          <p id={`${id}-greeting-${row.id}`} className="text-muted-foreground">
+                            Greet as<span className="sr-only">, {who}</span>
+                          </p>
+                          <SegmentedControl
+                            labelledBy={`${id}-greeting-${row.id}`}
+                            value={row.greeting}
+                            options={greetings.map((greeting) => ({ value: greeting, label: greeting }))}
+                            onValueChange={(greeting) => onGreetingChange(row, greeting)}
+                            // As wide as the names are, which can be long
+                            className="flex flex-wrap *:max-w-full *:break-words"
+                          />
+                        </div>
+                      )}
                       <p className="bg-muted font-typed mt-3 p-3 leading-relaxed break-words whitespace-pre-wrap">
                         {message.text}
                       </p>

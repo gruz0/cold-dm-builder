@@ -15,6 +15,7 @@ import {
 import {
   type BatchRow,
   countDifferent,
+  greetRow,
   hasOtherLines,
   MAX_RECIPIENTS,
   makeBatch,
@@ -770,7 +771,7 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
     setState({
       ...state,
       batch: makeBatch(names, state.batch, context, () => newId('person')),
-      batchNotice: { rowId: null, text },
+      batchNotice: { rowId: null, text, made: true },
       status: '',
     })
   }
@@ -789,6 +790,19 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
       batchNotice: null,
       status: `Message shuffled. ${rowMessage(shuffled, context).text}`,
     })
+  }
+
+  function greetFor(row: BatchRow, greeting: string) {
+    const batch = greetRow(state.batch, row.id, greeting, context)
+    const greeted = batch.find(({ id }) => id === row.id) ?? row
+    // When nothing fits, the row says that instead
+    const fits = limit === null || countCharacters(rowMessage(greeted, context).text) <= limit
+    const text =
+      row.replaced && greeted.picks === row.replaced
+        ? 'The lines from before are back.'
+        : 'The lines changed too, to fit this greeting.'
+    const batchNotice = fits && hasOtherLines(state.batch, batch) ? { rowId: row.id, text } : null
+    setState({ ...state, batch, batchNotice, status: '' })
   }
 
   async function copyFor(row: BatchRow) {
@@ -1199,6 +1213,7 @@ export function ColdDmBuilder({ link, page, fromHash, onLeavePage }: ColdDmBuild
           notice={state.batchNotice}
           onNamesChange={(names) => setState({ ...state, names, batchNotice: null, status: '' })}
           onMake={makeMessages}
+          onGreetingChange={greetFor}
           onShuffle={shuffleFor}
           onCopy={copyFor}
         />
